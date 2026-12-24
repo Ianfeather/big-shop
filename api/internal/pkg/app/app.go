@@ -16,10 +16,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"time"
 
 	jwtmiddleware "github.com/auth0/go-jwt-middleware/v2"
-	"github.com/auth0/go-jwt-middleware/v2/jwks"
 	"github.com/auth0/go-jwt-middleware/v2/validator"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humamux"
@@ -46,6 +44,9 @@ type App struct {
 	// development, e2e and CI get. An interface only so a test can stand in
 	// for Jev.
 	judge service.RelevanceJudge
+	// signingKeys is what tokens are validated against. Set by GetRouter, and
+	// nil when auth is disabled or not configured.
+	signingKeys *signingKeys
 }
 
 // SimilarConfigured reports whether Similar Recipes will actually call Jev,
@@ -86,6 +87,19 @@ func NewApp(env *common.Env) (*App, error) {
 	return app, nil
 }
 
+// KeepSigningKeysFresh starts refreshing the Auth0 signing keys in the
+// background, beginning at once, so that no request has to wait for them. Call
+// it after GetRouter, and only from a process that serves: the openapi mode
+// builds the same router and must not reach for the network.
+//
+// Does nothing when there is no Auth0 tenant to ask. Nothing depends on it
+// having been called - without it, keys are fetched as requests need them.
+func (a *App) KeepSigningKeysFresh(ctx context.Context) {
+	if a.signingKeys != nil {
+		go a.signingKeys.keepFresh(ctx)
+	}
+}
+
 func healthHandler(w http.ResponseWriter, req *http.Request) {
 	w.Write([]byte("ok"))
 }
@@ -124,16 +138,6 @@ func cacheControlMiddleware(w http.ResponseWriter, r *http.Request, next http.Ha
 	next.ServeHTTP(w, r)
 }
 
-// jwksCacheTTL is how long the tenant's key set is held in process.
-//
-// The trade-off it settles: CachingProvider caches the whole key set for the
-// TTL and does *not* refresh on an unknown `kid`, so a token signed by a key
-// minted inside the current window would be refused until the window expires.
-// Five minutes is chosen against that. The tenant publishes two keys at once,
-// so a new key appears in the JWKS well before Auth0 signs anything with it,
-// which makes the exposure theoretical rather than live.
-const jwksCacheTTL = 5 * time.Minute
-
 // jwtHandler builds the negroni handler that validates Auth0 tokens, wrapping
 // the *jwtmiddleware.JWTMiddleware that newJWTMiddleware constructs.
 //
@@ -141,7 +145,7 @@ const jwksCacheTTL = 5 * time.Minute
 // came from: `getPemCert` fetched the tenant's JWKS over HTTPS on *every*
 // request, so Big Shop's request rate was its Auth0 request rate, and a rate
 // limit or an incident on that endpoint failed every request rather than just
-// logins. A provider constructed per request would cache nothing and restore
+// logins. A key cache constructed per request would hold nothing and restore
 // exactly that.
 //
 // Unconfigured, it refuses every request rather than returning an error, which
@@ -150,8 +154,8 @@ const jwksCacheTTL = 5 * time.Minute
 // gate). Failing here would break the build for a path that never serves a
 // request; refusing every request is the fail-closed answer for the path that
 // does.
-func jwtHandler() negroni.HandlerFunc {
-	middleware, err := newJWTMiddleware()
+func (a *App) jwtHandler() negroni.HandlerFunc {
+	middleware, keys, err := newJWTMiddleware()
 	if err != nil {
 		log.Printf("auth is not configured, every request will be refused: %v", err)
 		return func(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
@@ -162,6 +166,8 @@ func jwtHandler() negroni.HandlerFunc {
 		}
 	}
 
+	a.signingKeys = keys
+
 	// v2 has no HandlerWithNext, which is what v1 handed negroni directly.
 	// CheckJWT wraps a handler instead, so negroni's continuation goes in as
 	// that handler - which keeps this middleware exactly where it sat in the
@@ -171,19 +177,19 @@ func jwtHandler() negroni.HandlerFunc {
 	}
 }
 
-func newJWTMiddleware() (*jwtmiddleware.JWTMiddleware, error) {
+func newJWTMiddleware() (*jwtmiddleware.JWTMiddleware, *signingKeys, error) {
 	domain := os.Getenv("AUTH0_DOMAIN")
 	audience := os.Getenv("AUTH0_AUDIENCE")
 	if domain == "" || audience == "" {
-		return nil, errors.New("AUTH0_DOMAIN and AUTH0_AUDIENCE are both required")
+		return nil, nil, errors.New("AUTH0_DOMAIN and AUTH0_AUDIENCE are both required")
 	}
 
 	issuerURL, err := url.Parse("https://" + domain + "/")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	provider := jwks.NewCachingProvider(issuerURL, jwksCacheTTL)
+	keys := newSigningKeys(issuerURL)
 
 	// Issuer and audience are checked by the validator itself, and both are
 	// required rather than checked-if-present - a token this tenant signed for
@@ -194,17 +200,17 @@ func newJWTMiddleware() (*jwtmiddleware.JWTMiddleware, error) {
 	// same validation that checks the signature: an address this API acts on
 	// has to arrive inside something Auth0 signed, or it is worth nothing.
 	jwtValidator, err := validator.New(
-		provider.KeyFunc,
+		keys.KeyFunc,
 		validator.RS256,
 		issuerURL.String(),
 		[]string{audience},
 		validator.WithCustomClaims(func() validator.CustomClaims { return &bigshopClaims{} }),
 	)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	return jwtmiddleware.New(jwtValidator.ValidateToken, jwtmiddleware.WithErrorHandler(authErrorHandler)), nil
+	return jwtmiddleware.New(jwtValidator.ValidateToken, jwtmiddleware.WithErrorHandler(authErrorHandler)), keys, nil
 }
 
 // authErrorHandler answers 401 for a refused token, whether it was missing or
@@ -654,7 +660,7 @@ func (a *App) GetRouter(base string) (*negroni.Negroni, huma.API, error) {
 		}
 		auth = a.devUserMiddleware
 	} else {
-		jwt := jwtHandler()
+		jwt := a.jwtHandler()
 		auth = func(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
 			jwt(w, r, func(w2 http.ResponseWriter, r2 *http.Request) {
 				a.userMiddleware(w2, r2, next)

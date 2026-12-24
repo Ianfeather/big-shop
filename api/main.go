@@ -62,6 +62,10 @@ var purgeConfigured bool
 // similarConfigured is the same thing for Similar Recipes' Jev key.
 var similarConfigured bool
 
+// keepSigningKeysFresh is the App's method of that name, captured by init() so
+// that only the serve branch of main starts it, as with the email ticker.
+var keepSigningKeysFresh func(context.Context)
+
 // appDB is the database handle init() opened, kept so that maintenance
 // subcommands in main() can use the same pool - and the same DSN, TLS config
 // and pool limits - as the server does, rather than opening a second one.
@@ -298,6 +302,7 @@ func init() {
 	}
 
 	routeTemplates = app.RouteTemplates(api)
+	keepSigningKeysFresh = application.KeepSigningKeysFresh
 }
 
 // Pool limits. `database/sql` applies its own defaults when nothing is set, and
@@ -448,6 +453,11 @@ func main() {
 		// the configuration arrives rather than having marked everyone as
 		// already mailed. See internal/pkg/lifecycle.
 		lifecycle.Start(context.Background(), db)
+
+		// Fetches the Auth0 signing keys now and keeps them current. In the
+		// background, so an Auth0 that is slow or down cannot delay the server
+		// starting or stop it.
+		keepSigningKeysFresh(context.Background())
 
 		server := http.Server{
 			Addr:         ":8080",

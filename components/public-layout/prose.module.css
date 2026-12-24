@@ -1,0 +1,83 @@
+/* The type shared by the public pages that are there to be read: /privacy,
+   /support and, for the parts it agrees with, /error. The marketing homepage is
+   set as a poster and keeps its own.
+
+   A page that wants one of these as it is uses the class directly. One that
+   differs composes it into its own module and sets the custom property for the
+   difference (--display-leading, --standfirst-gap). It must not restate the
+   declaration: both rules have the same specificity, and after a client-side
+   navigation the shared stylesheet can load after the page's own and win. */
+
+.main {
+  position: relative;
+  z-index: 1;
+  /* 34em rather than the homepage's 30em: that measure is set for a standfirst
+     read in one glance, this one is for continuous prose. */
+  max-width: 34em;
+  margin: 0 auto;
+  padding: clamp(var(--space-6), 8vw, 90px) clamp(var(--space-4), 5vw, 60px) var(--space-7);
+}
+
+.eyebrow {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--claret);
+  margin: 0 0 var(--space-3);
+}
+
+/* Deliberately a step smaller than the homepage's clamp(42px, 8.5vw, 96px):
+   that size is a poster headline doing sales work, and the same treatment here
+   reads as shouting at someone who came with a question or a problem. */
+.display {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: clamp(32px, 5.5vw, 52px);
+  line-height: var(--display-leading, 1.02);
+  letter-spacing: -0.035em;
+  margin: 0 0 var(--space-4);
+}
+
+.standfirst {
+  font-size: clamp(var(--text-md), 2.1vw, 20px);
+  line-height: 1.6;
+  color: var(--ink-soft);
+  margin: 0 0 var(--standfirst-gap, var(--space-5));
+}
+
+/* Running copy. Sets the paragraphs and links inside it and nothing about the
+   block itself, so each page chooses its own spacing between sections. */
+.copy p {
+  font-size: var(--text-base);
+  line-height: 1.65;
+  margin: 0 0 var(--space-3);
+}
+
+.copy a {
+  color: var(--spot);
+  text-underline-offset: 3px;
+}
+
+.copy a:focus-visible {
+  outline: 2px solid var(--spot);
+  outline-offset: 3px;
+}
+
+.list {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-4);
+}
+
+.list li {
+  font-size: var(--text-base);
+  line-height: 1.65;
+  margin-bottom: var(--space-2);
+}
+
+.note {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  border-left: 2px solid var(--rule);
+  padding-left: var(--space-3);
+}

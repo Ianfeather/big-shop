@@ -1,8 +1,7 @@
-import Head from 'next/head';
 import Link from 'next/link';
 import styles from './support.module.css';
-import Logo from '@components/svg/logo';
-import { useCookieSettings } from '@components/consent-banner';
+import PublicLayout, { headerAction } from '@components/public-layout';
+import prose from '@components/public-layout/prose.module.css';
 import { SUPPORT_EMAIL } from '../lib/contact';
 
 // Support. A public page, reachable logged-out from the marketing footer, so it
@@ -23,83 +22,56 @@ import { SUPPORT_EMAIL } from '../lib/contact';
 // directly. It also strands anyone whose problem is that the app is broken.
 
 export default function Support() {
-  const openCookieSettings = useCookieSettings();
-
   return (
-    <>
-      <Head>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta charSet="utf-8" />
-        <meta name="description" content="How to get help with Big Shop: email hello@bigshop.life with any question, problem or suggestion." />
-        <meta name="theme-color" content="#faf5ee" />
-        <title>Support &mdash; Big Shop</title>
-        <link rel="shortcut icon" crossOrigin="" href="/favicon.ico" type="image/x-icon" />
-      </Head>
+    <PublicLayout
+      title="Support &mdash; Big Shop"
+      description="How to get help with Big Shop: email hello@bigshop.life with any question, problem or suggestion."
+      action={<Link href="/" className={headerAction}>Back to the homepage</Link>}
+      footerLinks={['/privacy']}
+    >
+      <main className={prose.main}>
+        <p className={prose.eyebrow}>Support</p>
+        <h1 className={prose.display}>Stuck, or got something to say?</h1>
+        <p className={prose.standfirst}>
+          There is one way to reach us and it is an email address. Questions, feedback and
+          anything that looks broken all go to the same place.
+        </p>
 
-      <div className={styles.page}>
-        <div className={styles.grain} aria-hidden="true" />
+        <div className={styles.card}>
+          <p className={styles.cardLabel}>Email us</p>
+          <a className={styles.email} href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+        </div>
 
-        <header className={styles.header}>
-          <Link className={styles.brand} href="/">
-            <Logo className={styles.mark} />
-            <span className={styles.wordmark}>Big Shop</span>
-          </Link>
-          <Link href="/" className={styles.back}>Back to the homepage</Link>
-        </header>
-
-        <main className={styles.main}>
-          <p className={styles.eyebrow}>Support</p>
-          <h1 className={styles.display}>Stuck, or got something to say?</h1>
-          <p className={styles.standfirst}>
-            There is one way to reach us and it is an email address. Questions, feedback and
-            anything that looks broken all go to the same place.
+        <section className={styles.section}>
+          <p>Write about anything:</p>
+          <ul className={prose.list}>
+            <li>
+              <strong>A question.</strong>{' '}How something is meant to work, or whether Big Shop
+              can do the thing you are trying to do.
+            </li>
+            <li>
+              <strong>Feedback.</strong>{' '}What is annoying, what is missing, what you would
+              change. Big Shop is small enough that this genuinely decides what gets built next.
+            </li>
+            <li>
+              <strong>Something broken.</strong>{' '}An error, a recipe that would not import, a
+              shopping list that came out wrong.
+            </li>
+          </ul>
+          <p className={prose.note}>
+            If it is something broken, telling us what you were doing and roughly when saves a
+            round trip &mdash; it is usually enough to find the error on our side.
           </p>
+        </section>
 
-          <div className={styles.card}>
-            <p className={styles.cardLabel}>Email us</p>
-            <a className={styles.email} href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
-          </div>
-
-          <section className={styles.section}>
-            <p>Write about anything:</p>
-            <ul className={styles.list}>
-              <li>
-                <strong>A question.</strong>{' '}How something is meant to work, or whether Big Shop
-                can do the thing you are trying to do.
-              </li>
-              <li>
-                <strong>Feedback.</strong>{' '}What is annoying, what is missing, what you would
-                change. Big Shop is small enough that this genuinely decides what gets built next.
-              </li>
-              <li>
-                <strong>Something broken.</strong>{' '}An error, a recipe that would not import, a
-                shopping list that came out wrong.
-              </li>
-            </ul>
-            <p className={styles.note}>
-              If it is something broken, telling us what you were doing and roughly when saves a
-              round trip &mdash; it is usually enough to find the error on our side.
-            </p>
-          </section>
-
-          <section className={styles.section}>
-            <p>
-              Asking for a copy of your data, a correction, or deletion is covered on the{' '}
-              <Link href="/privacy">privacy page</Link>, which says what happens in each case.
-              Deleting your account has a button on your account page and does not need an email.
-            </p>
-          </section>
-        </main>
-
-        <footer className={styles.footer}>
-          <Logo className={styles.footerMark} />
-          <p>Big Shop &mdash; recipes in, shopping list out.</p>
-          <nav className={styles.footerLinks}>
-            <Link href="/privacy">Privacy</Link>
-            <button type="button" onClick={openCookieSettings}>Cookie settings</button>
-          </nav>
-        </footer>
-      </div>
-    </>
+        <section className={styles.section}>
+          <p>
+            Asking for a copy of your data, a correction, or deletion is covered on the{' '}
+            <Link href="/privacy">privacy page</Link>, which says what happens in each case.
+            Deleting your account has a button on your account page and does not need an email.
+          </p>
+        </section>
+      </main>
+    </PublicLayout>
   );
 }

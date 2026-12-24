@@ -15,6 +15,7 @@ const PAGES: [path: string, heading: string][] = [
   ['/account', 'Your account'],
   ['/support', 'Stuck, or got something to say?'],
   ['/privacy', 'What we store, and who else sees it.'],
+  ['/error', 'Something broke there.'],
   ['/link/confirm', 'Nothing to link'],
 ];
 

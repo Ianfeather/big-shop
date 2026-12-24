@@ -1,21 +1,13 @@
-/* The furniture shared by every page a logged-out visitor can reach - today the
-   marketing homepage and the privacy policy, and whatever joins them next.
-   Composed into each page's own module with `composes`, so a page keeps one
-   stylesheet to read while the shared parts have one definition to change.
+/* The chrome of every page a logged-out visitor can reach: the paper surface, the
+   header bar, the wordmark, the footer. The "Cookbook" colour tokens it is built
+   on are in pages/styles.css, because the Shopping List shares them.
 
-   Extracted when /privacy arrived and copied all of this verbatim: the paper
-   surface, the header bar, the wordmark, the footer, and a ~400-character
-   inline SVG turbulence filter. Nine near-identical rules in two files meant a
-   palette or brand change was a two-file edit with no compiler to notice the
-   second one had been missed. The precedent is pages/styles.css, which already
-   holds the "Cookbook" colour tokens for exactly this reason once the Shopping
-   List started sharing them - this is the same argument applied to the chrome
-   built on top of those tokens.
+   Page-specific type deliberately stays out of here. What the text pages agree on
+   is in prose.module.css; the rest belongs to each page's own module.
 
-   The page-specific type - display sizes, prose measure, the marketing page's
-   print rules and drop numbers - deliberately stays in each page's own module.
-   It is not shared, and pulling it in here would make this a dumping ground
-   rather than a seam. */
+   Two sizes are custom properties with a default, so that a page can set its own
+   from the class it passes in without depending on which stylesheet loads last:
+   --wordmark-tracking and --footer-mark-width. */
 
 .page {
   min-height: 100dvh;
@@ -73,10 +65,10 @@
   font-family: var(--font-heading);
   font-weight: 700;
   font-size: var(--text-lg);
-  letter-spacing: -0.02em;
+  letter-spacing: var(--wordmark-tracking, -0.02em);
 }
 
-/* The pill in the top right. Both pages have one; only the label and whether
+/* The pill in the top right. Every page has one; only the label and whether
    it is a <button> or a <Link> differs, which is why this styles neither
    element type specifically. */
 .headerAction {
@@ -123,6 +115,7 @@
 }
 
 .footerMark {
+  width: var(--footer-mark-width, 28px);
   fill: none;
   stroke: var(--ink-soft);
   stroke-miterlimit: 10;
@@ -134,7 +127,7 @@
    strapline instead of squeezing it.
 
    Styles both an <a> and a <button> because the two controls that live here are
-   a Link to /privacy and a button that re-opens the cookie banner - and they
+   a Link to another page and a button that re-opens the cookie banner - and they
    have to be visually indistinguishable, since to a reader they are the same
    kind of thing. */
 .footerLinks {

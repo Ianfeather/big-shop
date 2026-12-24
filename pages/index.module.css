@@ -1,37 +1,10 @@
-/* Logged-out homepage, "Cookbook" direction. The palette tokens themselves now
-   live in pages/styles.css because the Shopping List shares them, and the page
-   chrome shared with /privacy - paper surface, grain, header bar, footer - now
-   lives in public-chrome.module.css for the same reason. What's local to this
-   page is the print furniture: rules, drop-numbered method, hanging notes. */
+/* Logged-out homepage, "Cookbook" direction. The palette tokens live in
+   pages/styles.css because the Shopping List shares them, and the header and
+   footer in components/public-layout. What's local to this page is the print
+   furniture: rules, drop-numbered method, hanging notes. */
 .page {
-  composes: page from './public-chrome.module.css';
-}
-
-.grain {
-  composes: grain from './public-chrome.module.css';
-}
-
-/* ---------- header ---------- */
-
-.header {
-  composes: header from './public-chrome.module.css';
-}
-
-.brand {
-  composes: brand from './public-chrome.module.css';
-}
-
-.mark {
-  composes: mark from './public-chrome.module.css';
-}
-
-.wordmark {
-  composes: wordmark from './public-chrome.module.css';
-  letter-spacing: -0.04em;
-}
-
-.logIn {
-  composes: headerAction from './public-chrome.module.css';
+  --wordmark-tracking: -0.04em;
+  --footer-mark-width: 40px;
 }
 
 /* ---------- the data-auth stamp ----------
@@ -564,7 +537,7 @@
   max-width: 52ch;
 }
 
-/* ---------- closer + footer ---------- */
+/* ---------- closer ---------- */
 
 .closer {
   text-align: center;
@@ -590,19 +563,6 @@
   font-size: var(--text-base);
   color: var(--ink-soft);
   margin: var(--space-4) 0 0;
-}
-
-.footer {
-  composes: footer from './public-chrome.module.css';
-}
-
-.footerMark {
-  composes: footerMark from './public-chrome.module.css';
-  width: 40px;
-}
-
-.footerLinks {
-  composes: footerLinks from './public-chrome.module.css';
 }
 
 /* ---------- responsive ---------- */

@@ -1,8 +1,8 @@
 import Head from 'next/head';
 import Link from 'next/link';
 import styles from './error.module.css';
-import Logo from '@components/svg/logo';
-import { useCookieSettings } from '@components/consent-banner';
+import PublicLayout, { headerAction } from '@components/public-layout';
+import prose from '@components/public-layout/prose.module.css';
 import { SUPPORT_EMAIL } from '../lib/contact';
 
 // The generic "something went wrong" page, and the tenant-level error page Auth0
@@ -25,51 +25,27 @@ import { SUPPORT_EMAIL } from '../lib/contact';
 // reads - a telemetry attribute - and not in the copy.
 
 export default function ErrorPage() {
-  const openCookieSettings = useCookieSettings();
-
   return (
-    <>
+    <PublicLayout
+      title="Something went wrong &mdash; Big Shop"
+      description="Something went wrong in Big Shop."
+      action={<Link href="/support" className={headerAction}>Get help</Link>}
+      footerLinks={['/support', '/privacy']}
+      className={styles.page}
+    >
       <Head>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta charSet="utf-8" />
         <meta name="robots" content="noindex" />
-        <meta name="description" content="Something went wrong in Big Shop." />
-        <meta name="theme-color" content="#faf5ee" />
-        <title>Something went wrong &mdash; Big Shop</title>
-        <link rel="shortcut icon" crossOrigin="" href="/favicon.ico" type="image/x-icon" />
       </Head>
 
-      <div className={styles.page}>
-        <div className={styles.grain} aria-hidden="true" />
-
-        <header className={styles.header}>
-          <Link className={styles.brand} href="/">
-            <Logo className={styles.mark} />
-            <span className={styles.wordmark}>Big Shop</span>
-          </Link>
-          <Link href="/support" className={styles.back}>Get help</Link>
-        </header>
-
-        <main className={styles.main}>
-          <p className={styles.eyebrow}>Error</p>
-          <h1 className={styles.display}>Something broke there.</h1>
-          <p className={styles.body}>
-            Our apologies. Please try again, or email{' '}
-            <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> if it persists.
-          </p>
-          <Link href="/" className={styles.action}>Back to the homepage</Link>
-        </main>
-
-        <footer className={styles.footer}>
-          <Logo className={styles.footerMark} />
-          <p>Big Shop &mdash; recipes in, shopping list out.</p>
-          <nav className={styles.footerLinks}>
-            <Link href="/support">Support</Link>
-            <Link href="/privacy">Privacy</Link>
-            <button type="button" onClick={openCookieSettings}>Cookie settings</button>
-          </nav>
-        </footer>
-      </div>
-    </>
+      <main className={styles.main}>
+        <p className={prose.eyebrow}>Error</p>
+        <h1 className={styles.display}>Something broke there.</h1>
+        <p className={styles.body}>
+          Our apologies. Please try again, or email{' '}
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> if it persists.
+        </p>
+        <Link href="/" className={styles.action}>Back to the homepage</Link>
+      </main>
+    </PublicLayout>
   );
 }

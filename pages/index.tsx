@@ -2,10 +2,9 @@ import { useEffect } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import styles from './index.module.css';
-import Logo from '@components/svg/logo';
+import PublicLayout, { headerAction } from '@components/public-layout';
 import useAuth0 from '@hooks/use-auth';
 import useLogin from '@hooks/use-login';
-import { useCookieSettings } from '@components/consent-banner';
 
 // The logged-out homepage: a marketing page for someone who has never heard of
 // Big Shop. Editorial/print direction - warm paper, ink, one claret accent,
@@ -151,8 +150,6 @@ const PreviewItem = ({ name, amount, bought = false }: PreviewItemProps) => (
 const Index = () => {
   const { isAuthenticated, isLoading } = useAuth0();
   const { logIn, signUp } = useLogin();
-  const openCookieSettings = useCookieSettings();
-
 
   // Both CTAs come in two versions - "sign up" and "go to your list" - and,
   // like the header, which one shows is decided in CSS from the `data-auth`
@@ -198,32 +195,14 @@ const Index = () => {
   }, [isLoading, isAuthenticated]);
 
   return (
-    <>
-      <Head>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta charSet="utf-8" />
-        <meta
-          name="description"
-          content="Big Shop keeps your recipes in one place and turns the ones you're cooking this week into a single shopping list - ingredients added up across every dish and sorted by aisle. Free, and shared with whoever you shop with."
-        />
-        <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="theme-color" content="#faf5ee" />
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <title>Big Shop &mdash; recipes in, shopping list out</title>
-        <link rel="manifest" href="/manifest.json" />
-        <link rel="shortcut icon" crossOrigin="" href="/favicon.ico" type="image/x-icon" />
-        <link rel="apple-touch-icon" href="/static/icon512.png" />
-        <link href="/static/icon512.png" rel="apple-touch-startup-image" />
-      </Head>
-
-      <div className={styles.page}>
-        <div className={styles.grain} aria-hidden="true" />
-
-        <header className={styles.header}>
-          <a className={styles.brand} href="#top">
-            <Logo className={styles.mark} />
-            <span className={styles.wordmark}>Big Shop</span>
-          </a>
+    <PublicLayout
+      title="Big Shop &mdash; recipes in, shopping list out"
+      description="Big Shop keeps your recipes in one place and turns the ones you're cooking this week into a single shopping list - ingredients added up across every dish and sorted by aisle. Free, and shared with whoever you shop with."
+      brandHref="#top"
+      footerLinks={['/privacy', '/support']}
+      className={styles.page}
+      action={
+        <>
           {/* Both affordances are always in the markup, and CSS decides which
               one is shown from the `data-auth` stamp on <html>. That is what
               lets the right one be painted before React has run at all - a
@@ -231,204 +210,202 @@ const Index = () => {
               the seam follow-ups.md #58 describes as changing under the
               cursor. The hidden one is `display: none`, so it is out of the
               accessibility tree too rather than announced twice. */}
-          <Link href="/list" className={`${styles.logIn} ${styles.whenLoggedIn}`}>
+          <Link href="/list" className={`${headerAction} ${styles.whenLoggedIn}`}>
             Your shopping list
           </Link>
           <button
             type="button"
-            className={`${styles.logIn} ${styles.whenLoggedOut}`}
+            className={`${headerAction} ${styles.whenLoggedOut}`}
             onClick={logIn}
             disabled={isLoading}
           >
             Log in
           </button>
-        </header>
+        </>
+      }
+    >
+      <Head>
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <link rel="manifest" href="/manifest.json" />
+        <link rel="apple-touch-icon" href="/static/icon512.png" />
+        <link href="/static/icon512.png" rel="apple-touch-startup-image" />
+      </Head>
 
-        <main id="top">
-          <section className={styles.hero}>
-            <div className={styles.heroCopy}>
-              <p className={styles.eyebrow}>The shop you do every week</p>
-              <h1 className={styles.display}>
-                Start with one recipe.
-                <br />
-                <em>The list builds itself.</em>
-              </h1>
-              <p className={styles.standfirst}>
-                Big Shop keeps your recipes together, and turns the ones you’ve chosen this week into a
-                single shopping list &mdash; ingredients added up across every dish and sorted by aisle.
-                One decision on Sunday, one trip, nothing bought twice.
-              </p>
-              <div className={`${styles.actions} ${styles.whenLoggedIn}`}>
-                <Link href="/list" className={styles.primary}>Start building your shopping list</Link>
-              </div>
-              {/* One action only. Anyone who already has an account has the
-                  Log in button in the header, three inches up. */}
-              <div className={`${styles.actions} ${styles.whenLoggedOut}`}>
-                <button type="button" className={styles.primary} onClick={signUp}>Add your first recipe</button>
-              </div>
-              <p className={`${styles.footnote} ${styles.whenLoggedOut}`}>
-                <strong className={styles.free}>Free.</strong>{' '}
-                No card, no app to install &mdash; it works on the phone that’s already in your
-                hand at the shop.
-              </p>
-            </div>
-
-            <div className={styles.heroCard}>
-              <div className={styles.card} role="img" aria-label="Example shopping list: beef mince, olive oil, spaghetti, celery, garlic cloves, onions and bin bags still to buy, with three tins of chopped tomatoes already ticked off.">
-                <p className={styles.cardTitle}>Your shopping list</p>
-                <ul className={styles.items}>
-                  {listPreview.map((item) => (
-                    <PreviewItem key={item.name} name={item.name} amount={item.amount} />
-                  ))}
-                </ul>
-                <p className={styles.boughtHeading}>Already bought</p>
-                <ul className={styles.items}>
-                  {boughtPreview.map((item) => (
-                    <PreviewItem key={item.name} name={item.name} amount={item.amount} bought />
-                  ))}
-                </ul>
-              </div>
-              <p className={styles.caption}>
-                Two recipes, one list. The tins of tomatoes both of them wanted have already been added
-                together &mdash; and ticked off in the trolley.
-              </p>
-            </div>
-          </section>
-
-          <section className={styles.whySection}>
-            <h2 className={styles.sectionHeading}>What it’s actually for</h2>
-            <div className={styles.why}>
-              {why.map((item) => (
-                <article key={item.claim} className={styles.reason}>
-                  <h3 className={styles.reasonTitle}>
-                    <span className={styles.concession}>{item.concession}</span> {item.claim}
-                  </h3>
-                  <p className={styles.reasonBody}>{item.body}</p>
-                </article>
-              ))}
-            </div>
-          </section>
-
-          <section className={styles.methodSection}>
-            <h2 className={styles.sectionHeading}>Method</h2>
-            <ol className={styles.method}>
-              {method.map((step) => (
-                <li key={step.n} className={styles.step}>
-                  <span className={styles.stepNumber}>{step.n}</span>
-                  <div>
-                    <h3 className={styles.stepTitle}>{step.title}</h3>
-                    <p className={styles.stepBody}>{step.body}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          <section className={styles.sourcesSection}>
-            <p className={styles.eyebrow}>Three ways in</p>
-            <div className={styles.sources}>
-              <article className={styles.source}>
-                <h3>A link</h3>
-                <p>Any recipe site. The page is read for you and comes back as name, ingredients, method and tags &mdash; with American cups and ounces turned into grams on the way in.</p>
-              </article>
-              <article className={styles.source}>
-                <h3>A photograph</h3>
-                <p>Point your phone at a cookbook or a handwritten card. Handled in the background while you carry on.</p>
-              </article>
-              <article className={styles.source}>
-                <h3>Your own words</h3>
-                <p>Type it, or paste the ingredient list in one lump and let it be split into proper rows.</p>
-              </article>
-            </div>
-          </section>
-
-          <section className={styles.notesSection}>
-            <h2 className={styles.sectionHeading}>The fiddly bits</h2>
-            <div className={styles.leadNotes}>
-              {leadNotes.map((note) => (
-                <article key={note.title} className={styles.leadNote}>
-                  <h3 className={styles.leadNoteTitle}>{note.title}</h3>
-                  <p className={styles.leadNoteBody}>{note.body}</p>
-                </article>
-              ))}
-            </div>
-            <div className={styles.notes}>
-              {notes.map((note) => (
-                <article key={note.title} className={styles.note}>
-                  <h3 className={styles.noteTitle}>{note.title}</h3>
-                  <p className={styles.noteBody}>{note.body}</p>
-                </article>
-              ))}
-            </div>
-          </section>
-
-          <section className={styles.colophonSection}>
-            <div className={styles.colophon}>
-              <article>
-                <h2 className={styles.colophonTitle}>Built for one household’s weekly shop</h2>
-                {/* Deliberately no longer lists the pains - the "What it's
-                    actually for" band does that far better, and repeating them
-                    here made this read as a weaker second attempt. What's left
-                    is the thing that band can't say: who built it, and what it
-                    refuses to become. */}
-                <p className={styles.colophonBody}>
-                  There’s no growth team here, and no roadmap of things nobody asked for. It does
-                  recipes, and the list that falls out of them, and it does those properly. It isn’t
-                  going to become your calendar, your macros tracker or your fridge.
-                </p>
-              </article>
-              <article>
-                <h2 className={styles.colophonTitle}>It gets better as more people cook</h2>
-                <p className={styles.colophonBody}>
-                  How much a tin holds, what a potato weighs, which aisle a thing lives in &mdash;
-                  that’s one shared reference rather than something every kitchen re-enters. Worked
-                  out once, and every list after it is that bit more accurate.
-                </p>
-              </article>
-            </div>
-          </section>
-
-          <section className={styles.questionsSection}>
-            <h2 className={styles.sectionHeading}>Questions</h2>
-            <dl className={styles.questions}>
-              {questions.map((item) => (
-                <div key={item.q} className={styles.question}>
-                  <dt className={styles.questionTitle}>{item.q}</dt>
-                  <dd className={styles.questionBody}>{item.a}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-
-          <section className={styles.closer}>
-            <h2 className={styles.closerHeading}>
-              Everything you cook,
+      <main id="top">
+        <section className={styles.hero}>
+          <div className={styles.heroCopy}>
+            <p className={styles.eyebrow}>The shop you do every week</p>
+            <h1 className={styles.display}>
+              Start with one recipe.
               <br />
-              <em>one list</em> to buy it.
-            </h2>
-            <Link href="/list" className={`${styles.primary} ${styles.whenLoggedIn}`}>
-              Start building your shopping list
-            </Link>
-            <button type="button" className={`${styles.primary} ${styles.whenLoggedOut}`} onClick={signUp}>
-              Start with one recipe
-            </button>
-            <p className={`${styles.closerFootnote} ${styles.whenLoggedOut}`}>
-              <strong className={styles.free}>Free.</strong> One recipe is enough to make a list.
+              <em>The list builds itself.</em>
+            </h1>
+            <p className={styles.standfirst}>
+              Big Shop keeps your recipes together, and turns the ones you’ve chosen this week into a
+              single shopping list &mdash; ingredients added up across every dish and sorted by aisle.
+              One decision on Sunday, one trip, nothing bought twice.
             </p>
-          </section>
-        </main>
+            <div className={`${styles.actions} ${styles.whenLoggedIn}`}>
+              <Link href="/list" className={styles.primary}>Start building your shopping list</Link>
+            </div>
+            {/* One action only. Anyone who already has an account has the
+                Log in button in the header, three inches up. */}
+            <div className={`${styles.actions} ${styles.whenLoggedOut}`}>
+              <button type="button" className={styles.primary} onClick={signUp}>Add your first recipe</button>
+            </div>
+            <p className={`${styles.footnote} ${styles.whenLoggedOut}`}>
+              <strong className={styles.free}>Free.</strong>{' '}
+              No card, no app to install &mdash; it works on the phone that’s already in your
+              hand at the shop.
+            </p>
+          </div>
 
-        <footer className={styles.footer}>
-          <Logo className={styles.footerMark} />
-          <p>Big Shop &mdash; recipes in, shopping list out.</p>
-          <nav className={styles.footerLinks}>
-            <Link href="/privacy">Privacy</Link>
-            <Link href="/support">Support</Link>
-            <button type="button" onClick={openCookieSettings}>Cookie settings</button>
-          </nav>
-        </footer>
-      </div>
-    </>
+          <div className={styles.heroCard}>
+            <div className={styles.card} role="img" aria-label="Example shopping list: beef mince, olive oil, spaghetti, celery, garlic cloves, onions and bin bags still to buy, with three tins of chopped tomatoes already ticked off.">
+              <p className={styles.cardTitle}>Your shopping list</p>
+              <ul className={styles.items}>
+                {listPreview.map((item) => (
+                  <PreviewItem key={item.name} name={item.name} amount={item.amount} />
+                ))}
+              </ul>
+              <p className={styles.boughtHeading}>Already bought</p>
+              <ul className={styles.items}>
+                {boughtPreview.map((item) => (
+                  <PreviewItem key={item.name} name={item.name} amount={item.amount} bought />
+                ))}
+              </ul>
+            </div>
+            <p className={styles.caption}>
+              Two recipes, one list. The tins of tomatoes both of them wanted have already been added
+              together &mdash; and ticked off in the trolley.
+            </p>
+          </div>
+        </section>
+
+        <section className={styles.whySection}>
+          <h2 className={styles.sectionHeading}>What it’s actually for</h2>
+          <div className={styles.why}>
+            {why.map((item) => (
+              <article key={item.claim} className={styles.reason}>
+                <h3 className={styles.reasonTitle}>
+                  <span className={styles.concession}>{item.concession}</span> {item.claim}
+                </h3>
+                <p className={styles.reasonBody}>{item.body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className={styles.methodSection}>
+          <h2 className={styles.sectionHeading}>Method</h2>
+          <ol className={styles.method}>
+            {method.map((step) => (
+              <li key={step.n} className={styles.step}>
+                <span className={styles.stepNumber}>{step.n}</span>
+                <div>
+                  <h3 className={styles.stepTitle}>{step.title}</h3>
+                  <p className={styles.stepBody}>{step.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className={styles.sourcesSection}>
+          <p className={styles.eyebrow}>Three ways in</p>
+          <div className={styles.sources}>
+            <article className={styles.source}>
+              <h3>A link</h3>
+              <p>Any recipe site. The page is read for you and comes back as name, ingredients, method and tags &mdash; with American cups and ounces turned into grams on the way in.</p>
+            </article>
+            <article className={styles.source}>
+              <h3>A photograph</h3>
+              <p>Point your phone at a cookbook or a handwritten card. Handled in the background while you carry on.</p>
+            </article>
+            <article className={styles.source}>
+              <h3>Your own words</h3>
+              <p>Type it, or paste the ingredient list in one lump and let it be split into proper rows.</p>
+            </article>
+          </div>
+        </section>
+
+        <section className={styles.notesSection}>
+          <h2 className={styles.sectionHeading}>The fiddly bits</h2>
+          <div className={styles.leadNotes}>
+            {leadNotes.map((note) => (
+              <article key={note.title} className={styles.leadNote}>
+                <h3 className={styles.leadNoteTitle}>{note.title}</h3>
+                <p className={styles.leadNoteBody}>{note.body}</p>
+              </article>
+            ))}
+          </div>
+          <div className={styles.notes}>
+            {notes.map((note) => (
+              <article key={note.title} className={styles.note}>
+                <h3 className={styles.noteTitle}>{note.title}</h3>
+                <p className={styles.noteBody}>{note.body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className={styles.colophonSection}>
+          <div className={styles.colophon}>
+            <article>
+              <h2 className={styles.colophonTitle}>Built for one household’s weekly shop</h2>
+              {/* Deliberately no longer lists the pains - the "What it's
+                  actually for" band does that far better, and repeating them
+                  here made this read as a weaker second attempt. What's left
+                  is the thing that band can't say: who built it, and what it
+                  refuses to become. */}
+              <p className={styles.colophonBody}>
+                There’s no growth team here, and no roadmap of things nobody asked for. It does
+                recipes, and the list that falls out of them, and it does those properly. It isn’t
+                going to become your calendar, your macros tracker or your fridge.
+              </p>
+            </article>
+            <article>
+              <h2 className={styles.colophonTitle}>It gets better as more people cook</h2>
+              <p className={styles.colophonBody}>
+                How much a tin holds, what a potato weighs, which aisle a thing lives in &mdash;
+                that’s one shared reference rather than something every kitchen re-enters. Worked
+                out once, and every list after it is that bit more accurate.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section className={styles.questionsSection}>
+          <h2 className={styles.sectionHeading}>Questions</h2>
+          <dl className={styles.questions}>
+            {questions.map((item) => (
+              <div key={item.q} className={styles.question}>
+                <dt className={styles.questionTitle}>{item.q}</dt>
+                <dd className={styles.questionBody}>{item.a}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className={styles.closer}>
+          <h2 className={styles.closerHeading}>
+            Everything you cook,
+            <br />
+            <em>one list</em> to buy it.
+          </h2>
+          <Link href="/list" className={`${styles.primary} ${styles.whenLoggedIn}`}>
+            Start building your shopping list
+          </Link>
+          <button type="button" className={`${styles.primary} ${styles.whenLoggedOut}`} onClick={signUp}>
+            Start with one recipe
+          </button>
+          <p className={`${styles.closerFootnote} ${styles.whenLoggedOut}`}>
+            <strong className={styles.free}>Free.</strong> One recipe is enough to make a list.
+          </p>
+        </section>
+      </main>
+    </PublicLayout>
   );
 };
 

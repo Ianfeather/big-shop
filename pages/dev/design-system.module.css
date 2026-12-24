@@ -167,9 +167,6 @@
 .iconSample svg {
   width: 24px;
   height: 24px;
-}
-
-.iconSample svg path {
   fill: var(--gray-700);
 }
 

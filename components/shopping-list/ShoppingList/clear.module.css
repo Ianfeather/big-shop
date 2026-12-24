@@ -29,12 +29,6 @@
   flex-shrink: 0;
 }
 
-/* The icon set draws as filled paths, so it takes the label's colour from
-   `fill`, not `color`. */
-.icon path {
-  fill: currentColor;
-}
-
 .action:hover {
   color: var(--ink);
 }

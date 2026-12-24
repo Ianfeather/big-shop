@@ -1,8 +1,10 @@
+import type { IconName } from '@components/svg';
+
 // Icon + colour per tag, so tags read as distinct categories rather than
 // interchangeable pills. New tags don't need any CSS - just a line here -
 // and fall back to a plain neutral tag glyph if they're missing one.
 interface TagMeta {
-  icon: string;
+  icon: IconName;
   color: string;
 }
 

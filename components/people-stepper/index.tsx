@@ -1,4 +1,4 @@
-import UserIcon from '@components/svg/user';
+import { UserIcon } from '@components/svg';
 import styles from './index.module.css';
 
 // The same bounds the API enforces (common.Recipe.Serves, ListPeopleInput).

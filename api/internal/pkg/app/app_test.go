@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"database/sql"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -84,6 +85,38 @@ func TestRefusalsAnswer401(t *testing.T) {
 			t.Errorf("status = %d, want 401 - an unconfigured API must refuse, not serve", rec.Code)
 		}
 	})
+}
+
+// DISABLE_AUTH lets every caller in as one fixed user, so the API must not come
+// up with it set anywhere but a developer's machine or CI.
+func TestAuthCannotBeDisabledInProduction(t *testing.T) {
+	for _, tc := range []struct {
+		name, disableAuth, deployEnv, flyApp string
+		wantErr                              bool
+	}{
+		{"local development", "true", "", "", false},
+		{"production by our own setting", "true", "production", "", true},
+		{"production by Fly's setting alone", "true", "", "big-shop-api", true},
+		{"production with auth on", "", "production", "big-shop-api", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("DISABLE_AUTH", tc.disableAuth)
+			t.Setenv("DEPLOY_ENV", tc.deployEnv)
+			t.Setenv("FLY_APP_NAME", tc.flyApp)
+
+			application, err := NewApp(&common.Env{})
+			if err != nil {
+				t.Fatalf("NewApp() error = %v", err)
+			}
+			_, _, err = application.GetRouter(testBase)
+			if tc.wantErr && !errors.Is(err, errAuthDisabledInProduction) {
+				t.Errorf("GetRouter() error = %v, want a refusal to start", err)
+			}
+			if !tc.wantErr && err != nil {
+				t.Errorf("GetRouter() error = %v, want none", err)
+			}
+		})
+	}
 }
 
 const testBase = "/api/bigshop"

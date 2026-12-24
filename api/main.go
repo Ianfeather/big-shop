@@ -294,8 +294,7 @@ func init() {
 	var api huma.API
 	router, api, err = application.GetRouter(basePath)
 	if err != nil {
-		fmt.Println("Failed to get application router")
-		fmt.Println(err)
+		log.Fatalf("failed to get application router: %v", err)
 	}
 
 	routeTemplates = app.RouteTemplates(api)

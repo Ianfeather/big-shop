@@ -18,7 +18,7 @@ work still owed; fix it and run the step again.
 | 6 | The three required checks on the PR's head commit: `build-lint-test`, `go`, `e2e` | CLAUDE.md, "Shipping work" rule 3 | every change |
 | 7 | After the merge: the deploys worked | "After the merge" below | every change |
 
-Steps 1 to 4 are one command, which prints a line per check and takes about two
+Steps 1 to 4 are one command, which prints a line per check and takes about three
 minutes.
 
 ```bash

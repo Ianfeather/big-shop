@@ -49,7 +49,7 @@ mention still holds.
 
   The rules in "Shipping work" about *when* to do each of these are unchanged.
 - **Before opening a PR**, run `scripts/verify.sh`: every check CI runs, the e2e
-  suite included, in about two minutes. Use the host's Go, not
+  suite included, in about three minutes. Use the host's Go, not
   `scripts/build-local.sh`.
 - **`npm run test:e2e` itself does not work here.** It builds the API image, and
   processes inside a container cannot reach the VM's proxy. `scripts/verify.sh

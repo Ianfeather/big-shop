@@ -1,6 +1,8 @@
 # Design token guard
 
-Code at commit 2ebfc21, compared with master at 9e84128, on the seeded local database.
+Built on master at 9e84128 and compared with it, on the seeded local database. It was
+then rebased onto the other clean-ups, where the last three literals became tokens and
+the test's exceptions were removed. `checks.md` covers the rebased commit.
 
 ## The styles are the same
 
@@ -34,7 +36,3 @@ the token or file to fix, and the break was reverted.
 The full Vitest suite (519 tests), lint and typecheck passed. After that run the
 guard gained its `vitest` import, which typecheck asked for; the guard, typecheck
 and lint on the changed files were then run again and passed.
-
-## Not verified
-
-The e2e suite and `scripts/verify.sh` were not run here.

@@ -4,18 +4,6 @@ import { describe, expect, it } from 'vitest';
 // Keeps pages/styles.css the one place a design value is defined. Each failure
 // says what to write instead.
 
-// Literals that equal a token but stay, as 'file property: value'.
-const ALLOWED_LITERALS = [
-  // Being reworked separately; delete these two once the spinner uses tokens.
-  'components/recipe-form/spinner.module.css margin-left: 10px',
-  'components/recipe-form/spinner.module.css border-radius: 50%',
-  // .checkboxContainer is unused; delete this with the class.
-  'components/recipe-form/form.module.css margin: 0 0 0 10px'
-];
-
-// Tokens nothing uses. Delete the entry with the token.
-const ALLOWED_UNUSED = ['--shadow-card'];
-
 // Which properties a token is for, so that a 4px gap is not told to use
 // --radius-sm. A token whose value is a hex colour suits any property.
 const PROPERTIES_FOR: [RegExp, RegExp][] = [
@@ -55,7 +43,7 @@ describe('design tokens', () => {
   it('are used wherever a stylesheet writes a value that equals one', () => {
     const problems = sources.filter(({ file }) => file.endsWith('.css')).flatMap(({ file, text }) =>
       declarations(text)
-        .filter(({ prop, value }) => !tokens.has(prop) && !ALLOWED_LITERALS.includes(`${file} ${prop}: ${value}`))
+        .filter(({ prop }) => !tokens.has(prop))
         .flatMap(({ prop, value }) => [...tokens]
           .filter(([token, literal]) => suits(token, prop) && contains(value, literal))
           .map(([token, literal]) => `${file} "${prop}: ${value}": use var(${token}) instead of ${literal}`)));
@@ -74,7 +62,7 @@ describe('design tokens', () => {
   it('are all used somewhere other than the design system page', () => {
     const used = sources.filter(({ file }) => !file.startsWith('pages/dev/')).map(({ text }) => text).join();
     const problems = [...tokens.keys()]
-      .filter(token => !ALLOWED_UNUSED.includes(token) && !new RegExp(`var\\(\\s*${token}(?![\\w-])`).test(used))
+      .filter(token => !new RegExp(`var\\(\\s*${token}(?![\\w-])`).test(used))
       .map(token => `${token} is used nowhere: delete it from pages/styles.css and ${PAGE}`);
     expect(problems).toEqual([]);
   });

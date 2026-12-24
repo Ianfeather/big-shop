@@ -49,7 +49,7 @@ mention still holds.
 
   The rules in "Shipping work" about *when* to do each of these are unchanged.
 - **Before opening a PR**, run `scripts/verify.sh`: every check CI runs, the e2e
-  suite included, in about two minutes. Use the host's Go, not
+  suite included, in about three minutes. Use the host's Go, not
   `scripts/build-local.sh`.
 - **`npm run test:e2e` itself does not work here.** It builds the API image, and
   processes inside a container cannot reach the VM's proxy. `scripts/verify.sh
@@ -427,8 +427,32 @@ different call than the one you are handling.
 Go API tests:
 ```bash
 cd api
-go test ./... -v
+go test ./... -v           # pure logic, routing, auth; no Docker, no database
 ```
+```bash
+scripts/test-db.sh         # the same, plus the tests that need a real database
+scripts/test-db.sh ./internal/pkg/service -run TestCopyFeaturedRecipe
+```
+
+**Anything whose correctness lives in SQL belongs in the second kind**: a query,
+a constraint, a rollback, a handler's status for a row that is not there. Name
+the file `*_db_test.go`, start it with `//go:build dbtest`, and call
+`dbtest.New(t)`, which returns a connection to a database only that test can
+see, already migrated and holding `docker/mysql-seed/dev-seed.sql`.
+`dbtest.AddPerson` makes somebody in an empty Account of their own; in
+`internal/pkg/app`, `newTestAPI` puts the real router in front of it all.
+
+**That database is TiDB, not the MySQL that dev and e2e run on.** It is the
+version production runs, pinned in `docker/test-db.compose.yml`; when TiDB Cloud
+upgrades, move the pin (`SELECT VERSION()` there says what it is). It is one
+node with its storage in memory, so it answers for what a statement does and not
+for deadlocks under load, speed, or TiDB Cloud's own settings.
+
+The script starts it under a compose project and port of its own and removes it
+afterwards, so it can run beside a dev or e2e stack, and every run replays
+`migrations/` from empty. Tests connect as `bigshop_api` through
+`dbconfig.DSN`, so they get production's privileges and connection settings.
+Without a database these tests fail rather than skip.
 
 Frontend unit/component tests (Vitest + React Testing Library):
 ```bash

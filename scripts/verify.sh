@@ -61,8 +61,10 @@ go_format() {
   [ -z "$bad" ] || { echo "Not gofmt'd: $bad"; return 1; }
 }
 
-go_vet() { (cd api && go vet ./...); }
+# Twice because the database-backed tests sit behind a build tag.
+go_vet() { (cd api && go vet ./... && go vet -tags dbtest ./...); }
 go_test() { (cd api && go test ./... -race); }
+go_db_test() { ./scripts/test-db.sh -race; }
 openapi_drift() { diff -u docs/openapi.yaml <(cd api && go run . openapi); }
 api_types_drift() { diff -u types/api.d.ts <(npx openapi-typescript docs/openapi.yaml); }
 
@@ -120,6 +122,7 @@ if [ "$what" != e2e ]; then
     check go-format go_format
     check go-vet go_vet
     check go-tests go_test
+    check go-db-tests go_db_test
     check openapi-drift openapi_drift
   } &
   {

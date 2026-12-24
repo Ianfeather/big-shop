@@ -39,6 +39,10 @@ echo "Running go test in the api container..."
 # -race to match ci.yml - see the comment on its Test step.
 docker compose run --rm api go test ./... -v -race
 
+echo "Running the database-backed go tests..."
+docker compose run --rm api go vet -tags dbtest ./...
+./scripts/test-db.sh -race
+
 echo "Checking docs/openapi.yaml is up to date with app.go..."
 # -T: without it compose allocates a TTY and injects carriage returns into the
 # captured stdout, so the diff fails on line endings alone.

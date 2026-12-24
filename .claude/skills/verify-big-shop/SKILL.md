@@ -11,14 +11,14 @@ work still owed; fix it and run the step again.
 | # | Verification | How | Applies to |
 | --- | --- | --- | --- |
 | 1 | Types, lint, unit tests, production build | `scripts/verify.sh` | every change |
-| 2 | Go format, vet, tests with the race detector | same command | every change |
+| 2 | Go format, vet, tests with the race detector, and the tests that run SQL, on TiDB | same command | every change |
 | 3 | Generated files match (`docs/openapi.yaml`, `types/api.d.ts`), migrations are append-only, scripts are executable | same command | every change |
 | 4 | The Playwright suite in `e2e/`, on a new database | same command | every change |
 | 5 | The changed feature, used the way a person would | "Drive" below | anything a user can see or that an API route does |
 | 6 | The three required checks on the PR's head commit: `build-lint-test`, `go`, `e2e` | CLAUDE.md, "Shipping work" rule 3 | every change |
 | 7 | After the merge: the deploys worked | "After the merge" below | every change |
 
-Steps 1 to 4 are one command, which prints a line per check and takes about two
+Steps 1 to 4 are one command, which prints a line per check and takes about three
 minutes.
 
 ```bash
@@ -142,6 +142,8 @@ Merging to `master` deploys the site through Netlify and the API through the
 - Real model answers (Dave, imports, Similar Recipes): they need keys that cloud
   sessions do not have. `npm run test:evals` covers Dave where there is one.
 - Netlify's own behaviour: its timeout, caching and headers. Use a deploy preview.
+- TiDB behind the running app: dev and e2e use MySQL. Only the Go tests in step 2
+  run on TiDB, and on one node of it, so not deadlocks under load.
 - Email delivery: [email-testing-runbook.md](../../../docs/email-testing-runbook.md).
 
 If a change touches one of these, say in the PR that it was not verified.

@@ -76,12 +76,11 @@ test.describe('recipe management', () => {
     recipeName = undefined; // deletion under test already cleaned this up
   });
 
-  // Deliberately at this level rather than in Go: reaching the handler's
-  // sql.ErrNoRows branch needs a real database, and the API has no DB-backed
-  // test harness (follow-ups.md #52). This is the cheapest thing that actually
-  // exercises the branch, and the status code is the whole contract - a 500
-  // here told every client "the server is broken" for a Recipe that was simply
-  // not there, and made teardown flaky (follow-ups.md #56).
+  // The status code is the whole contract - a 500 here told every client "the
+  // server is broken" for a Recipe that was simply not there, and made teardown
+  // flaky (follow-ups.md #56). Written here before the Go tests had a database
+  // to reach that branch with; a new case like it belongs in
+  // api/internal/pkg/app/recipe_db_test.go.
   test('deleting a recipe that is not there is a 404, not a 500', async ({ request }) => {
     const res = await request.delete(`${API_HOST}/recipe`, { data: { id: 2_000_000_000 } });
     expect(res.status()).toBe(404);

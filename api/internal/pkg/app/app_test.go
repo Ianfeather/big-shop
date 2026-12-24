@@ -320,9 +320,8 @@ func (s *spyPurger) Purge(tag string) {
 // - so both writes purge both edge caches.
 //
 // Exercised through purgeCatalogCaches rather than through addRecipe/editRecipe,
-// which cannot be reached without a database. What that leaves untested is the
-// call site itself; the e2e suite covers it by saving real Recipes, and a
-// missing call would show up there as a stale catalog rather than an error.
+// which cannot be reached without a database. The call sites are covered by
+// TestRecipeHandlersPurgeTheOpenCatalogs, which has one.
 //
 // purgeCatalogCaches also clears the API's own in-process copy of the catalogs,
 // which this cannot see - Catalogs deliberately exposes no "is it loaded". That

@@ -100,18 +100,7 @@ stop_server api
 require_free_port "$API_PORT"
 require_free_port "$WEB_PORT"
 
-if ! docker info >/dev/null 2>&1; then
-  echo "Starting Docker..."
-  setsid dockerd >"$RUN_DIR/dockerd.log" 2>&1 </dev/null &
-  for _ in $(seq 1 30); do
-    docker info >/dev/null 2>&1 && break
-    sleep 1
-  done
-  docker info >/dev/null 2>&1 || {
-    echo "Docker did not start - see $RUN_DIR/dockerd.log" >&2
-    exit 1
-  }
-fi
+scripts/start-cloud-docker.sh
 
 echo "Starting MySQL..."
 scripts/ensure-db-current.sh

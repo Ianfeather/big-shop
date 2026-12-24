@@ -362,7 +362,7 @@ const List = () => {
               ) : (
                 <p className={styles.quietAccountLink}>
                   Signed in before?{' '}
-                  <AccountLinkButton className={styles.quietAccountLinkButton}>Link that account</AccountLinkButton>
+                  <AccountLinkButton text>Link that account</AccountLinkButton>
                 </p>
               )
             )}

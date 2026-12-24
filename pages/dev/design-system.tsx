@@ -215,7 +215,9 @@ const DesignSystem = () => {
                 Two roles only: <code>primary</code> is the one forward action on a
                 screen, <code>danger</code> is destructive. Add <code>outline</code>{' '}
                 for the lower-emphasis &quot;secondary&quot; pattern (Edit, Cancel, inline
-                utilities) - same role colour, less visual weight.
+                utilities) - same role colour, less visual weight. Use <code>text</code>{' '}
+                for an action that should read as a link: it takes its size and weight
+                from the text around it.
               </p>
               <div className={styles.componentRow}>
                 <Button style="primary" icon="tick">Primary</Button>
@@ -225,6 +227,16 @@ const DesignSystem = () => {
                 <Button style="primary" outline icon="back">Outline primary</Button>
                 <Button style="danger" outline icon="cross">Outline danger</Button>
                 <Button style="primary" outline iconOnly icon="pencil" aria-label="Edit" />
+              </div>
+              <div className={styles.componentRow}>
+                <Button style="primary" disabled>Disabled</Button>
+                <Button style="danger" outline={false} disabled>Disabled solid</Button>
+                <Button style="primary" disabled>Loading <Spinner /></Button>
+              </div>
+              <div className={styles.componentRow} style={{ gap: '20px' }}>
+                <Button text icon="trash">Text</Button>
+                <Button text style="danger">Text danger</Button>
+                <Button text disabled>Text disabled</Button>
               </div>
             </div>
           </section>
@@ -304,7 +316,7 @@ const DesignSystem = () => {
           <section className={styles.section}>
             <h2 className={styles.sectionTitle}>Misc</h2>
             <div className={styles.componentGrid}>
-              <div className={styles.card} style={{ background: 'var(--color-primary)' }}>
+              <div className={styles.card} style={{ background: 'var(--color-primary)', color: 'white' }}>
                 <div className={styles.cardTitle} style={{ color: 'white' }}>Spinner</div>
                 <Spinner />
               </div>

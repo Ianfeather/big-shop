@@ -1,43 +1,12 @@
 /* Sits on the masthead beside the title, so no rule or top margin of its own -
-   the masthead's own bottom rule closes it off. */
+   the masthead's own bottom rule closes it off. The type styles are for the
+   text buttons inside, which inherit them. */
 .container {
   display: flex;
   align-items: baseline;
   gap: var(--space-4);
-}
-
-.action {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--spot);
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  text-decoration: underline;
   text-underline-offset: 3px;
   white-space: nowrap;
-}
-
-.icon {
-  width: 15px;
-  height: 15px;
-  flex-shrink: 0;
-}
-
-.action:hover {
-  color: var(--ink);
-}
-
-.danger {
-  color: var(--color-danger);
-}
-
-.danger:hover {
-  color: var(--color-danger);
-  text-decoration-thickness: 2px;
 }

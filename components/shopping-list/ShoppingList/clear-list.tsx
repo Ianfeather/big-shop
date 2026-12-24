@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import icons from '@components/svg';
+import Button from '@components/button';
 import styles from './clear.module.css';
-
-const TrashIcon = icons.trash;
 
 interface ClearListProps {
   onClick: () => void;
@@ -25,16 +23,15 @@ const ClearList = ({ onClick }: ClearListProps) => {
         isClicked ?
         (
           <>
-            <button type="button" className={`${styles.action} ${styles.danger}`} onClick={() => onClick()}>
+            <Button text style="danger" type="button" onClick={() => onClick()}>
               You sure? Click to confirm
-            </button>
-            <button type="button" className={styles.action} onClick={() => handleCancel()}>Cancel</button>
+            </Button>
+            <Button text type="button" onClick={() => handleCancel()}>Cancel</Button>
           </>
         ) :
-        <button type="button" className={styles.action} onClick={() => handleClear()}>
-          <TrashIcon className={styles.icon} aria-hidden="true" />
+        <Button text icon="trash" type="button" onClick={() => handleClear()}>
           Clear list and start over
-        </button>
+        </Button>
       }
     </div>
   );

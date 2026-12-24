@@ -18,7 +18,6 @@
   gap: 6px;
   margin-bottom: var(--space-2);
   padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
-  outline: none;
   border: 1px solid var(--tag-color, var(--color-primary-border));
   border-radius: var(--radius-lg);
   background: transparent;
@@ -28,6 +27,11 @@
   text-wrap: nowrap;
   margin-right: var(--space-2);
   cursor: pointer;
+}
+
+.pill:focus-visible {
+  outline: 2px solid var(--spot);
+  outline-offset: 3px;
 }
 
 .pill:last-child {

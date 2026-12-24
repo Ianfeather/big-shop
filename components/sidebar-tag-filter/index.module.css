@@ -12,7 +12,6 @@
   gap: 6px;
   flex-shrink: 0;
   padding: 0;
-  outline: none;
   border: 0;
   background: transparent;
   color: var(--ink-soft);
@@ -22,6 +21,11 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--spot);
+  outline-offset: 3px;
 }
 
 .toggle:hover {

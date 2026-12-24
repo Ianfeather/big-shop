@@ -407,6 +407,28 @@ components:
         - IsBought
         - Name
       type: object
+    ListPeopleInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - /api/bigshop/schemas/ListPeopleInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        people:
+          format: int64
+          maximum: 99
+          minimum: 1
+          type: integer
+        recipeId:
+          format: int64
+          type: integer
+      required:
+        - recipeId
+        - people
+      type: object
     PreferencesInputBody:
       additionalProperties: false
       properties:
@@ -451,6 +473,11 @@ components:
           type: string
         remoteUrl:
           type: string
+        serves:
+          format: int64
+          maximum: 99
+          minimum: 1
+          type: integer
         tags:
           items:
             type: string
@@ -505,6 +532,11 @@ components:
           additionalProperties:
             $ref: "#/components/schemas/ListIngredient"
           type: object
+        people:
+          additionalProperties:
+            format: int64
+            type: integer
+          type: object
         recipes:
           items:
             type: string
@@ -513,6 +545,7 @@ components:
             - "null"
       required:
         - recipes
+        - people
         - ingredients
         - extras
       type: object
@@ -1155,7 +1188,7 @@ paths:
       tags:
         - Shopping List
     post:
-      description: Combines Ingredient Lines from the given Recipe IDs into the shopping list, preserving already-bought state for surviving items.
+      description: Combines Ingredient Lines from the given Recipe IDs into the shopping list, preserving already-bought state for surviving items, and the number of people for surviving Recipes.
       operationId: create-shopping-list
       requestBody:
         content:
@@ -1270,6 +1303,32 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Get shopping list history
+      tags:
+        - Shopping List
+  /shopping-list/people:
+    patch:
+      description: Scales the Recipe's quantities by people over the number it serves, and recombines the whole list.
+      operationId: set-shopping-list-people
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListPeopleInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShoppingList"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Set how many people a recipe on the list is for
       tags:
         - Shopping List
   /tags:

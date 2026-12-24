@@ -96,6 +96,35 @@ func TestEditReplacesLinesAndTags(t *testing.T) {
 	}
 }
 
+func TestServes(t *testing.T) {
+	db, ctx := dbtest.New(t), context.Background()
+	caller := seedCaller(db)
+	id := mustAddRecipe(t, db, caller, stew())
+	serves := func() int {
+		t.Helper()
+		recipe, err := GetRecipeByID(ctx, id, caller, db)
+		if err != nil {
+			t.Fatalf("GetRecipeByID() error = %v", err)
+		}
+		return recipe.Serves
+	}
+	if got := serves(); got != defaultServes {
+		t.Errorf("nobody said, serves = %d, want %d", got, defaultServes)
+	}
+
+	edited := stew()
+	edited.ID, edited.Serves = id, 5
+	for range 2 {
+		if err := EditRecipe(ctx, edited, caller, db); err != nil {
+			t.Fatalf("EditRecipe() error = %v", err)
+		}
+		if got := serves(); got != 5 {
+			t.Errorf("serves = %d, want 5", got)
+		}
+		edited.Serves = 0 // an older client, which sends nothing
+	}
+}
+
 func TestEditingARecipeThatIsNotYours(t *testing.T) {
 	db := dbtest.New(t)
 	id := mustAddRecipe(t, db, seedCaller(db), stew())

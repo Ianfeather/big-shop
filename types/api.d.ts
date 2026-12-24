@@ -321,7 +321,7 @@ export interface paths {
         put?: never;
         /**
          * Generate the shopping list from a set of recipes
-         * @description Combines Ingredient Lines from the given Recipe IDs into the shopping list, preserving already-bought state for surviving items.
+         * @description Combines Ingredient Lines from the given Recipe IDs into the shopping list, preserving already-bought state for surviving items, and the number of people for surviving Recipes.
          */
         post: operations["create-shopping-list"];
         delete?: never;
@@ -399,6 +399,26 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/shopping-list/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set how many people a recipe on the list is for
+         * @description Scales the Recipe's quantities by people over the number it serves, and recombines the whole list.
+         */
+        patch: operations["set-shopping-list-people"];
         trace?: never;
     };
     "/tags": {
@@ -722,6 +742,18 @@ export interface components {
             IsBought: boolean;
             Name: string;
         };
+        ListPeopleInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/bigshop/schemas/ListPeopleInputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            people: number;
+            /** Format: int64 */
+            recipeId: number;
+        };
         PreferencesInputBody: {
             /**
              * Format: uri
@@ -746,6 +778,8 @@ export interface components {
             name: string;
             notes: string;
             remoteUrl: string;
+            /** Format: int64 */
+            serves?: number;
             tags: string[] | null;
         };
         RecipeSummary: {
@@ -767,6 +801,9 @@ export interface components {
             };
             ingredients: {
                 [key: string]: components["schemas"]["ListIngredient"];
+            };
+            people: {
+                [key: string]: number;
             };
             recipes: string[] | null;
         };
@@ -1623,6 +1660,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShoppingListHistoryOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-shopping-list-people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListPeopleInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingList"];
                 };
             };
             /** @description Error */

@@ -557,3 +557,63 @@ func TestCombineIngredientsConvertsWeightIntoAVolumeBaseUnit(t *testing.T) {
 		t.Errorf("expected %v but got %v", want, got)
 	}
 }
+
+// Scaling happens before combining, so an Ingredient two Recipes share is the
+// sum of each one's own scaled amount rather than a scaled sum.
+func TestCombineIngredientsScalesEachRecipeByItsPeople(t *testing.T) {
+	recipe := func(serves, people int, ls ...common.Ingredient) common.Recipe {
+		return common.Recipe{Serves: serves, People: people, Ingredients: ls}
+	}
+	tests := []struct {
+		name    string
+		recipes []common.Recipe
+		want    map[string][]common.Amount
+	}{
+		{
+			name: "each recipe by its own number",
+			recipes: []common.Recipe{
+				recipe(2, 4, ingredient("rice", "150", "gram")),
+				recipe(4, 2, ingredient("rice", "100", "gram")),
+			},
+			want: map[string][]common.Amount{"rice": {{Quantity: "350", Unit: "gram"}}},
+		},
+		{
+			name: "across units, and up into the larger one",
+			recipes: []common.Recipe{
+				recipe(2, 6, ingredient("beef", "300", "gram")),
+				recipe(2, 1, ingredient("beef", "1", "kilogram")),
+			},
+			want: map[string][]common.Amount{"beef": {{Quantity: "1.4", Unit: "kilogram"}}},
+		},
+		{
+			name: "thirds come back to a whole",
+			recipes: []common.Recipe{
+				recipe(3, 1, ingredient("beans", "1", "tin")),
+				recipe(3, 1, ingredient("beans", "1", "tin")),
+				recipe(3, 1, ingredient("beans", "1", "tin")),
+			},
+			want: map[string][]common.Amount{"beans": {{Quantity: "1", Unit: "tin"}}},
+		},
+		{
+			name:    "a quantity nobody can read is left as written",
+			recipes: []common.Recipe{recipe(2, 4, ingredient("parsley", "a handful", ""))},
+			want:    map[string][]common.Amount{"parsley": {{Quantity: "a handful", Unit: ""}}},
+		},
+		{
+			name:    "no number of people leaves the recipe as written",
+			recipes: []common.Recipe{recipe(4, 0, ingredient("egg", "3", ""))},
+			want:    map[string][]common.Amount{"egg": {{Quantity: "3", Unit: ""}}},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := map[string][]common.Amount{}
+			for name, item := range CombineIngredients(tc.recipes, testUnits(), IngredientCatalog{}) {
+				got[name] = item.Amounts
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("expected %v but got %v", tc.want, got)
+			}
+		})
+	}
+}

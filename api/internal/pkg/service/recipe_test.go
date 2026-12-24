@@ -317,7 +317,8 @@ func TestDeleteRecipeData(t *testing.T) {
 	wantOrder := []string{
 		"DELETE FROM part",
 		"DELETE FROM recipe_tag",
-		"DELETE FROM list",
+		"DELETE FROM list WHERE",
+		"DELETE FROM list_recipe WHERE",
 		"DELETE FROM shopping_list_event",
 		"DELETE FROM recipe",
 	}
@@ -354,8 +355,8 @@ func TestDeleteRecipeData(t *testing.T) {
 		// The final DELETE must not select from `recipe` in a subquery: MySQL
 		// refuses to delete from a table it is reading in the same statement
 		// (error 1093), which is why this one states its scope directly.
-		if strings.Contains(fake.queries[4], "SELECT") {
-			t.Errorf("the recipe DELETE uses a subquery over its own table, which MySQL rejects: %s", fake.queries[4])
+		if strings.Contains(fake.queries[5], "SELECT") {
+			t.Errorf("the recipe DELETE uses a subquery over its own table, which MySQL rejects: %s", fake.queries[5])
 		}
 	})
 
@@ -380,7 +381,7 @@ func TestDeleteRecipeData(t *testing.T) {
 				t.Errorf("statement %d (%s) is not scoped to the account: args %v", i, query, fake.args[i])
 			}
 		}
-		// list and shopping_list_event carry their own account_id, so they get
+		// list, list_recipe and shopping_list_event carry their own account_id, so they get
 		// it twice - once directly, once through the subquery.
 		if got := len(fake.args[0]); got != 3 {
 			t.Errorf("part delete got %d args, want account + 2 ids", got)
@@ -416,7 +417,7 @@ func TestDeleteRecipeData(t *testing.T) {
 		}
 		// And it stops there rather than pressing on to delete the recipe,
 		// which is what the transaction then rolls back.
-		if len(fake.queries) != 4 {
+		if len(fake.queries) != 5 {
 			t.Errorf("expected to stop after the failing statement, ran %d: %v", len(fake.queries), fake.queries)
 		}
 	})
@@ -529,9 +530,9 @@ func TestInsertRecipeTxCarriesFeaturedAndProvenance(t *testing.T) {
 		}
 
 		args := findInsert(fake)
-		// (name, slug, remote_url, notes, method, account_id, featured, featured_from)
-		if len(args) != 8 {
-			t.Fatalf("insert took %d args, want 8", len(args))
+		// (name, slug, remote_url, notes, method, account_id, featured, featured_from, serves)
+		if len(args) != 9 {
+			t.Fatalf("insert took %d args, want 9", len(args))
 		}
 		if featured, ok := args[6].(bool); !ok || featured {
 			t.Errorf("featured = %v, want false", args[6])

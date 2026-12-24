@@ -114,8 +114,8 @@ fi
 # This script destroys a volume, unattended. Compose derives its project name
 # from the directory basename, and every worktree of this repo is checked out
 # into a directory called `big-shop` - so a bare `docker compose` from worktree
-# B can silently resolve to worktree A's already-running containers (CLAUDE.md
-# documents this at length for the dev stack). Automating a destructive command
+# B can silently resolve to worktree A's already-running containers (see
+# docs/worktrees.md). Automating a destructive command
 # that can land on the wrong stack is worse than the bug it fixes.
 #
 # The bind mount is the reliable discriminator: whichever project we resolved

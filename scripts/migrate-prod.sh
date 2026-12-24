@@ -87,7 +87,7 @@ export TIDB_TLS=true
 # `mysql` in a pinned container for exactly this reason, and this is the same
 # problem with a different tool. A plain `docker run`, not `docker compose run`:
 # compose would resolve to whichever project the working directory implies
-# (every worktree here is called big-shop - see CLAUDE.md) and would start the
+# (every worktree here is called big-shop - see docs/worktrees.md) and would start the
 # local `db` service this has no use for. A production migration must not be
 # able to touch a development database by accident.
 #

@@ -5,8 +5,8 @@ API is Go on Fly.io, and the database is TiDB (MySQL-compatible).
 
 - [CONTEXT.md](./CONTEXT.md): what the product is, and its vocabulary
 - [technical-architecture.md](./technical-architecture.md): how it's built
-- [CLAUDE.md](./CLAUDE.md): the full development guide, including testing, pull
-  requests and useful links
+- [CLAUDE.md](./CLAUDE.md): how work is claimed, checked and shipped, and which
+  doc to read for the rest
 
 ## running the app
 
@@ -52,7 +52,7 @@ one, create the next `NNN_name.sql` and open a pull request.
   `scripts/sync-from-prod.sh` to pick those changes up.
 
 Never edit a migration that has already run. Correct it with a new one. The
-other rules are in [CLAUDE.md](./CLAUDE.md#database-migrations).
+other rules are in [docs/migrations.md](./docs/migrations.md).
 
 ## deploying
 

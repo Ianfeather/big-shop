@@ -32,7 +32,7 @@ function routesFromDisk(dir: string = PAGES_DIR): string[] {
 
     // `_app`, `_document` are framework files, not routes. `.test.*`/`.spec.*`
     // are colocated tests - and `.mts` tests are deliberately invisible to Next
-    // (see CLAUDE.md), so they are not routes either.
+    // (see docs/testing.md), so they are not routes either.
     if (entry.name.startsWith('_')) continue;
     if (/\.(test|spec)\./.test(entry.name)) continue;
     if (!PAGE_EXTENSIONS.some(ext => entry.name.endsWith(ext))) continue;

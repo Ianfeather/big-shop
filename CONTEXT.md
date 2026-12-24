@@ -137,7 +137,7 @@ The conversational meal-planning assistant (GPT-3.5-turbo, tool-calling). Only e
 
 **Shopping List Event**:
 An append-only log entry recording something that happened to the Shopping List (a Recipe added, an Extra Item added/removed, the list cleared) — the raw material Dave uses to infer Recent Recipe / Favorite Recipe. Not a snapshot of list contents at a point in time.
-_Avoid_: Shopping List History (as a table/entity name — there is no such table; "history" is the informal name for the feature built on Shopping List Event, used in the `/shopping-list/history` endpoint and CLAUDE.md's docs, which currently misnames the underlying table)
+_Avoid_: Shopping List History (as a table/entity name — there is no such table; "history" is the informal name for the feature built on Shopping List Event, used in the `/shopping-list/history` endpoint)
 
 **Recent Recipe**:
 A Recipe added to the Shopping List within a recent trailing window of time, surfaced to Dave for meal-planning suggestions.

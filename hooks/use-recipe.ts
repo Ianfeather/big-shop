@@ -11,8 +11,8 @@ const useRecipe = (id: string | number | undefined) => {
   const { getAccessTokenSilently } = useAuth();
   // TanStack Query dedupes concurrent calls under the same queryKey, so
   // React 18 Strict Mode's double-invoked effect just reuses the first
-  // request instead of racing a second one against it (see CLAUDE.md's
-  // "Known rough edge" section, and follow-ups.md #20).
+  // request instead of racing a second one against it (see "Data Fetching" in
+  // technical-architecture.md, and follow-ups.md #20).
   // Explicit null (not undefined) for "no match" - TanStack Query treats a
   // queryFn resolving to undefined as an error, not a valid "no data" result.
   const { data } = useQuery<Recipe | null>({

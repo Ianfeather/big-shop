@@ -5,7 +5,8 @@ container. By default, the *first* time its data volume is created, MySQL
 runs everything in `mysql-init/` automatically, which applies
 `../migrations/*.sql` and then `mysql-seed/dev-seed.sql` - two small
 synthetic recipes, just enough to exercise every page. That happens once per
-volume - it doesn't re-run on every `docker compose up` (see `CLAUDE.md`).
+volume - it doesn't re-run on every `docker compose up` (see
+[docs/migrations.md](../docs/migrations.md#the-local-database)).
 
 Because it happens once per volume, a volume created before a migration was
 added would otherwise go on serving a schema without it. `dev:full` therefore
@@ -62,7 +63,7 @@ you made through the app.
 `migrations/012_user_account.sql`'s comment ("Swapping buzzfeed and personal
 account") means whichever account id is *yours* may not be `1` in
 production anymore. Confirm it first by running this in the TiDB Console
-SQL editor (link in `CLAUDE.md`):
+SQL editor (link in [docs/external-services.md](../docs/external-services.md)):
 
 ```sql
 SELECT * FROM account_user;

@@ -6,8 +6,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 // list with.
 //
 // localStorage is an external store, so this reads it with the hook built for
-// that (see use-page-visibility.ts for the same reasoning). It matters more
-// here: the alternative is seeding useState from localStorage, which either
+// that. The alternative is seeding useState from localStorage, which either
 // reads during the server render - where there is no localStorage - or renders
 // once with a guessed default and then flips. useSyncExternalStore takes the
 // server snapshot explicitly, so SSR and the first client render agree and

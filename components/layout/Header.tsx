@@ -6,7 +6,7 @@ import UserMenu from '@components/user-menu';
 
 export default function Header() {
   const router = useRouter();
-  const { isAuthenticated, user } = useAuth0();
+  const { isAuthenticated } = useAuth0();
 
   const getClassName = (path: string) => path === router.pathname ? styles.activeLink : '';
 
@@ -41,7 +41,7 @@ export default function Header() {
                   Chat with Dave
                 </Link>
               </nav>
-              <UserMenu user={user}/>
+              <UserMenu />
             </>
           )
         }

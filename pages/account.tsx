@@ -7,7 +7,7 @@ import Invite from '@components/invite';
 import useAuth0 from '@hooks/use-auth';
 import { apiDelete, apiGet, apiPost } from '../lib/api-client';
 import { queryKeys } from '../lib/query-keys';
-import Layout, { MainContent, Sidebar } from '@components/layout'
+import Layout, { MainContent } from '@components/layout'
 import Toast from '@components/toast';
 import PageHeading from '@components/page-heading';
 import Button from '@components/button';

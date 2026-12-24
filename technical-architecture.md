@@ -190,8 +190,6 @@ full audit, the reasoning, and the commands to re-run it are in
 | `use-recipes.js` | Fetch all recipes for current user |
 | `use-recipe.js` | Fetch single recipe by ID |
 | `use-viewport.js` | Track window width for responsive design |
-| `use-interval.js` | `setInterval` wrapper that pauses when page is hidden |
-| `use-page-visibility.js` | Detect `document.visibilityState` changes |
 | `use-local-storage-flag.ts` | A boolean view preference kept on the device, read through `useSyncExternalStore` so SSR and the first client render agree |
 | `use-synced-flag.ts` | The same, but with the server as source of truth and localStorage as a cache that paints first |
 | `use-consent.ts` | The analytics-consent decision: `unset` / `granted` / `denied`, where `unset` is what shows the banner and is deliberately not the same as `denied` |

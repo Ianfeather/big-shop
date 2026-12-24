@@ -10,7 +10,7 @@ import UserMenu from './index';
 
 describe('UserMenu', () => {
   it('opens the menu (Account link + sign out) on trigger click, and closes again on a second click', async () => {
-    render(<UserMenu user={{ name: 'Jane' }} />);
+    render(<UserMenu />);
 
     expect(screen.queryByText('Account')).not.toBeInTheDocument();
 

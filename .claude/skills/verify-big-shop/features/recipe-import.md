@@ -1,0 +1,34 @@
+# Recipe import
+
+A user adds a Recipe without typing it out: from a link, a photo or pasted text.
+
+## Sub-features
+
+- `import-link`, `import-photo`, `import-paste`
+- `import-method` fills in only the Method of an existing form
+
+## How to get to it (user POV)
+
+- `/recipes/new`: `Recipe Link` (the default) or `Import from Camera`.
+- `Enter Manually`, then the box for pasting ingredients.
+- `/recipes/new?source=camera` from the welcome email.
+- The pencil beside `Method` on the form.
+
+## Driving it with drive.cjs
+
+Preconditions: no model key is needed, because the route is answered for it.
+
+- **Answer the extractor.** `page.route('**/api/parse-recipe-url', r => r.fulfill({ json }))`,
+  with the shape of `parsedRecipe` in `e2e/recipe-import.spec.ts`. The other routes
+  are `/api/parse-recipe-text`, `/api/recipe-image` and `/api/parse-method-url`.
+- **Import.** Fill the label `Recipe URL`, click `Fetch`. The form holds the name
+  and ingredients.
+- **Proof.** Click `Save Recipe`, then read the Recipe back with `api`.
+
+## Gotchas
+
+- Filling the URL does nothing by itself; it is read on blur, Enter or `Fetch`.
+- Link and photo fill the form one way and pasted text another. A change to one
+  needs the other checked as well.
+- This proves everything after the extraction. Whether the model reads a real page
+  properly is not covered.

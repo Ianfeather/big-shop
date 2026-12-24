@@ -40,7 +40,7 @@ Completion criterion: every spec requirement mapped to exactly one Session; user
 Take the first Session not marked `done`.
 
 1. **Implement** — write the code for that Session's scope only. Don't reach into a later Session's work even if it'd be convenient now; that's what the next Session is for.
-2. **Test gate** — run this repo's relevant test suite (see `CLAUDE.md`'s "How to run and test the app") for what the Session touched, then invoke the `verify` skill to exercise the change end-to-end. Loop fixes until both are green.
+2. **Test gate** — run this repo's relevant test suite (see `CLAUDE.md`'s "How to run and test the app") for what the Session touched, then invoke the `verify-big-shop` skill to exercise the change end-to-end. Loop fixes until both are green.
 3. **Review gate** — invoke the `code-review` skill, passing the commit the Session branched from (the previous Session's commit, or the branch point for Session 1) as the fixed point. Fix every `CONFIRMED` finding. Anything you disagree with or defer instead, say so to the user explicitly and record the outcome — don't silently drop it.
 4. **Commit** the Session's work, message naming the Session.
 5. **Checkpoint** — update the state file: this Session's `status: done`, its commit SHA, a one-line summary, the test/review outcome, and the overall `status: in-progress` (it starts `planned` and only becomes `in-progress` once a Session actually lands). Write it to disk before moving on — this is what makes the run resumable if the conversation ends right here.

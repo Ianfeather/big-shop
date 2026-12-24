@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -133,6 +134,27 @@ func TestClassifyNewIngredients(t *testing.T) {
 
 		if len(fake.queries) != 2 {
 			t.Errorf("expected the unit size write to still be attempted, got %v", fake.queries)
+		}
+	})
+
+	// The save holds locks other people's saves wait for, so a long import must
+	// not take more round trips than a short one.
+	t.Run("the number of statements does not grow with the number of ingredients", func(t *testing.T) {
+		count := ""
+		statements := func(ingredients int) int {
+			recipe := common.Recipe{}
+			for i := range ingredients {
+				recipe.Ingredients = append(recipe.Ingredients, common.Ingredient{
+					Name: fmt.Sprintf("sumac %d", i), BaseUnit: "gram", DisplayUnit: &count, PantryStaple: true,
+					UnitSizes: map[string]float64{"": 150, "tin": 400},
+				})
+			}
+			fake := &fakeExecer{}
+			classifyNewIngredients(context.Background(), recipe, fake)
+			return len(fake.queries)
+		}
+		if one, forty := statements(1), statements(40); one != 2 || forty != 2 {
+			t.Errorf("1 ingredient took %d statements and 40 took %d, want 2 for both", one, forty)
 		}
 	})
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"sync"
@@ -174,6 +175,88 @@ func TestABadUnitSizeDoesNotFailTheSave(t *testing.T) {
 
 	wantCount(t, db, 1, "part", "recipe_id = ?", id)
 	wantCount(t, db, 0, "ingredient_unit_size", "size > 100000")
+}
+
+// Proposals are written together, and a statement the database refuses writes
+// none of its rows.
+func TestABadUnitSizeCostsOnlyItself(t *testing.T) {
+	db := dbtest.New(t)
+	recipe := common.Recipe{Name: "Import"}
+	for i := range 40 {
+		sizes := map[string]float64{"tin": 400, "clove": 5}
+		if i == 17 {
+			sizes["tin"] = 1e12
+		}
+		line := ingredient(fmt.Sprintf("Novelty %d", i), "1", "tin")
+		line.UnitSizes = sizes
+		recipe.Ingredients = append(recipe.Ingredients, line, ingredient("Garlic", "1", "clove"))
+	}
+
+	mustAddRecipe(t, db, seedCaller(db), recipe)
+
+	const ofNovelties = "ingredient_id IN (SELECT id FROM ingredient WHERE name LIKE 'Novelty %')"
+	wantCount(t, db, 79, "ingredient_unit_size", ofNovelties)
+	wantCount(t, db, 1, "ingredient_unit_size",
+		"ingredient_id = (SELECT id FROM ingredient WHERE name = 'Novelty 17')")
+}
+
+// One save can propose different values for the same Ingredient, because a recipe
+// can list it twice.
+func TestTheFirstProposalForAnIngredientWins(t *testing.T) {
+	db := dbtest.New(t)
+	asCount := ""
+	line := func(name, base string, display *string, sizes map[string]float64) common.Ingredient {
+		i := ingredient(name, "1", "tin")
+		i.BaseUnit, i.DisplayUnit, i.UnitSizes = base, display, sizes
+		return i
+	}
+	tin, invented := "tin", "smidgen"
+
+	staple := line("Loomi", "", nil, nil)
+	staple.PantryStaple = true
+	mustAddRecipe(t, db, seedCaller(db), common.Recipe{
+		Name: "Import",
+		Ingredients: []common.Ingredient{
+			staple,
+			line("Loomi", "gram", &asCount, map[string]float64{"tin": 100, "smidgen": 1}),
+			line("Loomi", "millilitre", &tin, map[string]float64{"tin": 200, "clove": 3}),
+			// A Unit that does not exist is no answer, so the next line's is used.
+			line("Sumac", "smidgen", &invented, map[string]float64{"tin": -1}),
+			line("Sumac", "millilitre", &tin, map[string]float64{"tin": 300}),
+			line("Sumac", "gram", &asCount, nil),
+			// Names are compared exactly, so this is another Ingredient.
+			line("sumac", "gram", nil, nil),
+			line("Mastic", "smidgen", nil, nil),
+		},
+	})
+	// And a later save changes nothing the first one settled.
+	mustAddRecipe(t, db, seedCaller(db), common.Recipe{
+		Name:        "Import again",
+		Ingredients: []common.Ingredient{line("Loomi", "millilitre", &tin, map[string]float64{"tin": 999, "": 7})},
+	})
+
+	for _, want := range []struct{ name, base, display, sizes string }{
+		{"Loomi", "gram", "", "=7 clove=3 tin=100"},
+		{"Sumac", "millilitre", "tin", "tin=300"},
+		{"sumac", "gram", "none", ""},
+		{"Mastic", "none", "none", ""},
+	} {
+		var base, display, sizes string
+		var isStaple bool
+		if err := db.QueryRow(`
+			SELECT COALESCE(b.name, 'none'), COALESCE(d.name, 'none'), i.pantry_staple,
+				COALESCE((SELECT GROUP_CONCAT(u.name, '=', ROUND(s.size) ORDER BY u.name SEPARATOR ' ')
+					FROM ingredient_unit_size s JOIN unit u ON u.id = s.unit_id WHERE s.ingredient_id = i.id), '')
+			FROM ingredient i LEFT JOIN unit b ON b.id = i.base_unit_id LEFT JOIN unit d ON d.id = i.display_unit_id
+			WHERE i.name = ?`, want.name).Scan(&base, &display, &isStaple, &sizes); err != nil {
+			t.Fatalf("reading %s: %v", want.name, err)
+		}
+		if base != want.base || display != want.display || sizes != want.sizes || isStaple != (want.name == "Loomi") {
+			t.Errorf("%s: base = %q, display = %q, sizes = %q, staple = %v, want %+v",
+				want.name, base, display, sizes, isStaple, want)
+		}
+	}
+	wantCount(t, db, 0, "unit", "name = 'smidgen'")
 }
 
 func TestClassificationFillsGapsAndNeverOverwritesAPerson(t *testing.T) {

@@ -120,4 +120,73 @@ describe('htmlToInput', () => {
 
     expect(htmlToInput(html).text).toContain('2 slices of bread');
   });
+
+  it('does not pass the doctype on as page text', () => {
+    const { text } = htmlToInput('<!DOCTYPE html><html><body><p>2 eggs</p></body></html>');
+
+    expect(text).toContain('2 eggs');
+    expect(text).not.toMatch(/doctype/i);
+  });
+
+  describe('YouTube', () => {
+    const watchUrl = 'https://www.youtube.com/watch?v=abc';
+
+    function watchPage(videoDetails: object) {
+      return `<html><head><title>Fallback title - YouTube</title></head><body>
+        <script>var ytInitialPlayerResponse = ${JSON.stringify({ videoDetails })};var meta = 1;</script>
+      </body></html>`;
+    }
+
+    it('reads the title and description as a scraped page', () => {
+      const html = watchPage({ title: 'Best Pancakes', shortDescription: 'Ingredients\n2 eggs\n300ml milk\n' });
+
+      expect(htmlToInput(html, watchUrl)).toEqual({
+        type: 'text',
+        source: 'page',
+        text: 'Name: Best Pancakes\nIngredients\n2 eggs\n300ml milk'
+      });
+    });
+
+    it('is not cut short by a "};" inside the description', () => {
+      const html = watchPage({ title: 'Pancakes', shortDescription: 'So good {yum};\n2 eggs' });
+
+      expect(htmlToInput(html, watchUrl).text).toContain('2 eggs');
+    });
+
+    // Both are what a careless trim of the description would throw away.
+    it('keeps ingredients that sit below a rule or carry a link', () => {
+      const html = watchPage({
+        title: 'Jerk',
+        shortDescription: 'INGREDIENTS\n----------\n2 onions\nBrowning sauce: https://example.com/a'
+      });
+
+      const { text } = htmlToInput(html, watchUrl);
+
+      expect(text).toContain('2 onions');
+      expect(text).toContain('Browning sauce');
+    });
+
+    it.each([
+      ['no bootstrap data', '<title>Pancakes - YouTube</title><body>About</body>'],
+      ['malformed bootstrap data', '<title>Pancakes - YouTube</title><script>var ytInitialPlayerResponse = {nope};</script>'],
+      ['no videoDetails', '<title>Pancakes - YouTube</title><script>var ytInitialPlayerResponse = {};</script>'],
+      ['an empty description', `<title>Pancakes - YouTube</title>${watchPage({ title: 'X', shortDescription: ' ' })}`]
+    ])('falls back to the page text given %s', (_case, html) => {
+      expect(htmlToInput(html, watchUrl).text).toContain('Pancakes - YouTube');
+    });
+
+    it.each(['https://example.com/recipe', 'https://notyoutube.com/watch', undefined])(
+      'leaves a page from %s on the JSON-LD path',
+      (url) => {
+        const html = `${watchPage({ title: 'A video', shortDescription: 'Not this' })}
+          <script type="application/ld+json">${JSON.stringify({
+            '@type': 'Recipe',
+            name: 'Stew',
+            recipeIngredient: ['500g beef']
+          })}</script>`;
+
+        expect(htmlToInput(html, url).text).toBe('Name: Stew\nIngredients:\n- 500g beef');
+      }
+    );
+  });
 });

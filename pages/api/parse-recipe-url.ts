@@ -24,12 +24,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   }
 
   try {
-    const html = await (await fetch(url)).text();
+    const page = await fetch(url);
+    const html = await page.text();
     // Read from the database rather than taken from the request body - see
     // lib/recipe-import/known-names.ts for why the client is no longer asked.
     const { knownIngredients, knownUnits } = await fetchKnownNames();
     const result = await extractRecipe({
-      input: htmlToInput(html),
+      input: htmlToInput(html, page.url),
       knownIngredients,
       knownUnits,
     });

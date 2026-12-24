@@ -83,6 +83,21 @@ describe('parse-recipe-url handler', () => {
     });
   });
 
+  // The pasted link is not a youtube.com one; only the URL the redirect ended at is.
+  it('reads the description of a YouTube video reached through a youtu.be link', async () => {
+    const player = JSON.stringify({ videoDetails: { title: 'Pancakes', shortDescription: '2 eggs, fried' } });
+    (fetch as unknown as Mock).mockResolvedValue({
+      url: 'https://www.youtube.com/watch?v=abc&feature=youtu.be',
+      text: async () => `<script>var ytInitialPlayerResponse = ${player};</script>`
+    });
+    mockedExtractRecipe.mockResolvedValue({ name: 'Pancakes', ingredients: [{ name: 'egg', quantity: '2', unit: '' }], method: '', tags: [] });
+
+    await handler(mockReq({ method: 'POST', body: { url: 'https://youtu.be/abc' } }), mockRes());
+
+    const [{ input }] = mockedExtractRecipe.mock.calls[0];
+    expect(input.text).toBe('Name: Pancakes\n2 eggs, fried');
+  });
+
   // An empty Recipe reaching the form looks like the page had no ingredients
   // rather than like the extraction failed - follow-ups.md #40.
   it('fails visibly rather than returning a recipe with no ingredients', async () => {

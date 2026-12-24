@@ -1,8 +1,3 @@
-.singleColumn {
-  width: 100%;
-  padding: var(--space-4)
-}
-
 .grid {
   display: grid;
   gap: clamp(var(--space-4), 4vw, var(--space-6));
@@ -33,10 +28,6 @@
 }
 
 @media (min-width: 800px) {
-  .singleColumn {
-    max-width: 800px;
-    margin: 0 auto;
-  }
   .container {
     padding: var(--space-4) var(--space-4) var(--space-6);
   }

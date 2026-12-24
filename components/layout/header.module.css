@@ -100,7 +100,3 @@ a.activeLink {
     margin-right: var(--space-3);
   }
 }
-
-.bold {
-  font-weight: bold;
-}

@@ -19,10 +19,6 @@
   font-size: var(--text-sm);
 }
 
-.hidden {
-  display: none;
-}
-
 .extraListContainer {
   display: flex;
   align-items: stretch;
@@ -32,10 +28,4 @@
 .extraListContainer > *:first-child {
   flex: 1;
   min-width: 0;
-}
-
-@media( min-width: 800px) {
-  .sideBarContainer {
-    margin-top: 70px;
-  }
 }

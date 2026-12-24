@@ -342,7 +342,7 @@ const Index = () => {
           </div>
           <div className={styles.notes}>
             {notes.map((note) => (
-              <article key={note.title} className={styles.note}>
+              <article key={note.title}>
                 <h3 className={styles.noteTitle}>{note.title}</h3>
                 <p className={styles.noteBody}>{note.body}</p>
               </article>

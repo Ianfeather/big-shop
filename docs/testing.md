@@ -33,7 +33,7 @@ than skip.
 
 `npm run test`, or `npm run test:watch`. Config is `vitest.config.js`. A test sits
 next to the file it tests; `components/button/index.test.tsx` and
-`hooks/use-page-visibility.test.ts` show the pattern.
+`hooks/use-viewport.test.ts` show the pattern.
 
 **A test under `pages/` must be named `*.test.mts`.** Next.js treats every file there
 with a `pageExtensions` extension (`tsx`, `ts`, `jsx`, `js`) as a route, and a test has

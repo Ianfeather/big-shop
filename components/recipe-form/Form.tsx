@@ -374,7 +374,6 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
                     id={`tag-${idx}`}
                     checked={recipe.tags.includes(tag)}
                     onChange={(e) => updateRecipeTags(e.target.value)}
-                    className={styles.tagCheckbox}
                     />
                   <label htmlFor={`tag-${idx}`} className={styles.tagLabel}>{tag}</label>
                 </div>
@@ -393,7 +392,6 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
                   id="recipe-featured"
                   checked={recipe.featured ?? false}
                   onChange={(e) => updateRecipe('featured', e.target.checked)}
-                  className={styles.tagCheckbox}
                   />
                 <label htmlFor="recipe-featured" className={styles.tagLabel}>
                   Anyone can add this recipe to their own collection

@@ -4,12 +4,7 @@ import styles from './index.module.css'
 import Logout from '../identity/logout';
 import { UserIcon } from '@components/svg';
 
-interface UserMenuProps {
-  className?: string;
-  user?: unknown;
-}
-
-const UserMenu = ({ className, user }: UserMenuProps) => {
+const UserMenu = () => {
   const [isOpen, setOpen] = useState(false);
   const toggleMenu = (e: MouseEvent) => {
     e.preventDefault();

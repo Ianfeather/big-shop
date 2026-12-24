@@ -5,6 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Big Shop is a recipe management and meal planning app: a Next.js 16 / React 19 frontend with Auth0 auth, a Go API backend deployed as a container on Fly.io, and a TiDB (MySQL-compatible) database.
 
 - **How to get a worktree before you touch anything** (several agents share this repo; `treehouse` hands out isolated ones) → "Starting and ending a session" below
+- **Running in the cloud rather than on the Mac?** (`CLAUDE_CODE_REMOTE=true`; no `treehouse`, no `gh pr`) → "Cloud sessions" below, first
 - **What this product is** (Account, Recipe, Shopping List, and the rest of the domain vocabulary) → [CONTEXT.md](./CONTEXT.md)
 - **How it's built** (DB schema, API routes, component structure, hooks, deployment, dependencies) → [technical-architecture.md](./technical-architecture.md)
 - **Known issues we don't plan to fix** (investigated, judged not worth acting on — check here before chasing a surprising error) → [known-issues.md](./known-issues.md)
@@ -19,6 +20,55 @@ entry fails), and an analytics event is added only when answering its question
 needs more than Grafana's 14-day retention — otherwise it is a metric. Both are
 argued in [ADR-0008](./docs/adr/0008-what-telemetry-does-not-carry.md) §1 and
 `lib/analytics/events.ts`.
+
+## Cloud sessions
+
+**If `CLAUDE_CODE_REMOTE` is `true` you are in a cloud VM** (claude.ai/code, or a
+thread in a Claude project), not on Ian's Mac. The VM and its clone are yours
+alone, so some of this file does not apply. Where this section disagrees with
+the rest of the file or with a skill, this section wins; everything it does not
+mention still holds.
+
+- **Skip `treehouse` entirely.** It is not installed, and there is nobody to
+  isolate from. Create a branch off `origin/master` and work in the clone.
+  Commit and push as you go: an idle VM can be reclaimed, and unpushed work goes
+  with it.
+- **Dependencies** are installed by the environment's setup script. If
+  `node_modules` is missing or stale, run `./scripts/cloud-setup.sh`.
+- **`gh pr ...` does not work**, because it uses GraphQL and the cloud's GitHub
+  proxy only allows REST. Use the built-in GitHub tools, or:
+
+  ```bash
+  R=repos/Ianfeather/big-shop
+  gh api $R/pulls -f title='...' -f head=<branch> -f base=master -F body=@body.md   # open
+  gh api $R/commits/<sha>/check-runs \
+    --jq '.check_runs[] | "\(.name) \(.status) \(.conclusion)"'                    # checks
+  gh api $R/pulls/<n> --jq .mergeable_state                                        # conflicts
+  gh api -X PUT $R/pulls/<n>/merge -f merge_method=squash                          # merge
+  ```
+
+  The rules in "Shipping work" about *when* to do each of these are unchanged.
+- **Before opening a PR**, run `npm run typecheck`, `npm run lint`, `npm run
+  test` and `npm run build`, and for Go changes `gofmt -l .`, `go vet ./...` and
+  `go test ./...` in `api/`. Use the host's Go, not `scripts/build-local.sh`.
+- **Leave `npm run test:e2e` to CI**, where it is a required check. It builds the
+  API image, and processes inside a container cannot reach the VM's proxy
+  without extra configuration.
+- **To see the app running** (for PR screenshots, say), run only MySQL in Docker
+  and the API on the host:
+
+  ```bash
+  docker info >/dev/null 2>&1 || (dockerd >/tmp/dockerd.log 2>&1 &)
+  docker compose up -d --wait db
+  (cd api && DISABLE_AUTH=true TIDB_HOST=127.0.0.1 TIDB_PORT=3308 TIDB_DB=bigshop \
+    TIDB_USER=bigshop_api TIDB_PASSWORD=bigshop_api go run . serve) &
+  npm run dev
+  ```
+- **There are no production credentials here, by design.** Don't run
+  `backup-prod.sh`, `sync-from-prod.sh` or `migrate-prod.sh`, and don't ask for
+  the keys to. If a task needs them, say so and stop.
+- **The Notion board** is reached through the Notion connector on Ian's
+  claude.ai account. If it is missing, say so rather than skipping the claim.
 
 ## Starting and ending a session: `treehouse`
 

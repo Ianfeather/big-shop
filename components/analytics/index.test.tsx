@@ -134,7 +134,7 @@ describe('Analytics', () => {
 
     navigateTo(rerender, '/recipes');
     navigateTo(rerender, '/account');
-    navigateTo(rerender, '/dave');
+    navigateTo(rerender, '/list');
 
     expect(ga.stop).toHaveBeenCalledTimes(1);
   });

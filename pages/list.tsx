@@ -10,6 +10,7 @@ import useAuth0 from '@hooks/use-auth';
 import useRecipes from '@hooks/use-recipes';
 import AccountLinkButton from '@components/account-link';
 import Button from '@components/button';
+import { useDave } from '@components/dave-panel';
 import { accountLinkOffer, ownRecipeCount, sampleRecipes, readPendingLink } from '../lib/account-link';
 import { hasListItems } from '../lib/shopping-list';
 import { apiGet, apiPost, apiPatch, apiDelete } from '../lib/api-client';
@@ -66,6 +67,9 @@ const List = () => {
   };
 
   const { getAccessTokenSilently } = useAuth0();
+  // Dave opens over this page and can add Recipes to the list. Without re-reading
+  // it, the next tick here would send a set of Recipes that lacks his.
+  const { turns: daveTurns } = useDave();
 
   // Shopping List state stays in useState above rather than in a TanStack
   // Query cache, and none of the mutations below invalidate anything. That is
@@ -194,9 +198,11 @@ const List = () => {
   }
 
   const getListState = async (): Promise<ListState> => {
+    const id = latestRequestRef.current;
     try {
       const result = await fetchList();
-      if (cancelledRef.current) return {};
+      // A Recipe was ticked while this was in flight, so its answer is newer.
+      if (cancelledRef.current || id !== latestRequestRef.current) return {};
       // Hydrate from whatever came back, including an empty Recipe list. This
       // used to be gated on `result.recipes.length`, which conflated "no
       // Recipes are selected" with "the list is empty" - and Extra Items are
@@ -212,13 +218,15 @@ const List = () => {
     return {};
   }
 
-  // This will only run once on load
+  // Runs on load, and again each time Dave finishes a turn
   async function hydrateShoppingList() {
-    const { recipes = [] } = await getListState();
+    const { recipes } = await getListState();
     if (cancelledRef.current) return;
+    // A re-read that failed keeps what is on screen, rather than unticking it all.
+    if (!recipes && hasHydratedRef.current) return;
     hasHydratedRef.current = true;
     setHydrateFlag(true);
-    setRecipeList(recipes.reduce<Record<string, boolean>>((acc, recipe) => {
+    setRecipeList((recipes ?? []).reduce<Record<string, boolean>>((acc, recipe) => {
       acc[recipe] = true;
       return acc;
     }, {}));
@@ -270,7 +278,7 @@ const List = () => {
   // data - and untangling it is its own piece of work, not something to do
   // while re-enabling a lint rule. (follow-ups.md #32)
   /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => { hydrateShoppingList() }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { hydrateShoppingList() }, [daveTurns]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { getShoppingList() }, [recipeList]); // eslint-disable-line react-hooks/exhaustive-deps
   /* eslint-enable react-hooks/set-state-in-effect */
 

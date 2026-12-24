@@ -1,30 +1,28 @@
 .chatContainer {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  max-height: 600px;
-  border: 1px solid var(--gray-200);
-  border-radius: var(--radius-md);
-  background: white;
+  flex: 1;
+  min-height: 0;
 }
 
 .messagesContainer {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
 .message {
   display: flex;
   flex-direction: column;
-  max-width: 80%;
   animation: fadeIn 0.3s ease-in;
 }
 
 .userMessage {
+  max-width: 85%;
   align-self: flex-end;
   align-items: flex-end;
 }
@@ -40,7 +38,7 @@
   align-items: center;
   margin-bottom: 4px;
   font-size: var(--text-xs);
-  color: var(--gray-500);
+  color: var(--ink-soft);
 }
 
 .messageRole {
@@ -52,34 +50,30 @@
 }
 
 .messageContent {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-lg);
-  line-height: 1.4;
-  word-wrap: break-word;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  /* Dave writes lists as lines of plain text. */
+  white-space: pre-wrap;
 }
 
 .userMessage .messageContent {
-  background: var(--color-info);
-  color: white;
-}
-
-.assistantMessage .messageContent {
-  background: var(--gray-100);
-  color: var(--gray-700);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-tint);
 }
 
 .typingIndicator {
   display: flex;
   gap: 4px;
   align-items: center;
-  padding: var(--space-1) 0;
+  padding: var(--space-2) 0 var(--space-1);
 }
 
 .typingIndicator span {
   width: 8px;
   height: 8px;
   border-radius: var(--radius-round);
-  background: var(--gray-500);
+  background: var(--color-primary);
   animation: typing 1.4s infinite;
 }
 
@@ -96,58 +90,35 @@
 }
 
 .inputForm {
-  border-top: 1px solid var(--gray-200);
-  padding: var(--space-3);
+  border-top: 1px solid var(--rule);
+  padding: var(--space-3) var(--space-4);
 }
 
 .inputContainer {
   display: flex;
-  gap: var(--space-3);
+  gap: var(--space-2);
   align-items: flex-end;
 }
 
+/* The recipe form's field. */
 .messageInput {
   flex: 1;
-  min-height: 40px;
-  max-height: 120px;
+  min-width: 0;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--gray-200);
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-sm);
+  outline: none;
+  background: var(--card);
+  color: var(--ink);
   resize: none;
   font-family: inherit;
-  font-size: var(--text-sm);
-  outline: none;
-  transition: border-color 0.2s;
+  font-size: var(--text-base);
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
 
 .messageInput:focus {
-  border-color: var(--color-info);
-}
-
-.messageInput:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.sendButton {
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-info);
-  color: white;
-  border: none;
-  border-radius: var(--radius-lg);
-  cursor: pointer;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  transition: background-color 0.2s;
-}
-
-.sendButton:hover:not(:disabled) {
-  filter: brightness(0.9);
-}
-
-.sendButton:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-focus);
 }
 
 @keyframes fadeIn {

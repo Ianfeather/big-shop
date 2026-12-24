@@ -3,10 +3,12 @@ import { useRouter } from 'next/router'
 import styles from './header.module.css'
 import useAuth0 from '@hooks/use-auth';
 import UserMenu from '@components/user-menu';
+import { useDave } from '@components/dave-panel';
 
 export default function Header() {
   const router = useRouter();
   const { isAuthenticated } = useAuth0();
+  const { openDave } = useDave();
 
   const getClassName = (path: string) => path === router.pathname ? styles.activeLink : '';
 
@@ -37,9 +39,9 @@ export default function Header() {
                 <Link href="/recipes" className={getClassName("/recipes")}>
                   Your Recipes
                 </Link>
-                <Link href="/dave" className={getClassName("/dave")}>
+                <button type="button" aria-haspopup="dialog" onClick={openDave}>
                   Chat with Dave
-                </Link>
+                </button>
               </nav>
               <UserMenu />
             </>

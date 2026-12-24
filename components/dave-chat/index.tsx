@@ -1,4 +1,5 @@
 import { KeyboardEvent, useState, useRef, useEffect } from 'react';
+import Button from '@components/button';
 import styles from './index.module.css';
 
 export interface DaveMessage {
@@ -97,17 +98,18 @@ const DaveChat = ({ messages, onSendMessage, isLoading }: DaveChatProps) => {
             onChange={(e) => setInput(e.target.value)}
             onKeyPress={handleKeyPress}
             placeholder="Ask Dave about meal planning, recipes, or shopping lists..."
+            aria-label="Message Dave"
             className={styles.messageInput}
-            rows={1}
-            disabled={isLoading}
+            rows={2}
           />
-          <button
+          <Button
             type="submit"
+            style="primary"
+            outline={false}
             disabled={!input.trim() || isLoading}
-            className={styles.sendButton}
           >
             Send
-          </button>
+          </Button>
         </div>
       </form>
     </div>

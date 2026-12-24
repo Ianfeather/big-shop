@@ -72,7 +72,12 @@
   padding-bottom: var(--space-1);
 }
 
-.nav a {
+.nav a,
+.nav button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
   color: var(--ink-soft);
   text-decoration: none;
   font-size: var(--text-sm);
@@ -82,7 +87,8 @@
   transition: color 0.15s ease, border-color 0.15s ease;
 }
 
-.nav a:hover {
+.nav a:hover,
+.nav button:hover {
   color: var(--ink);
 }
 

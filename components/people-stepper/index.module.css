@@ -1,0 +1,56 @@
+.stepper {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.stepper button {
+  width: 36px;
+  height: 36px;
+  /* The font draws both glyphs low; this levels them with the number. */
+  padding: 0 0 4px;
+  border: none;
+  background: none;
+  color: var(--spot);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* The glyph sits in the middle of a finger-sized button, so the last one is
+   pulled out to line its glyph up with the end of the row's rule. */
+.stepper button:last-child {
+  margin-right: -12px;
+}
+
+.stepper button:disabled {
+  color: var(--gray-300);
+  cursor: default;
+}
+
+.count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 34px;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.icon {
+  width: 13px;
+  height: 13px;
+  fill: var(--ink-soft);
+}
+
+.srOnly {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}

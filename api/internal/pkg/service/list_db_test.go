@@ -4,6 +4,8 @@ package service
 
 import (
 	"context"
+	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"testing"
@@ -59,6 +61,101 @@ func TestRegeneratingAShoppingList(t *testing.T) {
 	}
 	if len(list.Ingredients) != 0 || len(list.Extras) != 1 {
 		t.Errorf("ingredients = %v, extras = %v", list.Ingredients, list.Extras)
+	}
+}
+
+func amountOf(t *testing.T, list *common.ShoppingList, name string) string {
+	t.Helper()
+	item := list.Ingredients[name]
+	if item == nil || len(item.Amounts) != 1 {
+		t.Fatalf("%s = %+v, want one amount", name, item)
+	}
+	return item.Amounts[0].Quantity + " " + item.Amounts[0].Unit
+}
+
+func TestScalingARecipeOnTheList(t *testing.T) {
+	db, ctx := dbtest.New(t), context.Background()
+	caller := seedCaller(db)
+	main := mustAddRecipe(t, db, caller, common.Recipe{
+		Name: "Main", Serves: 4, Ingredients: []common.Ingredient{ingredient("Celery", "200", "gram")},
+	})
+	// Everything in it is shared with Main, so no `list` row names it.
+	side := mustAddRecipe(t, db, caller, common.Recipe{
+		Name: "Side", Ingredients: []common.Ingredient{ingredient("Celery", "50", "gram")},
+	})
+	ids := []string{strconv.Itoa(main), strconv.Itoa(side)}
+
+	list, err := GenerateShoppingList(ctx, ids, caller, nil, db)
+	if err != nil {
+		t.Fatalf("GenerateShoppingList() error = %v", err)
+	}
+	if want := map[string]int{ids[0]: 4, ids[1]: 2}; !maps.Equal(list.People, want) {
+		t.Errorf("people = %v, want what each recipe serves, %v", list.People, want)
+	}
+	if got := amountOf(t, list, "Celery"); got != "250 gram" {
+		t.Errorf("unscaled celery = %s, want 250 gram", got)
+	}
+	if err := BuyListItem(ctx, caller, "Celery", true, db); err != nil {
+		t.Fatalf("BuyListItem() error = %v", err)
+	}
+
+	list, err = SetRecipePeople(ctx, side, 6, caller, nil, db)
+	if err != nil {
+		t.Fatalf("SetRecipePeople() error = %v", err)
+	}
+	if got := amountOf(t, list, "Celery"); got != "350 gram" {
+		t.Errorf("200 g + 50 g for three times as many = %s, want 350 gram", got)
+	}
+	if !list.Ingredients["Celery"].IsBought {
+		t.Error("scaling a recipe unticked something already bought")
+	}
+	wantCount(t, db, 2, "shopping_list_event", "event_type = 'add_recipe'")
+
+	// Regenerating, which is what ticking another recipe or asking Dave does,
+	// keeps the number; taking the recipe off forgets it.
+	if list, err = GenerateShoppingList(ctx, ids, caller, nil, db); err != nil || list.People[ids[1]] != 6 {
+		t.Errorf("after regenerating, people = %v (error = %v), want 6 kept", list.People, err)
+	}
+	if _, err = GenerateShoppingList(ctx, ids[:1], caller, nil, db); err != nil {
+		t.Fatalf("GenerateShoppingList() error = %v", err)
+	}
+	if list, err = GenerateShoppingList(ctx, ids, caller, nil, db); err != nil || list.People[ids[1]] != 2 {
+		t.Errorf("after taking it off and back on, people = %v (error = %v), want 2", list.People, err)
+	}
+
+	if err := RemoveAllListItems(ctx, caller, db); err != nil {
+		t.Fatalf("RemoveAllListItems() error = %v", err)
+	}
+	wantCount(t, db, 0, "list_recipe", "TRUE")
+	if _, err := SetRecipePeople(ctx, side, 3, caller, nil, db); !errors.Is(err, ErrRecipeNotOnList) {
+		t.Errorf("error = %v, want ErrRecipeNotOnList", err)
+	}
+}
+
+func TestAListFromBeforeListRecipe(t *testing.T) {
+	db, ctx := dbtest.New(t), context.Background()
+	caller := seedCaller(db)
+	id := mustAddRecipe(t, db, caller, common.Recipe{
+		Name: "Old", Serves: 3, Ingredients: []common.Ingredient{ingredient("Celery", "30", "gram")},
+	})
+	if _, err := GenerateShoppingList(ctx, []string{strconv.Itoa(id)}, caller, nil, db); err != nil {
+		t.Fatalf("GenerateShoppingList() error = %v", err)
+	}
+	dbtest.Exec(t, db, "DELETE FROM list_recipe")
+
+	stored, err := GetStoredList(ctx, caller, db)
+	if err != nil {
+		t.Fatalf("GetStoredList() error = %v", err)
+	}
+	if !slices.Equal(stored.Recipes, []string{strconv.Itoa(id)}) || stored.People[strconv.Itoa(id)] != 3 {
+		t.Errorf("recipes = %v, people = %v", stored.Recipes, stored.People)
+	}
+	list, err := SetRecipePeople(ctx, id, 6, caller, nil, db)
+	if err != nil {
+		t.Fatalf("SetRecipePeople() error = %v", err)
+	}
+	if got := amountOf(t, list, "Celery"); got != "60 gram" {
+		t.Errorf("celery = %s, want 60 gram", got)
 	}
 }
 

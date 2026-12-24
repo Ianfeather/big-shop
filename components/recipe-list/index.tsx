@@ -4,6 +4,7 @@ import styles from './index.module.css';
 import ListItem from '../sidebar-item';
 import SidebarInput from '../sidebar-input';
 import SidebarTagFilter from '../sidebar-tag-filter';
+import PeopleStepper from '../people-stepper';
 import SidebarHeading from '../sidebar-heading';
 import Button from '@components/button';
 import useRecipes from '@hooks/use-recipes';
@@ -16,13 +17,17 @@ interface RecipeListProps {
   handleRecipeSelect?: ChangeEventHandler<HTMLInputElement>;
   filterFn?: (recipe: RecipeSummary) => boolean;
   selectedIds?: Record<string, boolean>;
+  // How many people each selected Recipe is being shopped for. A Recipe without
+  // an entry gets no stepper: it is not on the list yet.
+  people?: Record<string, number>;
+  onPeopleChange?: (recipeId: number, people: number) => void;
   // The Shopping List's recipe picker (components/shopping-list/Recipes)
   // reuses this component for selection, not recipe management - it opts
   // out, since "Add new recipe" doesn't belong in that context.
   showAddButton?: boolean;
 }
 
-const RecipeList = ({ handleRecipeSelect, filterFn = () => true, selectedIds = {}, showAddButton = true }: RecipeListProps) => {
+const RecipeList = ({ handleRecipeSelect, filterFn = () => true, selectedIds = {}, people = {}, onPeopleChange, showAddButton = true }: RecipeListProps) => {
   const router = useRouter()
   const [recipes] = useRecipes();
   const tags = useTags();
@@ -80,11 +85,24 @@ const RecipeList = ({ handleRecipeSelect, filterFn = () => true, selectedIds = {
     ...list.filter(({ id }) => !selectedIds[id])
   ];
 
-  const renderItem = (recipe: RecipeSummary) => (
-    // tags null -> undefined so ListItem's tags = [] default kicks in (JS
-    // defaults only trigger on undefined, not null).
-    <ListItem {...recipe} tags={recipe.tags ?? undefined} key={recipe.id} checked={!!selectedIds[recipe.id]} variant="panel" onClick={onClick}/>
-  );
+  const renderItem = (recipe: RecipeSummary) => {
+    const checked = !!selectedIds[recipe.id];
+    return (
+      // tags null -> undefined so ListItem's tags = [] default kicks in (JS
+      // defaults only trigger on undefined, not null).
+      <ListItem
+        {...recipe}
+        tags={recipe.tags ?? undefined}
+        key={recipe.id}
+        checked={checked}
+        variant="panel"
+        onClick={onClick}
+        action={checked && onPeopleChange && people[recipe.id] && (
+          <PeopleStepper recipeName={recipe.name} people={people[recipe.id]} onChange={n => onPeopleChange(recipe.id, n)} />
+        )}
+      />
+    );
+  };
 
   return (
     <div className={styles.panel}>

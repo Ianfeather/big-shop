@@ -79,7 +79,7 @@ func GetRecipeBySlug(ctx context.Context, slug string, caller *common.Caller, db
 	}
 	recipe := &common.Recipe{Ingredients: []common.Ingredient{}, Tags: []string{}}
 	query := `
-		SELECT recipe.id, name, remote_url, notes, method, featured, tag_name
+		SELECT recipe.id, name, remote_url, notes, method, serves, featured, tag_name
 			FROM recipe
 			LEFT JOIN recipe_tag on recipe.id = recipe_tag.recipe_id
 			WHERE slug = ? AND account_id = ?;`
@@ -98,7 +98,7 @@ func GetRecipeBySlug(ctx context.Context, slug string, caller *common.Caller, db
 		var featured bool
 		var id int
 
-		err = results.Scan(&id, &recipe.Name, &remoteURL, &notes, &method, &featured, &tag)
+		err = results.Scan(&id, &recipe.Name, &remoteURL, &notes, &method, &recipe.Serves, &featured, &tag)
 		if err != nil {
 			return nil, err
 		}
@@ -156,7 +156,7 @@ func GetRecipeByID(ctx context.Context, id int, caller *common.Caller, db *sql.D
 	}
 	recipe := &common.Recipe{Ingredients: []common.Ingredient{}, Tags: []string{}}
 	query := `
-		SELECT recipe.id, name, remote_url, notes, method, featured, tag_name
+		SELECT recipe.id, name, remote_url, notes, method, serves, featured, tag_name
 			FROM recipe
 			LEFT JOIN recipe_tag on recipe.id = recipe_tag.recipe_id
 			WHERE recipe.id = ? AND account_id = ?;`
@@ -176,7 +176,7 @@ func GetRecipeByID(ctx context.Context, id int, caller *common.Caller, db *sql.D
 		var featured bool
 		var id int
 
-		err = results.Scan(&id, &recipe.Name, &remoteURL, &notes, &method, &featured, &tag)
+		err = results.Scan(&id, &recipe.Name, &remoteURL, &notes, &method, &recipe.Serves, &featured, &tag)
 		if err != nil {
 			return nil, err
 		}
@@ -228,7 +228,7 @@ func GetRecipeByID(ctx context.Context, id int, caller *common.Caller, db *sql.D
 
 // GetRecipeIngredientsByIDs loads just the Ingredient Lines of a whole set of
 // Recipes, in one query, and returns one Recipe per requested id carrying
-// nothing but its ID and its Ingredients.
+// nothing but its ID, its Ingredients and how many it Serves.
 //
 // It exists because generating a Shopping List called GetRecipeByID in a loop,
 // six round trips per Recipe - which is why POST /shopping-list cost 42 round
@@ -277,6 +277,7 @@ func GetRecipeIngredientsByIDs(ctx context.Context, ids []int, caller *common.Ca
 	query := fmt.Sprintf(`
 		SELECT
 			recipe.id,
+			recipe.serves,
 			ingredient.name,
 			unit.name,
 			part.quantity,
@@ -299,12 +300,14 @@ func GetRecipeIngredientsByIDs(ctx context.Context, ids []int, caller *common.Ca
 	defer results.Close()
 
 	byRecipe := make(map[int][]common.Ingredient, len(ids))
+	serves := make(map[int]int, len(ids))
 	for results.Next() {
-		var recipeID int
+		var recipeID, recipeServes int
 		var name, unit, quantity, department sql.NullString
-		if err := results.Scan(&recipeID, &name, &unit, &quantity, &department); err != nil {
+		if err := results.Scan(&recipeID, &recipeServes, &name, &unit, &quantity, &department); err != nil {
 			return nil, fmt.Errorf("scanning recipe ingredient row: %w", err)
 		}
+		serves[recipeID] = recipeServes
 		// The Recipe exists even when the LEFT JOIN found it no Ingredient
 		// Lines; recording the key with a nil slice is what says so.
 		lines := byRecipe[recipeID]
@@ -334,7 +337,7 @@ func GetRecipeIngredientsByIDs(ctx context.Context, ids []int, caller *common.Ca
 		if lines == nil {
 			lines = []common.Ingredient{}
 		}
-		recipes = append(recipes, common.Recipe{ID: id, Ingredients: lines})
+		recipes = append(recipes, common.Recipe{ID: id, Ingredients: lines, Serves: serves[id]})
 	}
 	return recipes, nil
 }
@@ -410,6 +413,10 @@ func AddRecipe(ctx context.Context, recipe common.Recipe, caller *common.Caller,
 	return id, nil
 }
 
+// defaultServes is what a Recipe is taken to serve when nobody has said. The
+// `serves` column's own default is the same number.
+const defaultServes = 2
+
 // insertRecipeTx writes a Recipe and everything hanging off it - its Ingredient
 // Lines, the Units and Ingredients they reference, and its Tags - inside a
 // transaction the caller owns.
@@ -425,8 +432,12 @@ func AddRecipe(ctx context.Context, recipe common.Recipe, caller *common.Caller,
 // already-taken check, so the next click on the same email link would silently
 // make a second one - the exact duplicate the column exists to prevent.
 func insertRecipeTx(ctx context.Context, tx execer, recipe common.Recipe, accountID int, featured bool, featuredFrom *int) (int, error) {
-	query := "INSERT INTO recipe (name, slug, remote_url, notes, method, account_id, featured, featured_from) VALUES (?, ?, ?, ?, ?, ?, ?, ?);"
-	res, err := tx.ExecContext(ctx, query, recipe.Name, common.Slugify(recipe.Name), recipe.RemoteURL, recipe.Notes, recipe.Method, accountID, featured, featuredFrom)
+	query := "INSERT INTO recipe (name, slug, remote_url, notes, method, account_id, featured, featured_from, serves) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);"
+	serves := recipe.Serves
+	if serves == 0 {
+		serves = defaultServes
+	}
+	res, err := tx.ExecContext(ctx, query, recipe.Name, common.Slugify(recipe.Name), recipe.RemoteURL, recipe.Notes, recipe.Method, accountID, featured, featuredFrom, serves)
 	if err != nil {
 		return 0, fmt.Errorf("insert recipe: %w", err)
 	}
@@ -495,8 +506,8 @@ func EditRecipe(ctx context.Context, recipe common.Recipe, caller *common.Caller
 	}
 	defer tx.Rollback()
 
-	updateQuery := "UPDATE recipe SET name=?, remote_url=?, notes=?, method=?, featured=? WHERE id=? AND account_id=?"
-	if _, err := tx.ExecContext(ctx, updateQuery, recipe.Name, recipe.RemoteURL, recipe.Notes, recipe.Method, featured, recipe.ID, accountID); err != nil {
+	updateQuery := "UPDATE recipe SET name=?, remote_url=?, notes=?, method=?, featured=?, serves=COALESCE(NULLIF(?, 0), serves) WHERE id=? AND account_id=?"
+	if _, err := tx.ExecContext(ctx, updateQuery, recipe.Name, recipe.RemoteURL, recipe.Notes, recipe.Method, featured, recipe.Serves, recipe.ID, accountID); err != nil {
 		return fmt.Errorf("updating recipe %d: %w", recipe.ID, err)
 	}
 
@@ -535,7 +546,7 @@ type scope struct {
 	args  []interface{}
 }
 
-// withAccountID prefixes a direct account_id predicate, for the two tables that
+// withAccountID prefixes a direct account_id predicate, for the tables that
 // carry their own copy of it. Redundant against the subquery, but it keeps them
 // on an indexed column and preserves exactly what the previous per-recipe
 // statements asserted.
@@ -627,9 +638,9 @@ func deleteRecipeData(ctx context.Context, tx execer, accountID int, recipeIDs [
 		}
 	}
 
-	// list and shopping_list_event carry their own account_id, so they take the
-	// subquery *and* a direct predicate. Derived once and shared by both, which
-	// is safe because a scope is immutable once built.
+	// list, list_recipe and shopping_list_event carry their own account_id, so
+	// they take the subquery *and* a direct predicate. Derived once and shared
+	// by all three, which is safe because a scope is immutable once built.
 	ownedChildren := children.withAccountID(accountID)
 
 	// The relationships between recipe & ingredients.
@@ -645,6 +656,11 @@ func deleteRecipeData(ctx context.Context, tx execer, accountID int, recipeIDs [
 	// The recipe's items on the shopping list.
 	if _, err := tx.ExecContext(ctx, "DELETE FROM list WHERE "+ownedChildren.where+";", ownedChildren.args...); err != nil {
 		return fmt.Errorf("deleting recipe list items: %w", err)
+	}
+
+	// And how many people it was on the list for.
+	if _, err := tx.ExecContext(ctx, "DELETE FROM list_recipe WHERE "+ownedChildren.where+";", ownedChildren.args...); err != nil {
+		return fmt.Errorf("deleting the recipe from the list: %w", err)
 	}
 
 	// And its Shopping List Events. migrations/015 puts a foreign key on
@@ -978,7 +994,7 @@ var ErrAmbiguousFeaturedSlug = errors.New("more than one Featured Recipe has thi
 // fail a test.
 func GetFeaturedRecipeBySlug(ctx context.Context, slug string, db *sql.DB) (*common.Recipe, error) {
 	rows, err := db.QueryContext(ctx,
-		`SELECT id, name, notes, method FROM recipe WHERE slug = ? AND featured = 1;`, slug)
+		`SELECT id, name, notes, method, serves FROM recipe WHERE slug = ? AND featured = 1;`, slug)
 	if err != nil {
 		return nil, fmt.Errorf("querying featured recipe: %w", err)
 	}
@@ -992,7 +1008,7 @@ func GetFeaturedRecipeBySlug(ctx context.Context, slug string, db *sql.DB) (*com
 			return nil, ErrAmbiguousFeaturedSlug
 		}
 		var notes, method sql.NullString
-		if err := rows.Scan(&recipe.ID, &recipe.Name, &notes, &method); err != nil {
+		if err := rows.Scan(&recipe.ID, &recipe.Name, &notes, &method, &recipe.Serves); err != nil {
 			return nil, fmt.Errorf("scanning featured recipe: %w", err)
 		}
 		recipe.Notes = notes.String

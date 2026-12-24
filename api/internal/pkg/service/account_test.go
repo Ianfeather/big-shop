@@ -68,7 +68,7 @@ func TestDeleteAccountTx(t *testing.T) {
 		tables := tablesTouched(fake.queries)
 
 		for _, want := range []string{
-			"part", "recipe_tag", "list", "shopping_list_event", "recipe",
+			"part", "recipe_tag", "list", "list_recipe", "shopping_list_event", "recipe",
 			"invite", "consent_event", "account_user", "user", "account",
 		} {
 			if !contains(tables, want) {
@@ -86,7 +86,7 @@ func TestDeleteAccountTx(t *testing.T) {
 
 		// The whole point of the shared branch. A Recipe belongs to the
 		// Account, not to the departing User, so none of this may be touched.
-		for _, forbidden := range []string{"recipe", "part", "recipe_tag", "list", "shopping_list_event", "account"} {
+		for _, forbidden := range []string{"recipe", "part", "recipe_tag", "list", "list_recipe", "shopping_list_event", "account"} {
 			if contains(tables, forbidden) {
 				t.Errorf("shared-account deletion touched %s, which belongs to the surviving Account: %v", forbidden, tables)
 			}

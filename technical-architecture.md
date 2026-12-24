@@ -119,7 +119,7 @@ Two consequences worth knowing before writing a migration:
 
 | Table | Purpose |
 |-------|---------|
-| `recipe` | Recipe records (id, name, slug, remote_url, account_id) |
+| `recipe` | Recipe records (id, name, slug, remote_url, account_id), plus `serves`, how many people its quantities feed (2 unless somebody says) |
 | `ingredient` | Canonical ingredient names, plus `base_unit_id` (what its Amounts are added up in), `display_unit_id` (what a Shopping List shows them as) and `pantry_staple` (grouped away on the Shopping List by default — see CONTEXT.md's Pantry Staple) |
 | `ingredient_unit_size` | How much one `<unit>` of an `<ingredient>` is, in that ingredient's base unit — average weight, pack size and density are all this one relation (see [ADR-0004](./docs/adr/0004-unit-size-as-one-relation.md)) |
 | `unit` | Measurement units (gram, litre, teaspoon, packet, etc.), each with a `kind` (weight/volume/relative), a `factor` for Absolute Units, and an optional `default_size` |
@@ -129,6 +129,7 @@ Two consequences worth knowing before writing a migration:
 | `department` | Ingredient categories (vegetables, meat and fish, other) |
 | `ingredient_department` | Ingredient ↔ department join |
 | `list` | Shopping list items (account_id, name, quantity, unit, is_bought, department) |
+| `list_recipe` | The Recipes on each Account's Shopping List and the number of people each is being shopped for. `list` cannot say either: its rows are combined, and name only the first Recipe that contributed |
 | `shopping_list_event` | Append-only log of shopping-list changes (add_recipe, remove_recipe, add_item, remove_item, clear_list) — powers Dave's recent/favorite recipe suggestions |
 | `account` | Shared account aggregate |
 | `account_user` | User ↔ account join (user_id is Auth0 string ID) |
@@ -237,7 +238,7 @@ and the coupling breaks the moment a mutation stops navigating.
 | Send invite (same file) | nothing | `GET /invites` returns invites addressed to *this* user; sending one creates a row for someone else |
 | Parse URL / photo / pasted text (`pages/recipes/new.tsx`, `Form.tsx`) | nothing | Extraction only. The Ingredients and Units an import introduces are created when the Recipe is saved, and it is the save that invalidates |
 | Save user, complete onboarding (`pages/index.tsx`) | nothing | No cached query reads User state |
-| Shopping List: buy, regenerate, clear, add extra (`pages/list.tsx`) | nothing | See below |
+| Shopping List: buy, regenerate, change people, clear, add extra (`pages/list.tsx`) | nothing | See below |
 
 `['tags']` is never invalidated: `GET /tags` reads the `tag` table, a fixed list
 the app never inserts into. Saving a Recipe only writes `recipe_tag` join rows.
@@ -583,7 +584,7 @@ while every container was a short-lived Lambda and is not now.
 | | Value | Chosen against |
 |---|---|---|
 | `SetMaxOpenConns` | 20 | A TiDB Cloud Starter cluster allows **400 concurrent connections** across everything that connects to it (5,000 only with a spending limit set, which this project has not). One always-on machine taking 20 leaves 95% for the console, the SQL editor and `sync-from-prod.sh` |
-| `SetMaxIdleConns` | 8 | Above the three-connection fan-out of the widest request (`POST /shopping-list` runs three reads concurrently), so concurrency does not churn connections. A TLS MySQL connection costs ~5.0 round trips to establish |
+| `SetMaxIdleConns` | 8 | Above the fan-out of the widest request (`POST /shopping-list` runs four reads concurrently, more when the catalogs are cold), so concurrency does not churn connections. A TLS MySQL connection costs ~5.0 round trips to establish |
 | `SetConnMaxLifetime` | 5 min | TiDB Serverless is reached through a gateway that can drop an idle connection without the client noticing; a capped lifetime bounds how long such a connection can sit in the pool |
 
 `ConnMaxIdleTime` is deliberately left unset — holding a warm connection through a quiet

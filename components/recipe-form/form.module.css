@@ -140,6 +140,16 @@
   margin-bottom: var(--space-5);
 }
 
+.form .serves input {
+  width: 90px;
+}
+
+.hint {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
 .ingredientName {
   flex: 2;
   text-transform: capitalize;

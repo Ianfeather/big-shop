@@ -309,9 +309,9 @@ func init() {
 // request that wanted a third connection paid a full handshake for it and then
 // threw the connection away on the way out.
 //
-// That is not hypothetical here: GenerateShoppingList now runs three reads
-// concurrently, so a single POST /shopping-list wants three connections. Under
-// the old defaults, one of those three was a fresh handshake every time - which
+// That is not hypothetical here: GenerateShoppingList now runs four reads
+// concurrently, so a single POST /shopping-list wants four connections. Under
+// the old defaults, two of those four were a fresh handshake every time - which
 // would have made running them in parallel *slower* than running them in
 // series. Hence this before that, and hence maxIdleConns comfortably above the
 // per-request fan-out rather than merely equal to it.
@@ -324,7 +324,7 @@ const (
 	// this project does not have. That 400 is shared with the TiDB console, the
 	// SQL editor, and scripts/sync-from-prod.sh. One always-on shared-cpu-1x
 	// Fly machine (fly.toml) taking 20 of it leaves 95% for everything else,
-	// while still allowing six concurrent shopping-list generations at three
+	// while still allowing five concurrent shopping-list generations at four
 	// connections each.
 	//
 	// Unlimited would be the alternative, and is worse in the one case that
@@ -334,7 +334,7 @@ const (
 	// A bounded pool queues instead, which is visible in WaitCount.
 	maxOpenConns = 20
 	// maxIdleConns is deliberately not the default 2 and not equal to
-	// maxOpenConns. Above the three-connection fan-out of the widest request so
+	// maxOpenConns. Above the four-connection fan-out of the widest request so
 	// concurrency does not churn connections, and below the open ceiling so a
 	// burst does not leave twenty sockets parked against the cluster for the
 	// rest of the day.

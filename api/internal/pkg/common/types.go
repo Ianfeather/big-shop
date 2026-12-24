@@ -21,7 +21,11 @@ type CreatedResponse struct {
 
 // ShoppingList contains the data model for a user's list
 type ShoppingList struct {
-	Recipes     []string                   `json:"recipes"`
+	Recipes []string `json:"recipes"`
+	// People is how many people each of Recipes is being shopped for, by Recipe
+	// ID. A map beside Recipes rather than a new shape for it, because the site
+	// and the API deploy separately and Recipes is what an older page reads.
+	People      map[string]int             `json:"people"`
 	Ingredients map[string]*ListIngredient `json:"ingredients"`
 	Extras      map[string]*ListIngredient `json:"extras"`
 }
@@ -82,6 +86,15 @@ type Recipe struct {
 	Method      string       `json:"method"`
 	Ingredients []Ingredient `json:"ingredients"`
 	Tags        []string     `json:"tags"`
+	// Serves is how many people the quantities above feed. Always set on a read.
+	//
+	// Zero means "not given": a create then takes the column's default and an
+	// edit leaves the stored value alone, so a client that has never heard of
+	// this field cannot reset it.
+	Serves int `json:"serves,omitempty" minimum:"1" maximum:"99"`
+	// People is how many the Recipe is being shopped for. Set only while a
+	// Shopping List is generated, and never part of the API.
+	People int `json:"-"`
 	// Featured is whether this Recipe is published for any Account to copy.
 	// See CONTEXT.md's Featured Recipe and ADR-0011.
 	//

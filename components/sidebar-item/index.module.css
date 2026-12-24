@@ -72,15 +72,19 @@
 
 /* ---- panel variant: hairline-separated row inside a white panel ---- */
 .panel {
+  display: flex;
+  align-items: center;
   margin-bottom: 2px;
-}
-
-.panel label {
-  padding: var(--space-2) 0;
   border-bottom: 1px dotted var(--rule);
 }
 
-.panel:last-child label {
+.panel label {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2) 0;
+}
+
+.panel:last-child {
   border-bottom: none;
 }
 

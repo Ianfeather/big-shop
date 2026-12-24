@@ -26,6 +26,8 @@ export interface ExtractInput {
 export interface ExtractedRecipe {
   name: string;
   method: string;
+  // Absent when the source does not say how many people it feeds.
+  serves?: number;
   ingredients: ExtractedIngredient[];
   tags: string[];
 }

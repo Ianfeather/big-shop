@@ -409,3 +409,57 @@ test.describe('shopping list unit sizes and display units', () => {
     await expect(page.getByRole('button', { name: /pantry staples/i })).toHaveAttribute('aria-expanded', 'true');
   });
 });
+
+// The number of people is the Recipe's own to start with (`serves`), and changes
+// one Recipe's share of the list rather than all of it.
+test.describe('shopping list number of people', () => {
+  const runId = Date.now();
+  const shared = `e2e scaled ${runId}`;
+  const mainName = `E2E Main ${runId}`;
+  const sideName = `E2E Side ${runId}`;
+  let ids: number[] = [];
+
+  test.beforeAll(async ({ request }) => {
+    await clearShoppingList(request);
+    ids = [
+      await createRecipe(request, {
+        name: mainName, serves: 4, ingredients: [{ name: shared, quantity: '200', unit: 'gram' }],
+      }),
+      // Shares its only ingredient, so nothing on the list itself names it.
+      await createRecipe(request, { name: sideName, ingredients: [{ name: shared, quantity: '50', unit: 'gram' }] }),
+    ];
+  });
+
+  test.afterAll(async ({ request }) => {
+    await clearShoppingList(request);
+    for (const id of ids) await deleteRecipeById(request, id);
+  });
+
+  test('scales one recipe, recombines the list, and survives a reload', async ({ page }) => {
+    await page.goto('/list');
+    await page.getByRole('checkbox', { name: mainName }).click({ force: true });
+    await page.getByRole('checkbox', { name: sideName }).click({ force: true });
+
+    const item = page.getByRole('checkbox', { name: shared });
+    const main = page.getByRole('group', { name: `People for ${mainName}` });
+    const side = page.getByRole('group', { name: `People for ${sideName}` });
+    await expect(item).toContainText('250 gram');
+    await expect(main).toContainText('4 people');
+    await expect(side).toContainText('2 people');
+
+    // Three quick taps are three requests, and only the last answer counts.
+    for (let i = 0; i < 3; i++) await side.getByRole('button', { name: 'One more person' }).click();
+    // 200 + 50 * 5/2
+    await expect(item).toContainText('325 gram');
+    await expect(side).toContainText('5 people');
+
+    // 200 * 3/4 + 125
+    await main.getByRole('button', { name: 'One fewer person' }).click();
+    await expect(item).toContainText('275 gram');
+
+    await page.reload();
+    await expect(main).toContainText('3 people');
+    await expect(side).toContainText('5 people');
+    await expect(item).toContainText('275 gram');
+  });
+});

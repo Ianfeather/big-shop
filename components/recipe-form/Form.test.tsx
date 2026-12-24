@@ -398,4 +398,39 @@ describe('the Featured checkbox', () => {
     await waitFor(() => expect(mockedApiPut).toHaveBeenCalled());
     expect(mockedApiPut.mock.lastCall![2]).not.toHaveProperty('featured');
   });
+
+  describe('serves', () => {
+    const savedServes = async () => {
+      await waitFor(() => expect(mockedApiPut).toHaveBeenCalled());
+      return mockedApiPut.mock.lastCall![2].serves;
+    };
+    beforeEach(() => mockedApiPut.mockClear());
+
+    it('starts a new recipe at 2', async () => {
+      await renderForm();
+      expect(screen.getByLabelText('Serves')).toHaveValue(2);
+    });
+
+    it('shows what an import found', async () => {
+      await renderForm({ initialRecipe: { name: 'Curry', serves: 6 } });
+      expect(screen.getByLabelText('Serves')).toHaveValue(6);
+    });
+
+    it('saves a change', async () => {
+      await renderForm({ initialRecipe: { ...editableRecipe, serves: 4 }, mode: 'edit' });
+      const input = screen.getByLabelText('Serves');
+      await userEvent.clear(input);
+      await userEvent.type(input, '12');
+      await userEvent.click(screen.getByRole('button', { name: /Update Recipe/ }));
+      expect(await savedServes()).toBe(12);
+    });
+
+    // The API reads a missing value as "leave it alone", and refuses a zero.
+    it('sends nothing for an empty box', async () => {
+      await renderForm({ initialRecipe: { ...editableRecipe, serves: 4 }, mode: 'edit' });
+      await userEvent.clear(screen.getByLabelText('Serves'));
+      await userEvent.click(screen.getByRole('button', { name: /Update Recipe/ }));
+      expect(await savedServes()).toBeUndefined();
+    });
+  });
 });

@@ -1,6 +1,6 @@
 import { ComponentProps } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const recipes = [
@@ -218,5 +218,29 @@ describe('RecipeList', () => {
       expect(screen.getAllByText('Veggie Curry')).toHaveLength(1);
       expect(screen.queryByText('Similar recipes')).not.toBeInTheDocument();
     });
+  });
+
+  // Only for a Recipe that is on the list, which is what an entry in `people`
+  // means: ticked and still waiting for the API is not there yet.
+  it('offers the number of people only for a recipe on the list', async () => {
+    const onPeopleChange = vi.fn();
+    const handleRecipeSelect = vi.fn();
+    await renderList({ selectedIds: { '1': true, '2': true }, people: { '1': 4, '3': 2 }, onPeopleChange, handleRecipeSelect });
+
+    expect(screen.getAllByRole('group', { name: /^People for/ })).toHaveLength(1);
+    const stepper = within(screen.getByRole('group', { name: "People for Shepherd's Pie" }));
+    expect(stepper.getByText('4')).toBeInTheDocument();
+
+    await userEvent.click(stepper.getByRole('button', { name: 'One more person' }));
+    await userEvent.click(stepper.getByRole('button', { name: 'One fewer person' }));
+
+    expect(onPeopleChange.mock.calls).toEqual([[1, 5], [1, 3]]);
+    expect(handleRecipeSelect).not.toHaveBeenCalled();
+  });
+
+  it('does not go below one person', async () => {
+    await renderList({ selectedIds: { '1': true }, people: { '1': 1 }, onPeopleChange: vi.fn() });
+
+    expect(screen.getByRole('button', { name: 'One fewer person' })).toBeDisabled();
   });
 });

@@ -6,6 +6,7 @@ A user ticks the Recipes they will cook and shops from one combined list.
 
 - `list-choose` adds and removes Recipes
 - `list-combine` adds up the same Ingredient across Recipes
+- `list-people` scales one Recipe by the number of people
 - `list-extra` adds an item that is in no Recipe
 - `list-bought` ticks items off, and back on
 - `list-clear` empties it
@@ -20,6 +21,8 @@ Preconditions: the list is empty; "Your shopping list is empty" is shown.
 
 - **Choose.** Click the text `Spaghetti Bolognese`, then `Veggie Chilli`.
 - **Combine.** `Chopped Tomatoes` is one line showing 3 tins (800 g and 400 g).
+- **People.** Beside each ticked Recipe, `One more person` in the group
+  `People for <name>`. Its share of every combined amount changes.
 - **Extra.** Fill the placeholder `beer, snacks...`, click `Add`.
 - **Bought.** Click an item. It moves to the bought items.
 - **Proof.** Reload. The Recipes, the extra and the bought item are as they were.

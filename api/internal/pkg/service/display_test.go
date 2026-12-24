@@ -185,19 +185,19 @@ func TestRoundAmountsForShopping(t *testing.T) {
 		{
 			name: "a weight of ten or more loses its decimals",
 			in:   common.Amount{Quantity: "63.333333", Unit: "gram"},
-			want: common.Amount{Quantity: "63", Unit: "gram"},
+			want: common.Amount{Quantity: "64", Unit: "gram"},
 		},
 		{
 			name: "a weight between one and ten keeps one decimal",
 			in:   common.Amount{Quantity: "1.04", Unit: "kilogram"},
-			want: common.Amount{Quantity: "1", Unit: "kilogram"},
+			want: common.Amount{Quantity: "1.1", Unit: "kilogram"},
 		},
 		{
 			// The bug the other direction: rounding this to a whole would say
 			// "buy 0 kilogram of beef".
 			name: "a weight under one keeps enough precision not to vanish",
 			in:   common.Amount{Quantity: "0.44444", Unit: "kilogram"},
-			want: common.Amount{Quantity: "0.44", Unit: "kilogram"},
+			want: common.Amount{Quantity: "0.45", Unit: "kilogram"},
 		},
 		{
 			name: "a very small weight keeps two significant figures",
@@ -209,7 +209,18 @@ func TestRoundAmountsForShopping(t *testing.T) {
 			// measures, so this reads as a volume.
 			name: "the volume base unit is not treated as a measuring spoon",
 			in:   common.Amount{Quantity: "12.4", Unit: "millilitre"},
-			want: common.Amount{Quantity: "12", Unit: "millilitre"},
+			want: common.Amount{Quantity: "13", Unit: "millilitre"},
+		},
+		{
+			// 1.1 * 10 is 11.000000000000002 in floating point.
+			name: "an exact decimal is not pushed up by its own arithmetic",
+			in:   common.Amount{Quantity: "1.1", Unit: "kilogram"},
+			want: common.Amount{Quantity: "1.1", Unit: "kilogram"},
+		},
+		{
+			name: "a hair over a whole is noise, not another tin",
+			in:   common.Amount{Quantity: "2.000001", Unit: "tin"},
+			want: common.Amount{Quantity: "2", Unit: "tin"},
 		},
 		{
 			name: "the bracketed working is rounded in its own unit",

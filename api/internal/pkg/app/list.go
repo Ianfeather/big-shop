@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"recipes/internal/pkg/common"
 	"recipes/internal/pkg/service"
@@ -24,6 +25,14 @@ type ShoppingListOutput struct {
 // CreateListInput is the recipe IDs to (re)generate the shopping list from.
 type CreateListInput struct {
 	Body []string
+}
+
+// ListPeopleInput sets how many people a Recipe on the list is being shopped for.
+type ListPeopleInput struct {
+	Body struct {
+		RecipeID int `json:"recipeId"`
+		People   int `json:"people" minimum:"1" maximum:"99"`
+	}
 }
 
 // ListItemInput is a single list item update (extra item, or buy/unbuy).
@@ -63,6 +72,17 @@ func (a *App) createList(ctx context.Context, input *CreateListInput) (*Shopping
 		return nil, fail(ctx, huma.Error500InternalServerError("Cannot generate shopping list"), err)
 	}
 
+	return &ShoppingListOutput{Body: *list}, nil
+}
+
+func (a *App) setListPeople(ctx context.Context, input *ListPeopleInput) (*ShoppingListOutput, error) {
+	list, err := service.SetRecipePeople(ctx, input.Body.RecipeID, input.Body.People, callerFrom(ctx), a.catalogs, a.db)
+	if err != nil {
+		if errors.Is(err, service.ErrRecipeNotOnList) {
+			return nil, huma.Error404NotFound("That recipe is not on the shopping list")
+		}
+		return nil, fail(ctx, huma.Error500InternalServerError("Cannot change the number of people"), err)
+	}
 	return &ShoppingListOutput{Body: *list}, nil
 }
 
@@ -161,9 +181,18 @@ func (a *App) registerListRoutes(api huma.API) {
 		Method:      http.MethodPost,
 		Path:        "/shopping-list",
 		Summary:     "Generate the shopping list from a set of recipes",
-		Description: "Combines Ingredient Lines from the given Recipe IDs into the shopping list, preserving already-bought state for surviving items.",
+		Description: "Combines Ingredient Lines from the given Recipe IDs into the shopping list, preserving already-bought state for surviving items, and the number of people for surviving Recipes.",
 		Tags:        []string{"Shopping List"},
 	}, a.createList)
+
+	register(api, huma.Operation{
+		OperationID: "set-shopping-list-people",
+		Method:      http.MethodPatch,
+		Path:        "/shopping-list/people",
+		Summary:     "Set how many people a recipe on the list is for",
+		Description: "Scales the Recipe's quantities by people over the number it serves, and recombines the whole list.",
+		Tags:        []string{"Shopping List"},
+	}, a.setListPeople)
 
 	register(api, huma.Operation{
 		OperationID: "buy-shopping-list-item",

@@ -9,6 +9,7 @@ import (
 	"recipes/internal/pkg/telemetry"
 	"sort"
 	"strconv"
+	"strings"
 
 	"database/sql"
 
@@ -128,6 +129,7 @@ func CombineIngredients(recipes []common.Recipe, units UnitCatalog, ingredients 
 	totals := make(map[string]*ingredientTotals)
 
 	for _, recipe := range recipes {
+		scale := peopleScale(recipe)
 		for _, line := range recipe.Ingredients {
 			info := ingredients.Get(line.Name)
 
@@ -155,6 +157,7 @@ func CombineIngredients(recipes []common.Recipe, units UnitCatalog, ingredients 
 				})
 				continue
 			}
+			quantity *= scale
 
 			unit := units.Get(line.Unit)
 			size, sized := info.UnitSize(line.Unit, units)
@@ -199,6 +202,19 @@ func CombineIngredients(recipes []common.Recipe, units UnitCatalog, ingredients 
 		}
 	}
 	return list
+}
+
+// peopleScale is what a Recipe's quantities are multiplied by: how many people it
+// is being shopped for, over how many it Serves.
+//
+// Applied to each line as it is read, as a float. Scaling the Recipe's quantity
+// strings first would round every line before the sum, and three thirds of a tin
+// would come to a hair over one and be bought as two.
+func peopleScale(recipe common.Recipe) float64 {
+	if recipe.People <= 0 || recipe.Serves <= 0 {
+		return 1
+	}
+	return float64(recipe.People) / float64(recipe.Serves)
 }
 
 // amounts renders one Ingredient's accumulated totals in a stable order: weight,
@@ -429,18 +445,17 @@ func roundQuantityForShopping(raw, unit string, units UnitCatalog) string {
 // arithmetically honest and useless, because nobody measures four and four
 // ninths of anything into a trolley.
 //
-// The Unit picks the granularity, and anything not weighed on a scale rounds
-// **up**, because rounding down means going home without enough:
+// The Unit picks the granularity, and everything rounds **up** to it, because
+// rounding down means going home without enough:
 //
 //   - A Relative Unit - a tin, a clove, a bare count - rounds up to a whole.
 //     You can't buy 1.75 tins, and a total under one still means buying one.
 //   - A measuring-spoon Unit rounds up to a quarter: "0.25 teaspoon" is a
 //     quantity a cook recognises and can measure, where "0.3 teaspoon" is not.
-//   - A weight or volume rounds to nearest, at a precision scaled to its size -
-//     a gram either way changes no purchase. Whole numbers from 10 up
-//     (63.33 gram -> 63 gram), one decimal below that (1.04 kilogram ->
-//     1 kilogram), and two significant figures under 1, so that 0.4 kilogram
-//     stays 0.4 rather than rounding away to nothing.
+//   - A weight or volume rounds up at a precision scaled to its size. Whole
+//     numbers from 10 up (63.33 gram -> 64 gram), one decimal below that
+//     (1.04 kilogram -> 1.1 kilogram), and two significant figures under 1, so
+//     that 0.4 kilogram stays 0.4 rather than becoming a whole one.
 func formatShoppingQuantity(quantity float64, unit string, units UnitCatalog) string {
 	u := units.Get(unit)
 	v := math.Round(quantity*1e6) / 1e6
@@ -452,20 +467,20 @@ func formatShoppingQuantity(quantity float64, unit string, units UnitCatalog) st
 	}
 
 	if !u.IsAbsolute() {
-		return formatQuantity(math.Max(1, math.Ceil(v)))
+		return formatQuantity(math.Max(1, roundUp(v, 1)))
 	}
 
 	if isSpoonScale(u) {
-		return formatQuantity(math.Ceil(v*4) / 4)
+		return formatQuantity(roundUp(v, 4))
 	}
 
 	switch {
 	case v >= 10:
-		return formatQuantity(math.Round(v))
+		return formatQuantity(roundUp(v, 1))
 	case v >= 1:
-		return formatQuantity(math.Round(v*10) / 10)
+		return formatQuantity(roundUp(v, 10))
 	default:
-		return formatQuantity(roundToSignificantFigures(v, 2))
+		return formatQuantity(roundUpToSignificantFigures(v, 2))
 	}
 }
 
@@ -479,18 +494,28 @@ func isSpoonScale(u UnitInfo) bool {
 	return u.Kind == KindVolume && u.Factor > 1 && u.Factor <= 50
 }
 
-func roundToSignificantFigures(v float64, digits int) float64 {
+// roundUp rounds v up to the next 1/perUnit, forgiving a thousandth of a step.
+//
+// The forgiveness is for arithmetic rather than for shoppers: 1.1 * 10 is
+// 11.000000000000002, and a total stored to six places can come back a hair
+// over what it was. Neither is a reason to buy another tin.
+func roundUp(v, perUnit float64) float64 {
+	return math.Ceil(v*perUnit-0.001) / perUnit
+}
+
+func roundUpToSignificantFigures(v float64, digits int) float64 {
 	if v == 0 {
 		return 0
 	}
 	scale := math.Pow(10, float64(digits-1)-math.Floor(math.Log10(math.Abs(v))))
-	return math.Round(v*scale) / scale
+	return roundUp(v, scale)
 }
 
 // GenerateShoppingList recomputes every Ingredient Item for the given set of Recipes and
 // returns the refreshed Shopping List. This is a full replace, not an add: every
 // existing Ingredient Item is discarded and recreated from this recipe set; Extra Items
-// are untouched either way (see CONTEXT.md's "Generate Shopping List"). An Ingredient
+// are untouched either way (see CONTEXT.md's "Generate Shopping List"). A Recipe
+// already on the list stays on it for the same number of people. An Ingredient
 // Item already marked bought carries that state forward if it's still present in the
 // recomputed set, so regenerating the list doesn't silently un-buy things.
 func GenerateShoppingList(ctx context.Context, recipeIDs []string, caller *common.Caller, catalogs *Catalogs, db *sql.DB) (*common.ShoppingList, error) {
@@ -506,14 +531,68 @@ func GenerateShoppingList(ctx context.Context, recipeIDs []string, caller *commo
 		ids = append(ids, id)
 	}
 
+	if err := replaceIngredientItems(ctx, ids, nil, caller, catalogs, db); err != nil {
+		return nil, err
+	}
+
+	// Log shopping list history for meal planning intelligence, best-effort - a
+	// logging failure shouldn't fail the whole generate operation.
+	if logErr := LogShoppingListEvent(ctx, caller, "add_recipe", ids, db); logErr != nil {
+		telemetry.RecordWarning(ctx, "log shopping list history", logErr)
+	}
+
+	return GetShoppingList(ctx, caller, catalogs, db)
+}
+
+// ErrRecipeNotOnList is returned by SetRecipePeople for a Recipe the Shopping
+// List does not hold.
+var ErrRecipeNotOnList = errors.New("recipe is not on the shopping list")
+
+// SetRecipePeople changes how many people one Recipe on the Shopping List is
+// being shopped for, and recomputes every Ingredient Item to match - all of them,
+// because an Ingredient this Recipe shares with another is one combined Item.
+//
+// It writes no Shopping List Event. Cooking for one more is not using the Recipe
+// again, and an event on a second day would make it a Favorite Recipe.
+func SetRecipePeople(ctx context.Context, recipeID, people int, caller *common.Caller, catalogs *Catalogs, db *sql.DB) (*common.ShoppingList, error) {
+	stored, err := GetStoredList(ctx, caller, db)
+	if err != nil {
+		return nil, err
+	}
+	ids, found := make([]int, 0, len(stored.Recipes)), false
+	for _, idStr := range stored.Recipes {
+		id, err := strconv.Atoi(idStr)
+		if err != nil {
+			return nil, ErrInvalidRecipeID
+		}
+		ids = append(ids, id)
+		found = found || id == recipeID
+	}
+	if !found {
+		return nil, ErrRecipeNotOnList
+	}
+
+	if err := replaceIngredientItems(ctx, ids, map[int]int{recipeID: people}, caller, catalogs, db); err != nil {
+		return nil, err
+	}
+	return GetShoppingList(ctx, caller, catalogs, db)
+}
+
+// replaceIngredientItems discards every Ingredient Item and writes the ones the
+// given Recipes come to.
+//
+// Each Recipe is scaled to the number of people in `people` if it is there, to
+// the number it is already on the list for if not, and otherwise - it is new to
+// the list - to as many as it Serves, which leaves its quantities as written.
+func replaceIngredientItems(ctx context.Context, ids []int, people map[int]int, caller *common.Caller, catalogs *Catalogs, db *sql.DB) error {
 	// Three reads that have nothing to say to each other: the Recipes being put
 	// on the list, what is on it now, and the global catalogs. Run together, the
 	// depth of this part of the request is the slowest one rather than the sum
 	// of all three.
 	//
-	// `previous` is wanted only for its Ingredients - which Items were already
-	// ticked, so regenerating does not silently un-buy them - but the Extras and
-	// Recipes come with it for free, since it is one query either way.
+	// `previous` is wanted for which Items were already ticked, so regenerating
+	// does not silently un-buy them, and for how many people each Recipe was on
+	// the list for. The Extras come with it for free.
 	//
 	// The catalogs are loaded and passed in rather than queried for, which is
 	// what keeps CombineIngredients a pure function.
@@ -543,7 +622,17 @@ func GenerateShoppingList(ctx context.Context, recipeIDs []string, caller *commo
 		return err
 	})
 	if err := g.Wait(); err != nil {
-		return nil, err
+		return err
+	}
+
+	for i, recipe := range recipes {
+		if n, ok := people[recipe.ID]; ok {
+			recipes[i].People = n
+		} else if n, ok := previous.People[strconv.Itoa(recipe.ID)]; ok {
+			recipes[i].People = n
+		} else {
+			recipes[i].People = recipe.Serves
+		}
 	}
 
 	combinedIngredients := CombineIngredients(recipes, units, ingredientCatalog)
@@ -565,29 +654,22 @@ func GenerateShoppingList(ctx context.Context, recipeIDs []string, caller *commo
 	// wide at exactly the moment a connection is scarcest.
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer tx.Rollback()
 
 	if err := RemoveIngredientListItems(ctx, caller, tx); err != nil {
-		return nil, err
+		return err
+	}
+	if err := addListRecipes(ctx, caller, recipes, tx); err != nil {
+		return err
 	}
 	if len(combinedIngredients) > 0 {
 		if err := AddIngredientListItems(ctx, caller, combinedIngredients, tx); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-
-	// Log shopping list history for meal planning intelligence, best-effort - a
-	// logging failure shouldn't fail the whole generate operation.
-	if logErr := LogShoppingListEvent(ctx, caller, "add_recipe", ids, db); logErr != nil {
-		telemetry.RecordWarning(ctx, "log shopping list history", logErr)
-	}
-
-	return GetShoppingList(ctx, caller, catalogs, db)
+	return tx.Commit()
 }
 
 // GetShoppingList returns the full shopping list for a user.
@@ -639,6 +721,7 @@ func GetShoppingList(ctx context.Context, caller *common.Caller, catalogs *Catal
 
 	list := &common.ShoppingList{
 		Recipes:     recipes,
+		People:      stored.People,
 		Ingredients: ingredients,
 		Extras:      extras,
 	}
@@ -652,13 +735,21 @@ func RemoveAllListItems(ctx context.Context, caller *common.Caller, db *sql.DB) 
 	if err != nil {
 		return fmt.Errorf("delete ingredients: %w", err)
 	}
-	if _, err := db.ExecContext(ctx, "DELETE FROM list WHERE account_id = ?;", accountID); err != nil {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
 		return fmt.Errorf("delete ingredients: %w", err)
 	}
-	return nil
+	defer tx.Rollback()
+	for _, table := range []string{"list", "list_recipe"} {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE account_id = ?;", accountID); err != nil {
+			return fmt.Errorf("delete from %s: %w", table, err)
+		}
+	}
+	return tx.Commit()
 }
 
-// RemoveIngredientListItems removes all ingredient list items
+// RemoveIngredientListItems removes all ingredient list items, and the record of
+// which Recipes they came from
 func RemoveIngredientListItems(ctx context.Context, caller *common.Caller, db dbConn) error {
 	accountID, err := caller.AccountID()
 	if err != nil {
@@ -666,6 +757,33 @@ func RemoveIngredientListItems(ctx context.Context, caller *common.Caller, db db
 	}
 	if _, err := db.ExecContext(ctx, "DELETE FROM list WHERE account_id = ? AND type = 'ingredient';", accountID); err != nil {
 		return fmt.Errorf("delete ingredients: %w", err)
+	}
+	if _, err := db.ExecContext(ctx, "DELETE FROM list_recipe WHERE account_id = ?;", accountID); err != nil {
+		return fmt.Errorf("delete list recipes: %w", err)
+	}
+	return nil
+}
+
+// addListRecipes records which Recipes are on the list and for how many people.
+func addListRecipes(ctx context.Context, caller *common.Caller, recipes []common.Recipe, db dbConn) error {
+	if len(recipes) == 0 {
+		return nil
+	}
+	accountID, err := caller.AccountID()
+	if err != nil {
+		return fmt.Errorf("add recipes to shopping list: %w", err)
+	}
+	placeholders := make([]string, 0, len(recipes))
+	vals := make([]interface{}, 0, len(recipes)*3)
+	for _, recipe := range recipes {
+		placeholders = append(placeholders, "(?, ?, ?)")
+		vals = append(vals, accountID, recipe.ID, recipe.People)
+	}
+	// The no-op update tolerates an id sent twice, which CombineIngredients does.
+	query := "INSERT INTO list_recipe (account_id, recipe_id, people) VALUES " +
+		strings.Join(placeholders, ",") + " ON DUPLICATE KEY UPDATE people = people;"
+	if _, err := db.ExecContext(ctx, query, vals...); err != nil {
+		return fmt.Errorf("add recipes to shopping list: %w", err)
 	}
 	return nil
 }
@@ -721,12 +839,14 @@ func AddExtraListItem(ctx context.Context, caller *common.Caller, name string, i
 	return nil
 }
 
-// StoredList is everything the `list` table holds for one Account, split the
-// three ways the Shopping List is actually read.
+// StoredList is everything the `list` and `list_recipe` tables hold for one
+// Account, split the ways the Shopping List is actually read.
 type StoredList struct {
-	// Recipes is the distinct set of Recipe IDs contributing Ingredient Items,
-	// as strings, because that is what the client sends back to regenerate.
+	// Recipes is the distinct set of Recipe IDs on the list, as strings, because
+	// that is what the client sends back to regenerate.
 	Recipes []string
+	// People is how many people each of Recipes is being shopped for.
+	People map[string]int
 	// Ingredients is one entry per Ingredient Item; several rows sharing a name
 	// are its several Amounts.
 	Ingredients map[string]*common.ListIngredient
@@ -734,7 +854,70 @@ type StoredList struct {
 	Extras map[string]*common.ListIngredient
 }
 
-// GetStoredList reads the whole of an Account's `list` in one query.
+// GetStoredList reads an Account's list: its Recipes and its items, as two
+// queries run together because neither needs the other.
+//
+// A Recipe that `list` names and `list_recipe` does not is on a list generated
+// before that table existed (migration 048), and is being shopped for as many
+// people as it Serves.
+func GetStoredList(ctx context.Context, caller *common.Caller, db *sql.DB) (*StoredList, error) {
+	accountID, err := caller.AccountID()
+	if err != nil {
+		return nil, err
+	}
+
+	var stored *StoredList
+	var itemRecipes, listRecipes []listRecipe
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		var err error
+		stored, itemRecipes, err = getStoredItems(gctx, accountID, db)
+		return err
+	})
+	g.Go(func() error {
+		var err error
+		listRecipes, err = getListRecipes(gctx, accountID, db)
+		return err
+	})
+	if err := g.Wait(); err != nil {
+		return nil, err
+	}
+
+	for _, recipe := range append(listRecipes, itemRecipes...) {
+		id := strconv.Itoa(recipe.id)
+		if _, seen := stored.People[id]; seen {
+			continue
+		}
+		stored.Recipes = append(stored.Recipes, id)
+		stored.People[id] = recipe.people
+	}
+	return stored, nil
+}
+
+// listRecipe is a Recipe on the list and how many people it is there for.
+type listRecipe struct{ id, people int }
+
+func getListRecipes(ctx context.Context, accountID int, db *sql.DB) ([]listRecipe, error) {
+	results, err := db.QueryContext(ctx,
+		"SELECT recipe_id, people FROM list_recipe WHERE account_id = ? ORDER BY recipe_id;", accountID)
+	if err != nil {
+		return nil, fmt.Errorf("querying list recipes: %w", err)
+	}
+	defer results.Close()
+
+	var recipes []listRecipe
+	for results.Next() {
+		var recipe listRecipe
+		if err := results.Scan(&recipe.id, &recipe.people); err != nil {
+			return nil, err
+		}
+		recipes = append(recipes, recipe)
+	}
+	return recipes, results.Err()
+}
+
+// getStoredItems reads the whole of an Account's `list` in one query, along with
+// the Recipes its Ingredient Items name.
 //
 // It replaces GetRecipesFromList, GetIngredientListItems and GetExtraListItems,
 // which asked the same table for the same Account three times over, differing
@@ -745,49 +928,45 @@ type StoredList struct {
 //
 // ORDER BY list.id is load-bearing and not tidiness: an Ingredient Item's
 // Amounts must come back in the order they were written, or "50 g + 2 tbsp"
-// renders either way round between requests. It now also fixes the order of
-// Recipes, which the old DISTINCT query left to the storage engine.
+// renders either way round between requests.
 //
 // LEFT JOIN on `unit` rather than INNER: an Extra Item's unit_id is a
 // placeholder AddExtraListItem writes and nothing reads, and the old Extras
 // query did not join at all. A LEFT JOIN keeps a row that somehow has no Unit
 // visible on the list instead of dropping it silently, which for an Ingredient
 // Item is the difference between a missing shopping item and a blank one.
-func GetStoredList(ctx context.Context, caller *common.Caller, db *sql.DB) (*StoredList, error) {
-	accountID, err := caller.AccountID()
-	if err != nil {
-		return nil, err
-	}
-
+func getStoredItems(ctx context.Context, accountID int, db *sql.DB) (*StoredList, []listRecipe, error) {
 	query := `
 		SELECT list.type, list.name, unit.name, list.quantity, list.department,
-		       list.is_bought, list.recipe_id
+		       list.is_bought, recipe.id, recipe.serves
 		FROM list
 			LEFT JOIN unit on list.unit_id = unit.id
+			LEFT JOIN recipe on list.recipe_id = recipe.id
 		WHERE list.account_id = ?
 		ORDER BY list.id;
 	`
 	results, err := db.QueryContext(ctx, query, accountID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer results.Close()
 
 	stored := &StoredList{
 		Recipes:     make([]string, 0),
+		People:      make(map[string]int),
 		Ingredients: make(map[string]*common.ListIngredient),
 		Extras:      make(map[string]*common.ListIngredient),
 	}
-	seenRecipe := make(map[int64]bool)
+	var recipes []listRecipe
 
 	for results.Next() {
 		var itemType, name string
 		var quantity string
 		var unit, department sql.NullString
 		var isBought bool
-		var recipeID sql.NullInt64
-		if err := results.Scan(&itemType, &name, &unit, &quantity, &department, &isBought, &recipeID); err != nil {
-			return nil, err
+		var recipeID, serves sql.NullInt64
+		if err := results.Scan(&itemType, &name, &unit, &quantity, &department, &isBought, &recipeID, &serves); err != nil {
+			return nil, nil, err
 		}
 
 		if itemType == "extra" {
@@ -801,9 +980,8 @@ func GetStoredList(ctx context.Context, caller *common.Caller, db *sql.DB) (*Sto
 			continue
 		}
 
-		if recipeID.Valid && !seenRecipe[recipeID.Int64] {
-			seenRecipe[recipeID.Int64] = true
-			stored.Recipes = append(stored.Recipes, strconv.FormatInt(recipeID.Int64, 10))
+		if recipeID.Valid {
+			recipes = append(recipes, listRecipe{int(recipeID.Int64), int(serves.Int64)})
 		}
 
 		// Several rows can share a name - one per Amount - and collapse back
@@ -823,10 +1001,10 @@ func GetStoredList(ctx context.Context, caller *common.Caller, db *sql.DB) (*Sto
 		})
 	}
 	if err := results.Err(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	return stored, nil
+	return stored, recipes, nil
 }
 
 // BuyListItem toggles the isBought state of a list item in the db

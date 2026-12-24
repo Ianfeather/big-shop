@@ -19,6 +19,8 @@ import { shoppingListGenerated } from '../lib/analytics/events';
 
 interface ShoppingListResult {
   recipes: string[];
+  // Optional because the site can deploy before the API that sends it.
+  people?: Record<string, number>;
   ingredients: Record<string, ListIngredient>;
   extras: Record<string, ListIngredient>;
 }
@@ -33,6 +35,10 @@ const List = () => {
   let [recipeList, setRecipeList] = useState<Record<string, boolean>>({});
   let [shoppingList, setShoppingList] = useState<Record<string, ListIngredient>>({});
   let [extras, setExtras] = useState<Record<string, ListIngredient>>({});
+  // How many people each Recipe on the list is being shopped for. Only the API
+  // knows how many a newly ticked one starts at (what the Recipe serves), so an
+  // entry appears here once the regenerate call answers.
+  let [people, setPeople] = useState<Record<string, number>>({});
   let [hydrateFlag, setHydrateFlag] = useState(false);
   // React 18 Strict Mode double-invokes effects in dev (mount, cleanup, mount
   // again). Without this, the throwaway first mount's in-flight requests can
@@ -43,6 +49,10 @@ const List = () => {
   // server. Without this guard that fires a regenerate call with an empty
   // recipe list and wipes out whatever was actually stored server-side.
   const hasHydratedRef = useRef(false);
+  // Counts the requests that recompute the list, so an answer is only shown if
+  // nothing has been asked since. Tapping "+" three times would otherwise walk
+  // the number back to 3 on its way to 5.
+  const latestRequestRef = useRef(0);
   useEffect(() => {
     cancelledRef.current = false;
     return () => { cancelledRef.current = true; };
@@ -85,7 +95,14 @@ const List = () => {
     }
   });
 
+  // Both of these rewrite the whole list, so they share a scope: TanStack Query
+  // runs mutations with the same scope one at a time, in order. Changing the
+  // people for a Recipe is refused if it reaches the API before the request that
+  // put that Recipe on the list.
+  const recomputeScope = { id: 'recompute-shopping-list' };
+
   const regenerateMutation = useMutation({
+    scope: recomputeScope,
     mutationFn: async (selectedRecipes: string[]) => {
       const token = await getAccessTokenSilently();
       return apiPost<ShoppingListResult>('/shopping-list', token, selectedRecipes);
@@ -95,6 +112,14 @@ const List = () => {
     // because the question is whether the core loop is used at all, and how that
     // tracks against the onboarding work (follow-ups.md #42).
     onSuccess: () => shoppingListGenerated()
+  });
+
+  const peopleMutation = useMutation({
+    scope: recomputeScope,
+    mutationFn: async (vars: { recipeId: number; people: number }) => {
+      const token = await getAccessTokenSilently();
+      return apiPatch<ShoppingListResult>('/shopping-list/people', token, vars);
+    }
   });
 
   const clearMutation = useMutation({
@@ -111,9 +136,35 @@ const List = () => {
     }
   });
 
-  const setListState = (ingredients: Record<string, ListIngredient>, extras: Record<string, ListIngredient>) => {
+  const setListState = ({ ingredients, extras, people = {} }: ShoppingListResult) => {
     setShoppingList(ingredients);
     setExtras(extras);
+    setPeople(people);
+  }
+
+  // Shows what a recompute answered, unless a later one has been asked for. A
+  // failure falls back to reading the list, because the page may already be
+  // showing a number of people the server refused.
+  async function recompute(request: () => Promise<ShoppingListResult>) {
+    const id = ++latestRequestRef.current;
+    const show = (result: ShoppingListResult) => {
+      if (!cancelledRef.current && id === latestRequestRef.current) setListState(result);
+    };
+    try {
+      show(await request());
+    } catch (e) {
+      console.error(e);
+      try {
+        show(await fetchList());
+      } catch (e) {
+        console.error(e);
+      }
+    }
+  }
+
+  function changePeople(recipeId: number, count: number) {
+    setPeople({ ...people, [recipeId]: count });
+    recompute(() => peopleMutation.mutateAsync({ recipeId, people: count }));
   }
 
   async function buyIngredient(name: string, type: 'ingredient' | 'extra') {
@@ -137,10 +188,14 @@ const List = () => {
     });
   }
 
+  const fetchList = async () => {
+    const token = await getAccessTokenSilently();
+    return apiGet<ShoppingListResult>('/shopping-list', token);
+  }
+
   const getListState = async (): Promise<ListState> => {
     try {
-      const token = await getAccessTokenSilently();
-      const result = await apiGet<ShoppingListResult>('/shopping-list', token);
+      const result = await fetchList();
       if (cancelledRef.current) return {};
       // Hydrate from whatever came back, including an empty Recipe list. This
       // used to be gated on `result.recipes.length`, which conflated "no
@@ -149,7 +204,7 @@ const List = () => {
       // `type = 'ingredient'` rows; GetShoppingList returns Extras
       // unconditionally). So an Extra added with nothing selected was written,
       // returned by the server on the next load, and then thrown away here.
-      setListState(result.ingredients, result.extras);
+      setListState(result);
       return result;
     } catch (e) {
       console.error(e);
@@ -184,14 +239,7 @@ const List = () => {
     }
     const selectedRecipes = Object.keys(recipeList).filter(k => !!recipeList[k]);
 
-    try {
-      const result = await regenerateMutation.mutateAsync(selectedRecipes);
-      if (!cancelledRef.current) {
-        setListState(result.ingredients, result.extras);
-      }
-    } catch (e) {
-      console.error(e);
-    }
+    await recompute(() => regenerateMutation.mutateAsync(selectedRecipes));
   }
 
   async function clearList() {
@@ -327,7 +375,7 @@ const List = () => {
           />
         </MainContent>
         <Sidebar name="Pick recipes">
-          <RecipeSidebar recipeList={recipeList} addExtraItem={addExtraItem} handleRecipeSelect={handleRecipeSelect}/>
+          <RecipeSidebar recipeList={recipeList} addExtraItem={addExtraItem} handleRecipeSelect={handleRecipeSelect} people={people} onPeopleChange={changePeople}/>
         </Sidebar>
       </Tabs>
     </Layout>

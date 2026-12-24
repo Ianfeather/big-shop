@@ -17,6 +17,10 @@
   height: auto;
 }
 
+.compact .illustration {
+  width: clamp(140px, 24vw, 200px);
+}
+
 .copy {
   flex: 1;
   min-width: 24ch;
@@ -49,8 +53,16 @@
     padding: var(--space-4) 0 var(--space-6);
   }
 
+  .compact {
+    padding: var(--space-5) 0;
+  }
+
   .illustration {
     width: min(78%, 300px);
+  }
+
+  .compact .illustration {
+    width: min(60%, 220px);
   }
 
   .copy {

@@ -13,6 +13,7 @@ import (
 	"recipes/internal/pkg/app"
 	"recipes/internal/pkg/common"
 	"recipes/internal/pkg/dbconfig"
+	"recipes/internal/pkg/dbwarm"
 	"recipes/internal/pkg/lifecycle"
 	"recipes/internal/pkg/service"
 	"recipes/internal/pkg/telemetry"
@@ -346,10 +347,13 @@ const (
 	// far end has already closed fails the *next* request to be handed it - an
 	// error that looks like a database problem and is really a bookkeeping one.
 	// Capping the lifetime bounds how long such a connection can sit in the
-	// pool. Five minutes costs one handshake per connection per five minutes at
-	// this traffic level, which is not a cost worth optimising against
-	// correctness.
+	// pool. Five minutes costs one handshake per connection per five minutes,
+	// and dbwarm pays it in the background so that a request does not.
 	connMaxLifetime = 5 * time.Minute
+	// warmConns is how many connections dbwarm keeps open when nobody is using
+	// the app: the three that the widest request, POST /shopping-list, wants at
+	// once.
+	warmConns = 3
 )
 
 // configurePool sets the connection pool limits deliberately. See the constants
@@ -358,7 +362,7 @@ const (
 // ConnMaxIdleTime is deliberately left unset. It would close connections that
 // have been idle "too long", and holding a warm connection through a quiet
 // period is precisely what this API wants - ConnMaxLifetime already bounds how
-// stale one can get.
+// stale one can get, and dbwarm replaces the ones it closes.
 func configurePool(db *sql.DB) {
 	db.SetMaxOpenConns(maxOpenConns)
 	db.SetMaxIdleConns(maxIdleConns)
@@ -448,6 +452,10 @@ func main() {
 		// the configuration arrives rather than having marked everyone as
 		// already mailed. See internal/pkg/lifecycle.
 		lifecycle.Start(context.Background(), db)
+
+		// Here and not in configurePool because only a server has a next
+		// request to keep connections ready for.
+		dbwarm.Start(context.Background(), db, warmConns)
 
 		server := http.Server{
 			Addr:         ":8080",

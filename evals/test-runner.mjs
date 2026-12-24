@@ -42,7 +42,7 @@ class DaveEvals {
 
     try {
       // Send conversation to Dave
-      const response = await this.sendToDave(testCase.conversation, testCase.userId);
+      const response = await this.sendToDave(testCase.conversation);
 
       // Run assertions
       const assertions = await this.runAssertions(testCase.assertions, response, testCase.conversation);
@@ -95,16 +95,15 @@ class DaveEvals {
   /**
    * Send conversation to Dave API
    */
-  async sendToDave(conversation, userId = 'test-user') {
+  async sendToDave(conversation) {
     const response = await fetch(`${CONFIG.baseUrl}/api/dave/chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        Authorization: `Bearer ${CONFIG.authToken}`,
       },
       body: JSON.stringify({
         messages: conversation,
-        userId: userId,
-        authToken: CONFIG.authToken,
         useMockApi: true
       })
     });

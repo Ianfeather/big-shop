@@ -176,11 +176,14 @@ export async function createShoppingList({ recipeIds }: { recipeIds: string[] },
 
     const existingResponse = await fetch(`${apiHost}/shopping-list`, { headers: withTraceHeaders(headers) });
 
-    let existingRecipeIds = [];
-    if (existingResponse.ok) {
-      const existingList = await existingResponse.json();
-      existingRecipeIds = existingList.recipes || [];
+    // The POST below replaces every Recipe on the list, so without knowing what
+    // is there now, carrying on would delete it.
+    if (!existingResponse.ok) {
+      throw new Error(`API request failed: ${existingResponse.status}`);
     }
+
+    const existingList = await existingResponse.json();
+    const existingRecipeIds: string[] = existingList.recipes || [];
 
     // Combine existing recipe IDs with new ones (remove duplicates)
     const combinedRecipeIds = [...new Set([...existingRecipeIds, ...recipeIds])];

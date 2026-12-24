@@ -2,8 +2,9 @@ import OpenAI from 'openai';
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { availableTools, executeToolCall } from '../../../lib/dave/tools';
+import { authenticateAccount } from '../../../lib/authenticate';
 import { withTelemetry } from '../../../lib/telemetry/api-route';
-import { recordError, recordWarning } from '../../../lib/telemetry/span';
+import { recordAccount, recordError, recordWarning } from '../../../lib/telemetry/span';
 import { recordTokenUsage } from '../../../lib/telemetry/metrics';
 
 const openai = new OpenAI({
@@ -47,15 +48,34 @@ When presenting recipe lists to users:
 // Named once, so the label on the token counter and the model actually called
 // cannot drift apart. It is a literal rather than anything derived from the
 // request, which is what makes it safe as a metric label at all - ADR-0008 §2.
-const CHAT_MODEL = 'gpt-3.5-turbo';
+//
+// Newer is not a drop-in: GPT-6 models only accept tools through the Responses
+// API, and this route uses Chat Completions.
+const CHAT_MODEL = 'gpt-5.6-terra';
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
+  // The evals run Dave against a mock API, with no Go API to check a token.
+  // Honoured only outside a production build, or it would be a way past the
+  // check below.
+  const useMockApi = process.env.NODE_ENV !== 'production' && req.body?.useMockApi === true;
+
+  // Before anything else, so an anonymous caller never reaches a model call on
+  // this app's quota.
+  if (!useMockApi) {
+    const auth = await authenticateAccount(req);
+    if (!auth.ok) {
+      return res.status(auth.status).json({ error: auth.error });
+    }
+    recordAccount(auth.account.id);
+  }
+  const authToken = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
+
   try {
-    const { messages, userId, authToken, useMockApi = false } = req.body;
+    const { messages } = req.body;
 
     if (!messages || !Array.isArray(messages)) {
       return res.status(400).json({ error: 'Messages array is required' });
@@ -87,8 +107,10 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         messages: toolMessages,
         tools: availableTools,
         tool_choice: 'auto',
-        temperature: 0.7,
-        max_tokens: 1000,
+        // OpenAI documents tools with this model on Chat Completions only with
+        // reasoning off.
+        reasoning_effort: 'none',
+        max_completion_tokens: 1000,
       });
 
       // Counted per iteration, not per turn. A turn that loops five times costs

@@ -41,11 +41,10 @@ const Dave = () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          messages: updatedMessages,
-          userId: user?.sub,
-          authToken: token
+          messages: updatedMessages
         })
       });
       

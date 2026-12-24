@@ -14,12 +14,6 @@ const DYNAMIC: Record<string, string[]> = {
   'components/sidebar-item/index.tsx': ['panel', 'chip'],
 };
 
-// Known offenders on the recipe import page. Remove each when it is fixed.
-const KNOWN = [
-  'pages/recipes/index.module.css .cameraButton', // defined, not used
-  'pages/recipes/index.module.css .loadingIngredients', // used by new.tsx, not defined
-];
-
 const files = ['components', 'pages'].flatMap(dir =>
   readdirSync(dir, { recursive: true, encoding: 'utf8' }).map(file => path.join(dir, file))
 );
@@ -46,13 +40,13 @@ for (const file of files.filter(f => /\.tsx?$/.test(f) && !/\.test\./.test(f))) 
   for (const [, styles, from] of code.matchAll(/import (\w+) from '([^']+\.module\.css)'/g)) {
     const names = [...code.matchAll(new RegExp(`(?<![\\w/])${styles}(?:\\.(\\w+)|\\['([^']+)'\\])`, 'g'))].map(m => m[1] ?? m[2]);
     if (new RegExp(`\\b${styles}\\[[^']`).test(code) && !DYNAMIC[file]) unlisted.push(file);
-    const module = from.startsWith('@components/') ? from.slice(1) : path.join(path.dirname(file), from);
-    [...names, ...(DYNAMIC[file] ?? [])].forEach(name => used.add(`${module} .${name}`));
+    const sheet = from.startsWith('@components/') ? from.slice(1) : path.join(path.dirname(file), from);
+    [...names, ...(DYNAMIC[file] ?? [])].forEach(name => used.add(`${sheet} .${name}`));
   }
 }
 
 const missingFrom = (a: Set<string>, b: Set<string>) =>
-  [...a].filter(name => !b.has(name) && !KNOWN.includes(name));
+  [...a].filter(name => !b.has(name));
 
 describe('CSS modules', () => {
   it('lists every file that picks a class at runtime', () => expect(unlisted).toEqual([]));

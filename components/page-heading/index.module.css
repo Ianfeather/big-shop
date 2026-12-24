@@ -15,7 +15,7 @@
 .title {
   font-family: var(--font-heading);
   font-weight: 600;
-  font-size: clamp(var(--text-xl), 4vw, 40px);
+  font-size: clamp(var(--text-xl), 4vw, var(--text-display));
   letter-spacing: -0.035em;
   color: var(--ink);
   margin: 0;

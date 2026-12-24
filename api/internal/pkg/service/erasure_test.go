@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -512,11 +513,11 @@ func TestFailedDeletionLeavesTheAccountReachable(t *testing.T) {
 		if _, err := DeleteUserAndAccount(context.Background(), nil, "auth0|1", 7, "Bob", "bob@example.com"); err == nil {
 			t.Fatal("expected an error")
 		}
-		if !contains(order, "un-gate") {
+		if !slices.Contains(order, "un-gate") {
 			t.Errorf("the account was left gated and unreachable after a failed deletion: %v", order)
 		}
 		// And it happens after the gate, not instead of it.
-		if indexOf(order, "un-gate") < indexOf(order, "soft-gate") {
+		if slices.Index(order, "un-gate") < slices.Index(order, "soft-gate") {
 			t.Errorf("un-gated before gating: %v", order)
 		}
 	})
@@ -529,7 +530,7 @@ func TestFailedDeletionLeavesTheAccountReachable(t *testing.T) {
 		if _, err := DeleteUserAndAccount(context.Background(), nil, "auth0|1", 7, "Bob", "bob@example.com"); err == nil {
 			t.Fatal("expected an error")
 		}
-		if !contains(order, "un-gate") {
+		if !slices.Contains(order, "un-gate") {
 			t.Errorf("the account was left gated and unreachable after a failed cascade: %v", order)
 		}
 	})
@@ -544,7 +545,7 @@ func TestFailedDeletionLeavesTheAccountReachable(t *testing.T) {
 		if _, err := DeleteUserAndAccount(context.Background(), nil, "auth0|1", 7, "Bob", "bob@example.com"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if contains(order, "un-gate") {
+		if slices.Contains(order, "un-gate") {
 			t.Errorf("restored access to an account that was successfully deleted: %v", order)
 		}
 	})

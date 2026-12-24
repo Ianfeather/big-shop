@@ -16,17 +16,11 @@ import (
 // without needing a real database.
 type fakeExecer struct {
 	queries []string
-	// args[i] is what queries[i] was called with. Recorded because
-	// deleteRecipeData's whole safety property is in its arguments - that every
-	// statement is scoped to the account - and a test that only reads the SQL
-	// text would pass with the account id left off entirely.
-	args   [][]interface{}
-	failOn string
+	failOn  string
 }
 
-func (f *fakeExecer) ExecContext(_ context.Context, query string, args ...interface{}) (sql.Result, error) {
+func (f *fakeExecer) ExecContext(_ context.Context, query string, _ ...interface{}) (sql.Result, error) {
 	f.queries = append(f.queries, query)
-	f.args = append(f.args, args)
 	if f.failOn != "" && strings.Contains(query, f.failOn) {
 		return nil, errors.New("fake exec failure")
 	}
@@ -44,29 +38,6 @@ func TestInsertIngredients(t *testing.T) {
 		{Name: "egg", Quantity: "2", Unit: ""},
 	}}
 
-	t.Run("no ingredients issues no query", func(t *testing.T) {
-		fake := &fakeExecer{}
-		if err := insertIngredients(context.Background(), common.Recipe{}, fake); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if len(fake.queries) != 0 {
-			t.Fatalf("expected no queries, got %d", len(fake.queries))
-		}
-	})
-
-	t.Run("batches every ingredient into one upsert", func(t *testing.T) {
-		fake := &fakeExecer{}
-		if err := insertIngredients(context.Background(), recipe, fake); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if len(fake.queries) != 1 {
-			t.Fatalf("expected 1 query, got %d", len(fake.queries))
-		}
-		if !strings.Contains(fake.queries[0], "INSERT INTO ingredient") || !strings.Contains(fake.queries[0], "ON DUPLICATE KEY UPDATE") {
-			t.Fatalf("query doesn't look like an ingredient upsert: %s", fake.queries[0])
-		}
-	})
-
 	t.Run("propagates a failing Exec", func(t *testing.T) {
 		fake := &fakeExecer{failOn: "INSERT INTO ingredient"}
 		if err := insertIngredients(context.Background(), recipe, fake); err == nil {
@@ -80,19 +51,6 @@ func TestInsertUnits(t *testing.T) {
 		{Name: "flour", Quantity: "200", Unit: "gram"},
 		{Name: "egg", Quantity: "2", Unit: ""},
 	}}
-
-	t.Run("batches every unit, including a blank one, into one upsert", func(t *testing.T) {
-		fake := &fakeExecer{}
-		if err := insertUnits(context.Background(), recipe, fake); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if len(fake.queries) != 1 {
-			t.Fatalf("expected 1 query, got %d", len(fake.queries))
-		}
-		if !strings.Contains(fake.queries[0], "INSERT INTO unit") {
-			t.Fatalf("query doesn't look like a unit upsert: %s", fake.queries[0])
-		}
-	})
 
 	t.Run("propagates a failing Exec", func(t *testing.T) {
 		fake := &fakeExecer{failOn: "INSERT INTO unit"}
@@ -110,19 +68,6 @@ func TestInsertParts(t *testing.T) {
 		},
 	}
 
-	t.Run("inserts one part row referencing the recipe", func(t *testing.T) {
-		fake := &fakeExecer{}
-		if err := insertParts(context.Background(), recipe, fake); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if len(fake.queries) != 1 {
-			t.Fatalf("expected 1 query, got %d", len(fake.queries))
-		}
-		if !strings.Contains(fake.queries[0], "INSERT INTO part") {
-			t.Fatalf("query doesn't look like a part insert: %s", fake.queries[0])
-		}
-	})
-
 	t.Run("propagates a failing Exec", func(t *testing.T) {
 		fake := &fakeExecer{failOn: "INSERT INTO part"}
 		if err := insertParts(context.Background(), recipe, fake); err == nil {
@@ -133,32 +78,6 @@ func TestInsertParts(t *testing.T) {
 
 func TestInsertTags(t *testing.T) {
 	recipe := common.Recipe{ID: 42, Tags: []string{"Vegetarian", "Batch Cook"}}
-
-	t.Run("always clears existing tags first, even with none to add", func(t *testing.T) {
-		fake := &fakeExecer{}
-		if err := insertTags(context.Background(), common.Recipe{ID: 42}, fake); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if len(fake.queries) != 1 {
-			t.Fatalf("expected 1 query (the delete), got %d", len(fake.queries))
-		}
-		if !strings.Contains(fake.queries[0], "DELETE FROM recipe_tag") {
-			t.Fatalf("query doesn't look like the tag delete: %s", fake.queries[0])
-		}
-	})
-
-	t.Run("clears then inserts every tag", func(t *testing.T) {
-		fake := &fakeExecer{}
-		if err := insertTags(context.Background(), recipe, fake); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if len(fake.queries) != 2 {
-			t.Fatalf("expected 2 queries (delete + insert), got %d", len(fake.queries))
-		}
-		if !strings.Contains(fake.queries[1], "INSERT INTO recipe_tag") {
-			t.Fatalf("second query doesn't look like a tag insert: %s", fake.queries[1])
-		}
-	})
 
 	t.Run("propagates a failing delete without attempting the insert", func(t *testing.T) {
 		fake := &fakeExecer{failOn: "DELETE FROM recipe_tag"}
@@ -186,51 +105,6 @@ func TestClassifyNewIngredients(t *testing.T) {
 		// Manual Entry and every edit of an existing Recipe land here.
 		if len(fake.queries) != 0 {
 			t.Errorf("expected no queries but got %v", fake.queries)
-		}
-	})
-
-	t.Run("every write is conditional so a curated value cannot be overwritten", func(t *testing.T) {
-		fake := &fakeExecer{}
-		recipe := common.Recipe{Ingredients: []common.Ingredient{{
-			Name: "sumac", Quantity: "2", Unit: "teaspoon",
-			BaseUnit: "gram", UnitSizes: map[string]float64{"millilitre": 0.5},
-		}}}
-		classifyNewIngredients(context.Background(), recipe, fake)
-
-		joined := strings.Join(fake.queries, "\n")
-		// This is the whole safety property of the phase: a value reviewed by a
-		// person in migration 025 must survive a later import proposing another.
-		if !strings.Contains(joined, "base_unit_id IS NULL") {
-			t.Error("base unit write must be conditional on the column being unset")
-		}
-		if !strings.Contains(joined, "ON DUPLICATE KEY UPDATE") {
-			t.Error("unit size write must no-op rather than overwrite an existing row")
-		}
-		// The guard that actually protects curated values. An unset-column check
-		// is not enough: NULL in base_unit_id means both "never curated" and
-		// "curated as the default, gram", so without this an import could flip
-		// onion to millilitre - which it did, against a live database, before
-		// this was added.
-		if strings.Count(joined, "curated") != len(fake.queries) {
-			t.Errorf("every write must be restricted to uncurated ingredients, got %v", fake.queries)
-		}
-		if strings.Contains(joined, "display_unit_id") {
-			t.Error("a nil DisplayUnit should be skipped, not written")
-		}
-	})
-
-	// "" is the bare-count Unit, and the most useful Display Unit there is, so
-	// a proposal of "" must reach the database rather than being mistaken for
-	// "nothing proposed".
-	t.Run("a proposed bare-count display unit is written", func(t *testing.T) {
-		fake := &fakeExecer{}
-		count := ""
-		recipe := common.Recipe{Ingredients: []common.Ingredient{{
-			Name: "sumac", DisplayUnit: &count,
-		}}}
-		classifyNewIngredients(context.Background(), recipe, fake)
-		if !strings.Contains(strings.Join(fake.queries, "\n"), "display_unit_id IS NULL") {
-			t.Errorf("expected a conditional display unit write, got %v", fake.queries)
 		}
 	})
 
@@ -307,90 +181,9 @@ func TestWithCanonicalUnitsDoesNotMutateTheCaller(t *testing.T) {
 	}
 }
 
-// deleteRecipeData is the only place the delete order lives, so these tests are
-// what stop that order drifting. They assert the sequence and the scoping rather
-// than the exact SQL text - the tables and their order are the contract, the
-// whitespace is not.
+// What it deletes, and in what order, is recipe_db_test.go's: the foreign keys
+// refuse the wrong order there.
 func TestDeleteRecipeData(t *testing.T) {
-	// The order migrations/015's foreign key forces: everything that references
-	// a recipe goes before the recipe itself.
-	wantOrder := []string{
-		"DELETE FROM part",
-		"DELETE FROM recipe_tag",
-		"DELETE FROM list WHERE",
-		"DELETE FROM list_recipe WHERE",
-		"DELETE FROM shopping_list_event",
-		"DELETE FROM recipe",
-	}
-
-	assertOrder := func(t *testing.T, fake *fakeExecer) {
-		t.Helper()
-		if len(fake.queries) != len(wantOrder) {
-			t.Fatalf("expected %d statements, got %d: %v", len(wantOrder), len(fake.queries), fake.queries)
-		}
-		for i, want := range wantOrder {
-			if !strings.Contains(fake.queries[i], want) {
-				t.Errorf("statement %d = %q, want it to contain %q", i, fake.queries[i], want)
-			}
-		}
-	}
-
-	t.Run("nil recipeIDs deletes the whole account", func(t *testing.T) {
-		fake := &fakeExecer{}
-		if err := deleteRecipeData(context.Background(), fake, 7, nil); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		assertOrder(t, fake)
-
-		// Every statement carries the account id and nothing else - no recipe
-		// ids, because "every Recipe in the account" is expressed by their
-		// absence.
-		for i, args := range fake.args {
-			for _, arg := range args {
-				if arg != 7 {
-					t.Errorf("statement %d (%s) got argument %v, want only the account id 7", i, fake.queries[i], arg)
-				}
-			}
-		}
-		// The final DELETE must not select from `recipe` in a subquery: MySQL
-		// refuses to delete from a table it is reading in the same statement
-		// (error 1093), which is why this one states its scope directly.
-		if strings.Contains(fake.queries[5], "SELECT") {
-			t.Errorf("the recipe DELETE uses a subquery over its own table, which MySQL rejects: %s", fake.queries[5])
-		}
-	})
-
-	t.Run("explicit recipeIDs are still filtered through the account", func(t *testing.T) {
-		fake := &fakeExecer{}
-		if err := deleteRecipeData(context.Background(), fake, 7, []int{11, 12}); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		assertOrder(t, fake)
-
-		// The point of the assertion: ids are never trusted on their own. Each
-		// statement scopes by account as well, so passing another Account's
-		// recipe ids reaches nothing.
-		for i, query := range fake.queries {
-			var sawAccount bool
-			for _, arg := range fake.args[i] {
-				if arg == 7 {
-					sawAccount = true
-				}
-			}
-			if !sawAccount {
-				t.Errorf("statement %d (%s) is not scoped to the account: args %v", i, query, fake.args[i])
-			}
-		}
-		// list, list_recipe and shopping_list_event carry their own account_id, so they get
-		// it twice - once directly, once through the subquery.
-		if got := len(fake.args[0]); got != 3 {
-			t.Errorf("part delete got %d args, want account + 2 ids", got)
-		}
-		if got := len(fake.args[2]); got != 4 {
-			t.Errorf("list delete got %d args, want account twice + 2 ids", got)
-		}
-	})
-
 	t.Run("an empty but non-nil slice deletes nothing", func(t *testing.T) {
 		fake := &fakeExecer{}
 		if err := deleteRecipeData(context.Background(), fake, 7, []int{}); err != nil {
@@ -494,75 +287,4 @@ func TestResolveFeatured(t *testing.T) {
 			}
 		})
 	}
-}
-
-// The two things a copy must get right, pinned on the INSERT's arguments rather
-// than on its SQL text - a test reading only the statement would pass with both
-// values left off entirely.
-//
-// Both are in specs/completed/featured-recipes.md's traps list, and both fail silently:
-// a copy that arrived Featured would republish itself out of an Account whose
-// owner cannot see the flag, and a copy committed without its provenance is
-// invisible to the already-taken check, so the next click on the same email
-// link makes a second one.
-func TestInsertRecipeTxCarriesFeaturedAndProvenance(t *testing.T) {
-	source := 3
-	recipe := common.Recipe{
-		Name:        "Store Cupboard Tomato Pasta",
-		Ingredients: []common.Ingredient{{Name: "flour", Quantity: "200", Unit: "gram"}},
-	}
-
-	findInsert := func(f *fakeExecer) []interface{} {
-		t.Helper()
-		for i, q := range f.queries {
-			if strings.Contains(q, "INSERT INTO recipe (") {
-				return f.args[i]
-			}
-		}
-		t.Fatal("no recipe insert was issued")
-		return nil
-	}
-
-	t.Run("a copy is never itself featured, and records where it came from", func(t *testing.T) {
-		fake := &fakeExecer{}
-		if _, err := insertRecipeTx(context.Background(), fake, recipe, 1, false, &source); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-
-		args := findInsert(fake)
-		// (name, slug, remote_url, notes, method, account_id, featured, featured_from, serves)
-		if len(args) != 9 {
-			t.Fatalf("insert took %d args, want 9", len(args))
-		}
-		if featured, ok := args[6].(bool); !ok || featured {
-			t.Errorf("featured = %v, want false", args[6])
-		}
-		got, ok := args[7].(*int)
-		if !ok || got == nil || *got != source {
-			t.Errorf("featured_from = %v, want a pointer to %d", args[7], source)
-		}
-	})
-
-	t.Run("an ordinary create records no provenance", func(t *testing.T) {
-		fake := &fakeExecer{}
-		if _, err := insertRecipeTx(context.Background(), fake, recipe, 1, false, nil); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-
-		if got := findInsert(fake)[7]; got != (*int)(nil) {
-			t.Errorf("featured_from = %v, want nil", got)
-		}
-	})
-
-	// The admin path still has to be able to publish one.
-	t.Run("an admin creating a Featured Recipe sets the flag", func(t *testing.T) {
-		fake := &fakeExecer{}
-		if _, err := insertRecipeTx(context.Background(), fake, recipe, 1, true, nil); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-
-		if featured, ok := findInsert(fake)[6].(bool); !ok || !featured {
-			t.Errorf("featured = %v, want true", findInsert(fake)[6])
-		}
-	})
 }

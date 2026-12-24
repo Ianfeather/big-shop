@@ -239,10 +239,6 @@ func RemoveUserFromAccount(ctx context.Context, db *sql.DB, accountID int, user 
 	return nil
 }
 
-// otherMembersQuery is held apart from the function so a test can assert on the
-// predicate itself - the property below lives entirely in the WHERE clause, and
-// there is no way to fake *sql.Row to reach it any other way.
-//
 // FOR UPDATE because a plain SELECT under REPEATABLE READ - MySQL's and TiDB's
 // default - is a non-locking snapshot read, so running it inside the deletion
 // transaction would narrow the window for a co-member arriving or leaving

@@ -44,18 +44,11 @@ test.describe('cookie consent', () => {
     expect(await storedDecision(page)).toBe('denied');
   });
 
-  test('accepting sticks too', async ({ page }) => {
+  test('accepting sticks too, and can be withdrawn from the footer', async ({ page }) => {
     await page.goto(PUBLIC_PAGE);
     await page.getByRole('button', { name: 'Accept analytics' }).click();
-
     await page.reload();
     await expect(dialog(page)).toBeHidden();
-    expect(await storedDecision(page)).toBe('granted');
-  });
-
-  test('can be reopened from the footer and the decision withdrawn', async ({ page }) => {
-    await page.goto(PUBLIC_PAGE);
-    await page.getByRole('button', { name: 'Accept analytics' }).click();
     expect(await storedDecision(page)).toBe('granted');
 
     await page.getByRole('button', { name: 'Cookie settings' }).first().click();

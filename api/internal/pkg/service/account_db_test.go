@@ -89,6 +89,14 @@ func TestTheLastMemberLeavingTakesTheAccount(t *testing.T) {
 	if err := CreateInvite(ctx, db, "to-leaver", neighbour.AccountID, leaver.Email, neighbour.UserID); err != nil {
 		t.Fatal(err)
 	}
+	// And an invite to the account from somebody who has since gone.
+	if err := CreateInvite(ctx, db, "from-gone", leaver.AccountID, "another@example.com", "gone"); err != nil {
+		t.Fatal(err)
+	}
+	// An ingredient only the leaver ever used, which everybody still shares.
+	mustAddRecipe(t, db, callerFor(db, leaver.UserID), common.Recipe{
+		Name: "Mash", Ingredients: []common.Ingredient{ingredient("Parsnip", "2", "wedge")},
+	})
 	before := rowsAbout(t, db, neighbour.UserID, neighbour.AccountID)
 
 	accountDeleted, err := DeleteAccount(ctx, db, leaver.UserID, leaver.AccountID, leaver.Email)
@@ -100,7 +108,7 @@ func TestTheLastMemberLeavingTakesTheAccount(t *testing.T) {
 		t.Errorf("still there after erasure: %v", left)
 	}
 	wantCount(t, db, 0, "invite", "email = ?", HashEmail(leaver.Email))
-	wantCount(t, db, 1, "ingredient", "name = 'Turnip'")
+	wantCount(t, db, 1, "ingredient", "name = 'Parsnip'")
 
 	// The neighbour loses the invite they sent the leaver, and the two
 	// memberships that joined the accounts. Nothing else.
@@ -125,6 +133,9 @@ func TestLeavingASharedAccountKeepsItsRecipes(t *testing.T) {
 	if err := AddUserToAccount(ctx, db, leaver.AccountID, common.User{ID: stayer.UserID}); err != nil {
 		t.Fatal(err)
 	}
+	if err := CreateInvite(ctx, db, "from-stayer", leaver.AccountID, "another@example.com", stayer.UserID); err != nil {
+		t.Fatal(err)
+	}
 	if err := DisableUserAccount(ctx, db, leaver.UserID, leaver.AccountID); err != nil {
 		t.Fatal(err)
 	}
@@ -142,6 +153,8 @@ func TestLeavingASharedAccountKeepsItsRecipes(t *testing.T) {
 		t.Errorf("the remaining member sees %v (error = %v), want the one recipe", recipes, err)
 	}
 	wantCount(t, db, 2, "list", "account_id = ?", leaver.AccountID)
+	wantCount(t, db, 1, "invite", "account = ?", leaver.AccountID)
+	wantCount(t, db, 1, "ga_account_uuid", "account_id = ?", leaver.AccountID)
 }
 
 func TestDeletingAnAccountYouAreNotIn(t *testing.T) {

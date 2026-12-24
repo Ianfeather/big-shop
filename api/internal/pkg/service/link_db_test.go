@@ -15,6 +15,10 @@ func TestCompleteLink(t *testing.T) {
 	original, empty := dbtest.AddPerson(t, db, "google-oauth2|1"), dbtest.AddPerson(t, db, "apple|1")
 	mustAddRecipe(t, db, callerFor(db, original.UserID), stew())
 
+	if err := CreateInvite(ctx, db, "to-empty", original.AccountID, empty.Email, original.UserID); err != nil {
+		t.Fatal(err)
+	}
+
 	token, err := StartLink(ctx, db, empty.UserID, "nonce")
 	if err != nil {
 		t.Fatalf("StartLink() error = %v", err)
@@ -40,10 +44,28 @@ func TestCompleteLink(t *testing.T) {
 	}
 	wantCount(t, db, 0, "account", "id = ?", empty.AccountID)
 	wantCount(t, db, 0, "user", "id = ?", empty.UserID)
+	wantCount(t, db, 0, "invite", "token = 'to-empty'")
 
 	if _, err := CompleteLink(ctx, db, original.UserID, token, "nonce"); !errors.Is(err, ErrLinkUnknown) {
 		t.Errorf("redeeming it twice: error = %v, want ErrLinkUnknown", err)
 	}
+}
+
+func TestCompleteLinkKeepsASharedAccount(t *testing.T) {
+	db, ctx := dbtest.New(t), context.Background()
+	original, second := dbtest.AddPerson(t, db, "google-oauth2|1"), dbtest.AddPerson(t, db, "apple|1")
+	dbtest.Exec(t, db, "INSERT INTO account_user (user_id, account_id, enabled) VALUES (?, ?, TRUE)", dbtest.SeedUserID, second.AccountID)
+	token, err := StartLink(ctx, db, second.UserID, "nonce")
+	if err != nil {
+		t.Fatalf("StartLink() error = %v", err)
+	}
+
+	if _, err := CompleteLink(ctx, db, original.UserID, token, "nonce"); err != nil {
+		t.Fatalf("CompleteLink() error = %v", err)
+	}
+
+	wantCount(t, db, 1, "account", "id = ?", second.AccountID)
+	wantCount(t, db, 1, "account_user", "account_id = ?", second.AccountID)
 }
 
 func TestCompleteLinkRefusesToAbandonRecipes(t *testing.T) {

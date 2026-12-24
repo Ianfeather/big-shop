@@ -104,8 +104,7 @@ func FindSimilarRecipes(ctx context.Context, db *sql.DB, caller *common.Caller, 
 
 	// Scoped before the judge is consulted, even when it is unconfigured and
 	// the answer is already known to be empty. That costs one indexed query
-	// and buys the only coverage this SQL gets in CI: the e2e stack has no
-	// key, so this is the path it exercises.
+	// and lets the e2e stack, which has no key, exercise this SQL.
 	candidates, err := loadCandidates(ctx, db, accountID, ids)
 	if err != nil {
 		return SimilarResult{}, err

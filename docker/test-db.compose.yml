@@ -1,0 +1,24 @@
+# The database scripts/test-db.sh runs the Go API's database-backed tests on.
+# Laid over docker-compose.yml, whose own `db` is MySQL and is not started.
+services:
+  tidb:
+    # What production runs: `SELECT VERSION()` there answers 8.0.11-TiDB-v8.5.3
+    # (migrations/040_charset_utf8mb4_bin.sql). Move this when TiDB Cloud does.
+    image: pingcap/tidb:v8.5.3
+    # One process with its storage in memory, so every run replays migrations/
+    # from empty and there is no volume to be left on an older schema.
+    command: ["--store=unistore", "--path="]
+    ports:
+      - "127.0.0.1:0:4000"
+
+  # The MySQL image for its client: this runs once and exits.
+  tidb-setup:
+    image: mysql:8.0
+    entrypoint: ["bash", "/test-db-setup.sh"]
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - ./docker/test-db-setup.sh:/test-db-setup.sh:ro
+      - ./migrations:/migrations:ro
+      - ./docker/mysql-seed:/seed:ro
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d:ro

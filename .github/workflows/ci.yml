@@ -162,8 +162,10 @@ jobs:
             exit 1
           fi
 
+      # Twice because the database-backed tests sit behind a build tag, and the
+      # first run does not see them.
       - name: Vet
-        run: go vet ./...
+        run: go vet ./... && go vet -tags dbtest ./...
 
       # -race because internal/pkg/purge is the first concurrent production
       # code in this repo: a mutex, a background goroutine per purge and a
@@ -173,6 +175,14 @@ jobs:
       # which a plain `go test` will not report.
       - name: Test
         run: go test ./... -v -race
+
+      # The same packages again with the database-backed tests compiled in,
+      # against a TiDB this script starts and removes. In this job rather than
+      # one of its own because `go` is a required check and a new job would not
+      # be until the ruleset named it.
+      - name: Test against a database
+        working-directory: .
+        run: ./scripts/test-db.sh -race
 
       # docs/openapi.yaml is generated from app.go's route registrations, and
       # types/api.d.ts from it in turn. Both are committed, so both can drift -

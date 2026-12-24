@@ -23,16 +23,22 @@ interface ButtonProps {
   // for (`outline={false}`), not what you get by not thinking about it.
   outline?: boolean;
   iconOnly?: boolean;
+  // Looks like a link, for an action that sits in or beside text. Use `href`
+  // for something that really navigates.
+  text?: boolean;
   [key: string]: unknown;
 }
 
-const Button = ({ className = '', onClick, children, href, icon, style, outline = true, iconOnly = false, ...rest }: ButtonProps) => {
+const Button = ({ className = '', onClick, children, href, icon, style, outline = true, iconOnly = false, text = false, ...rest }: ButtonProps) => {
   let classes = `${styles.button} ${className} ${style ? styles[style] : ''}`;
   if (outline) {
     classes += ` ${styles['outline']}`
   }
   if (iconOnly) {
     classes += ` ${styles['iconOnly']}`
+  }
+  if (text) {
+    classes += ` ${styles['text']}`
   }
   const IconElement = icon ? icons[icon] : undefined;
 

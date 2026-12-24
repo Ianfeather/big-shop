@@ -14,11 +14,9 @@ interface AccountLinkButtonProps {
   // Pass-through to the underlying Button, with no default of its own.
   // pages/account.tsx passes `style="primary"` explicitly; pages/list.tsx's
   // quiet secondary line (specs/onboarding.md's Stage 1: "drops from a
-  // headline prompt to one quiet secondary line") deliberately passes
-  // neither, relying on its own className instead. A default here would make
-  // that second caller unable to opt out of it.
+  // headline prompt to one quiet secondary line") passes `text` instead.
   style?: 'primary' | 'danger';
-  className?: string;
+  text?: boolean;
 }
 
 // The one control that starts account linking recovery, wherever it is offered.
@@ -33,14 +31,14 @@ interface AccountLinkButtonProps {
 // up ten seconds ago, whether a given address already exists here - which is
 // the account-enumeration oracle `specs/completed/account-linking-recovery.md` refuses to
 // build, and the same reason the server's refusals never name a provider.
-const AccountLinkButton = ({ children, style, className }: AccountLinkButtonProps) => {
+const AccountLinkButton = ({ children, style, text }: AccountLinkButtonProps) => {
   const start = useStartAccountLink();
 
   return (
     <>
       <Button
         style={style}
-        className={className}
+        text={text}
         onClick={() => start.mutate()}
         disabled={start.isPending}
       >

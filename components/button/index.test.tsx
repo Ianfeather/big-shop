@@ -21,6 +21,29 @@ describe('Button', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('does not fire onClick while disabled', async () => {
+    const onClick = vi.fn();
+    render(<Button disabled onClick={onClick}>Save</Button>);
+
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(button).toBeDisabled();
+    await userEvent.click(button);
+
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('is still a working button when it looks like text', async () => {
+    const onClick = vi.fn();
+    render(<Button text type="button" onClick={onClick}>Cancel</Button>);
+
+    const button = screen.getByRole('button', { name: 'Cancel' });
+    // `text` is a Button prop, not an HTML attribute.
+    expect(button).not.toHaveAttribute('text');
+    await userEvent.click(button);
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
   it('renders the requested icon', () => {
     render(<Button icon="trash">Delete</Button>);
 

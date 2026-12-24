@@ -17,9 +17,13 @@
   width: 50%;
   padding: var(--space-3) 0;
   margin-bottom: -1px;
-  outline: none;
   cursor: pointer;
   color: var(--ink-soft);
+}
+
+.tabButtons button:focus-visible {
+  outline: 2px solid var(--spot);
+  outline-offset: 3px;
 }
 
 /* The selected tab is the disabled one - Tabs disables the button for the
@@ -55,29 +59,4 @@
   font-size: var(--text-sm);
   color: var(--ink-soft);
   margin: 0 0 var(--space-5);
-}
-
-/* Two classes, not a `style="primary"` AccountLinkButton with this added:
-   .button's own base rule (padding, border) still has to be beaten, and it
-   is a single-class selector, so matching it with one class of our own would
-   tie for specificity and depend on which stylesheet the bundler happens to
-   place later - unrelated to anything about this page. Repeating the class
-   gives this rule two classes' worth of specificity against .button's one,
-   deterministically, regardless of bundle order. Not a pattern used
-   elsewhere in this codebase (its other selectors combine two genuinely
-   different classes), just the smallest fix that doesn't depend on
-   build-order luck. */
-.quietAccountLinkButton.quietAccountLinkButton {
-  display: inline;
-  padding: 0;
-  border: none;
-  font-size: inherit;
-  font-weight: 400;
-  color: var(--spot);
-  text-decoration: underline;
-}
-
-.quietAccountLinkButton.quietAccountLinkButton:hover {
-  background: none;
-  color: var(--ink);
 }

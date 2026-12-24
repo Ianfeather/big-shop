@@ -329,7 +329,7 @@ const DesignSystem = () => {
             <h2 className={styles.sectionTitle}>Known gaps</h2>
             <div className={styles.gapCallout}>
               <ul>
-                <li>Spacing/radius/font-size tokens are now defined and applied to the app&apos;s core components and the Dave feature, but not every legacy CSS module has been swept — new code should use the tokens above rather than one-off pixel values.</li>
+                <li>A value that equals a token must use it, and <code>pages/styles.test.mts</code> fails if it doesn&apos;t. Values between the steps (8px gaps, 13px text) and repeated ones with no token yet (the page gutter, the 1240px page width, the public pages&apos; focus ring) are still written out by hand.</li>
                 <li>Only two tags have an icon/colour mapping (Vegetarian, Batch Cook) - everything else falls back to a neutral tag glyph until someone extends <code>tag-pill/tag-meta.js</code>.</li>
                 <li>There is no documented empty/loading/error state pattern beyond <code>Message</code> and the recipe-form spinner - features like Dave currently roll their own loading indicator (the typing dots above).</li>
                 <li>Recipes have no stored image - the AI photo-extraction flow discards the photo after parsing it. Cards and the detail page are text-only as a result; the schema has no <code>image_url</code> column yet.</li>

@@ -29,7 +29,7 @@ export default defineConfig({
     //
     // That no longer happens - the API route tests are now named *.test.mts,
     // which is outside Next's pageExtensions, so they are not routes and are
-    // not compiled (see CLAUDE.md). The exclude stays because scanning build
+    // not compiled (see docs/testing.md). The exclude stays because scanning build
     // output for tests is never right, not because the old failure could
     // return: a test file added back under a page extension now fails
     // `next build` outright, so no compiled copy would reach .next/ at all.

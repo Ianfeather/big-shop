@@ -147,7 +147,7 @@ func isSendTestMode() bool {
 // isServeMode reports whether the process should run as a plain HTTP server:
 // the production container on Fly, `npm run dev:full`, and the e2e stack.
 // `dev` is the name this mode had when it was only ever used locally; it is
-// still accepted so CLAUDE.md's documented invocation and anyone's muscle
+// still accepted so docs/local-development.md's documented invocation and anyone's muscle
 // memory keep working.
 func isServeMode() bool {
 	return len(os.Args) > 1 && (os.Args[1] == "serve" || os.Args[1] == "dev")

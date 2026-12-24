@@ -192,7 +192,7 @@ export default function App({ Component, pageProps, router }: AppProps) {
   }
 
   // Only reached with authDisabled false, i.e. real Auth0 is required
-  // (CLAUDE.md documents these as required env vars for the auth flow).
+  // (docs/local-development.md lists these env vars as required for auth).
   // requireEnv fails fast with a clear error for a misconfigured deploy
   // (e.g. a preview deploy with auth enabled but no Auth0 vars set),
   // rather than a `!`-asserted undefined passing silently into Auth0Provider.

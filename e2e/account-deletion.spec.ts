@@ -8,7 +8,7 @@ import { API_HOST } from './env';
 // the same fixed dev user and Account, and Playwright runs spec *files* in
 // parallel - so a test that really deleted the account would wipe the recipes
 // and shopping list that recipe.spec.ts and shopping-list.spec.ts are midway
-// through using. CLAUDE.md already names a weaker version of this hazard for
+// through using. docs/testing.md already names a weaker version of this hazard for
 // the Shopping List; deletion is the strongest possible form of it, because
 // there is no second account to act as and no way to put the first one back
 // within the run.

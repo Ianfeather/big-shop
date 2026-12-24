@@ -197,7 +197,7 @@ What it takes:
 - A mutation queue with `queryClient.setMutationDefaults` so ticking items off while
   offline replays on reconnect.
 - A conflict story. This is the hard bit and it's a *product* question, not a technical
-  one: the Shopping List is a shared account resource (CLAUDE.md is explicit that it's
+  one: the Shopping List is a shared account resource (docs/testing.md is explicit that it's
   "one mutable resource shared by the whole account"), so two people shopping
   simultaneously offline will diverge. `shopping_list_event` being an append-only log
   is a genuine asset here — it's closer to a CRDT-friendly shape than the `list` table

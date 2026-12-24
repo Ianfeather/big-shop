@@ -209,6 +209,12 @@ pass the router param (a string) while writes pass `Recipe.id` (a number), and
 TanStack Query hashes keys structurally, so `['recipe', 5]` and `['recipe', '5']`
 would be unrelated cache entries.
 
+**When several concurrent calls share one hook instance, use each call's own
+resolved value to tell whether it worked.** Never gate several `setState`s on one
+shared success flag, because a different call may have set it. TanStack Query keeps
+state per query, which is why it replaced `use-http`: there, three `get()`s sharing
+one `response.ok` left pages empty after a reload under `reactStrictMode`.
+
 ### The convention
 
 **Every mutation states its cache effect, including when that effect is

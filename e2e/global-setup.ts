@@ -10,7 +10,7 @@ import { POLICY_VERSION } from '../lib/consent';
 //
 // Under `DISABLE_AUTH` every request resolves to the same `local-dev-user`, so
 // the consent record is a single row shared by the entire run - the same
-// property CLAUDE.md documents for the Shopping List, but worse, because every
+// property docs/testing.md documents for the Shopping List, but worse, because every
 // spec touches this one. `e2e/fixtures.ts` seeds `denied` into localStorage so
 // the banner is out of the way, and the moment any spec loads an authenticated
 // page, components/consent-sync notices the server has no record and pushes

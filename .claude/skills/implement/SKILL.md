@@ -69,15 +69,7 @@ Completion criterion: PR open and linked from the state file; state file `status
 
 ### 6. Drive the PR to green
 
-The run isn't over when the PR opens. Watch its checks to a conclusion:
-
-```bash
-gh pr checks --watch
-```
-
-- **Anything red is still your work.** `gh run view <run-id> --log-failed`, find the cause, fix it, push, watch again. Loop until `build-lint-test` and `e2e` are both green. Go back to the user only if a failure needs a decision genuinely theirs — a product call or a deliberate behaviour change — and say exactly what failed and what you tried. Don't re-run a flaky-looking e2e failure hoping it passes; the suite wipes its volumes every run, so failures are real.
-- **A merge conflict is handled automatically, not reported.** If `gh pr view --json mergeable,mergeStateStatus` shows a conflict, `git fetch origin master && git rebase origin/master`, resolve, `git push --force-with-lease` — then re-watch the checks, since they last ran against a commit that no longer exists. Stop and ask only if a resolution is a real judgement call about behaviour rather than a mechanical overlap.
-- **Then report back**: checks green, the PR URL, and anything that had to be fixed to get there.
+The run isn't over when the PR opens. Follow CLAUDE.md's "Shipping work: pull requests", rules 3 (watch the checks and fix what fails) and 4 (rebase on a conflict), until every required check is green on the head commit. Then report back: checks green, the PR URL, and anything that had to be fixed to get there.
 
 If a rebase or a fix lands new commits, update the state file's Session `Commit:` SHAs so it still describes what is actually on the branch — and re-check any commit-pinned evidence URL from step 5, since a rebase rewrites the SHA it points at.
 
@@ -85,15 +77,7 @@ Completion criterion: every required check green on the PR's current head, and t
 
 ### 7. Merge — only when the user says so
 
-Never merge on your own initiative; the spec being finished and the checks being green is not permission. When the user does ask, all three steps, in order:
-
-```bash
-gh pr merge <n> --squash
-git checkout master && git pull origin master
-git branch -d implement/<spec-slug>
-```
-
-Resyncing `master` and deleting the branch are part of the task, not tidying to be skipped — the next spec's branch gets cut from whatever `master` is left behind. `-d` rather than `-D` deliberately: a refusal means something is off and is worth reading.
+The spec being finished and the checks being green is not permission. When the user does ask, do all four steps of CLAUDE.md's "Shipping work: pull requests" rule 5. The next spec's branch gets cut from whatever `master` is left behind, and the last step releases the board row.
 
 ## State file format
 

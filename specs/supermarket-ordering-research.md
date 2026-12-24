@@ -260,7 +260,7 @@ results with junk at the top. Big Shop already has exactly this data — the com
 quantities (`2 cloves of garlic, crushed`, `fresh parsley, chopped`, `1 tbsp soy sauce`)
 returned **HTTP 404 with a complete, correct results page in the body**. Any
 implementation that checks `res.ok` before parsing will silently drop the best queries.
-This is exactly the class of bug `CLAUDE.md` already warns about with `use-http` — parse
+This is exactly the class of bug `technical-architecture.md` ("Data Fetching") already warns about with `use-http` — parse
 the body, don't trust the shared success flag.
 
 ### Proposed matching approach

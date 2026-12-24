@@ -19,8 +19,8 @@ if ! docker info >/dev/null 2>&1; then
 fi
 
 # A project of this run's own, so neither the dev stack, the e2e stack nor
-# another worktree's run can be the one taken down below. See "Multiple
-# worktrees" in CLAUDE.md.
+# another worktree's run can be the one taken down below. See
+# docs/worktrees.md.
 export COMPOSE_PROJECT_NAME="bigshop-test-db-$$"
 compose() { docker compose -f docker-compose.yml -f docker/test-db.compose.yml "$@"; }
 

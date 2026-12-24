@@ -5,7 +5,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 // Colocated under pages/, so this must be .mts rather than .ts: Next treats
 // every file under pages/ whose extension is in pageExtensions as a route, and
 // a test file has no default export, which fails the build outright from Next
-// 16. See CLAUDE.md's Testing section.
+// 16. See docs/testing.md.
 //
 // .mts cannot hold JSX, hence createElement - the same dodge Form.test.tsx uses
 // for its wrapper. .mtsx would allow JSX and is equally invisible to Next, but

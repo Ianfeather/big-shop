@@ -133,17 +133,21 @@ func GetRecipeBySlug(ctx context.Context, slug string, caller *common.Caller, db
 		if tag.Valid {
 			recipe.Tags = []string{tag.String}
 		}
-
-		ingredients, err := getIngredientsByRecipeID(ctx, recipe.ID, db)
-
-		if err != nil {
-			return nil, fmt.Errorf("loading ingredients: %w", err)
-		}
-
-		recipe.Ingredients = ingredients
 	}
+	if err := results.Err(); err != nil {
+		return nil, fmt.Errorf("reading recipe: %w", err)
+	}
+	// Closed before the next query rather than left to the defer. Open rows hold
+	// their connection, so asking for the ingredients inside the loop needed a
+	// second one: enough requests at once each held one, waited for another, and
+	// none of them ever finished.
+	results.Close()
+
 	if recipe.ID == 0 {
 		return nil, sql.ErrNoRows
+	}
+	if recipe.Ingredients, err = getIngredientsByRecipeID(ctx, recipe.ID, db); err != nil {
+		return nil, fmt.Errorf("loading ingredients: %w", err)
 	}
 	return recipe, nil
 }
@@ -211,17 +215,18 @@ func GetRecipeByID(ctx context.Context, id int, caller *common.Caller, db *sql.D
 		if tag.Valid {
 			recipe.Tags = []string{tag.String}
 		}
-
-		ingredients, err := getIngredientsByRecipeID(ctx, id, db)
-
-		if err != nil {
-			return nil, fmt.Errorf("loading ingredients: %w", err)
-		}
-
-		recipe.Ingredients = ingredients
 	}
+	if err := results.Err(); err != nil {
+		return nil, fmt.Errorf("reading recipe: %w", err)
+	}
+	// Before the next query, not after it: see GetRecipeBySlug.
+	results.Close()
+
 	if recipe.ID == 0 {
 		return nil, sql.ErrNoRows
+	}
+	if recipe.Ingredients, err = getIngredientsByRecipeID(ctx, recipe.ID, db); err != nil {
+		return nil, fmt.Errorf("loading ingredients: %w", err)
 	}
 	return recipe, nil
 }
@@ -1107,6 +1112,10 @@ func CopyFeaturedRecipe(ctx context.Context, slug string, caller *common.Caller,
 		// A link in an email is exactly the thing that gets opened twice at
 		// once - a phone and a laptop, or a client that retries - so this path
 		// is ordinary rather than exotic.
+		//
+		// Rolled back first, because findCopy asks the pool for a connection and
+		// this transaction is still holding one.
+		tx.Rollback()
 		if existingID, lookupErr := findCopy(ctx, db, accountID, source.ID); lookupErr == nil {
 			return existingID, true, nil
 		}

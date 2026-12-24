@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 
 	"recipes/internal/pkg/common"
 	"recipes/internal/pkg/dbtest"
@@ -226,6 +227,35 @@ func TestDeletingARecipeThatHasBeenUsed(t *testing.T) {
 	wantCount(t, db, 1, "recipe", "id = ? AND featured_from IS NULL", copyID)
 }
 
+// With one connection in the pool, a read that asks for a second while holding
+// its first can never finish. In production it took more requests at once than
+// the pool has connections, and then no route that needs the database answered.
+func TestReadingARecipeNeedsOneConnection(t *testing.T) {
+	db := dbtest.New(t)
+	id := mustAddRecipe(t, db, seedCaller(db), stew())
+	db.SetMaxOpenConns(1)
+
+	for name, read := range map[string]func(context.Context) (*common.Recipe, error){
+		"by id": func(ctx context.Context) (*common.Recipe, error) { return GetRecipeByID(ctx, id, seedCaller(db), db) },
+		"by slug": func(ctx context.Context) (*common.Recipe, error) {
+			return GetRecipeBySlug(ctx, "stew", seedCaller(db), db)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+
+			recipe, err := read(ctx)
+			if err != nil {
+				t.Fatalf("error = %v", err)
+			}
+			if recipe.ID != id || len(recipe.Ingredients) != 1 || len(recipe.Tags) != 2 {
+				t.Errorf("recipe = %+v, want the stew with its line and both tags", recipe)
+			}
+		})
+	}
+}
+
 func TestGetRecipeIngredientsByIDs(t *testing.T) {
 	db, ctx := dbtest.New(t), context.Background()
 	full := mustAddRecipe(t, db, seedCaller(db), stew())
@@ -330,6 +360,45 @@ func TestCopyFeaturedRecipe(t *testing.T) {
 			}
 		}
 		wantCount(t, db, 1, "recipe", "account_id = ?", person.AccountID)
+	})
+
+	// The one that loses that race looks for the winner's copy, and must not need
+	// a second connection to do it.
+	t.Run("losing the race needs one connection", func(t *testing.T) {
+		db := dbtest.New(t)
+		person := dbtest.AddPerson(t, db, "taker")
+		source := dbtest.Value[int](t, db, "SELECT id FROM recipe WHERE slug = 'thai-green-curry' AND featured = 1")
+
+		winner, err := db.Begin()
+		if err != nil {
+			t.Fatalf("Begin() error = %v", err)
+		}
+		defer winner.Rollback()
+		if _, err := insertRecipeTx(ctx, winner, common.Recipe{Name: "Thai Green Curry"}, person.AccountID, false, &source); err != nil {
+			t.Fatalf("insertRecipeTx() error = %v", err)
+		}
+
+		// The loser cannot see the uncommitted copy, so its insert waits on it.
+		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		var alreadyHad bool
+		var copyErr error
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			_, alreadyHad, copyErr = CopyFeaturedRecipe(ctx, "thai-green-curry", callerFor(db, person.UserID), db)
+		}()
+		time.Sleep(time.Second)
+
+		// Lowered now, so that the winner's connection is gone once it commits.
+		db.SetMaxOpenConns(1)
+		if err := winner.Commit(); err != nil {
+			t.Fatalf("Commit() error = %v", err)
+		}
+		<-done
+		if copyErr != nil || !alreadyHad {
+			t.Errorf("alreadyHad = %v, error = %v; want true, nil", alreadyHad, copyErr)
+		}
 	})
 
 	t.Run("refuses a recipe nobody published", func(t *testing.T) {

@@ -133,6 +133,12 @@ class DaveEvals {
           case 'tool_not_called':
             passed = await this.assertToolNotCalled(assertion, response);
             break;
+          case 'tool_not_called_with':
+            passed = this.assertToolNotCalledWith(assertion, response);
+            break;
+          case 'response_not_contains':
+            passed = !(await this.assertResponseContains(assertion, response));
+            break;
           case 'response_contains':
             passed = await this.assertResponseContains(assertion, response);
             break;
@@ -226,6 +232,14 @@ class DaveEvals {
     const toolName = assertion.toolName;
     // TODO: Implement proper tool call tracking
     return true; // Placeholder
+  }
+
+  /**
+   * Assert that no call to a tool carried a value in one of its array arguments
+   */
+  assertToolNotCalledWith({ toolName, argument, value }, response) {
+    const calls = (response.toolCalls || []).filter(tc => tc.name === toolName);
+    return !calls.some(tc => (tc.arguments[argument] || []).map(String).includes(value));
   }
 
   /**

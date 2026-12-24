@@ -1,0 +1,29 @@
+{
+  "name": "complete_dish",
+  "description": "Asked for a kind of meal, Dave adds a complete dish rather than a sauce, in plain text",
+  "conversation": [
+    {
+      "role": "user",
+      "content": "Find me a curry and add it to the list"
+    }
+  ],
+  "assertions": [
+    {
+      "type": "tool_called",
+      "toolName": "create_shopping_list",
+      "description": "Should add a recipe"
+    },
+    {
+      "type": "tool_not_called_with",
+      "toolName": "create_shopping_list",
+      "argument": "recipeIds",
+      "value": "5",
+      "description": "Should not add Base Curry Sauce"
+    },
+    {
+      "type": "response_not_contains",
+      "text": "**",
+      "description": "Should not use Markdown"
+    }
+  ]
+}

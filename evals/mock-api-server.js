@@ -16,6 +16,18 @@ app.use(express.json());
 // Mock recipe data
 const MOCK_RECIPES = [
   {
+    id: "5",
+    name: "Base Curry Sauce",
+    description: "Onion and tomato sauce to build a curry from",
+    tags: ["Batch Cook"],
+    ingredients: [
+      { name: "Onion", quantity: "6", unit: "" },
+      { name: "Chopped tomatoes", quantity: "1", unit: "tin" }
+    ],
+    servings: 8,
+    cookTime: 60
+  },
+  {
     id: "1",
     name: "Thai Green Curry",
     description: "Spicy coconut curry with vegetables",

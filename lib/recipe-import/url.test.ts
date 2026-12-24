@@ -13,6 +13,16 @@ const bbcGoodFood = readFileSync(
   'utf8'
 );
 
+// Also a full-size saved page, verbatim but for Google's API keys, the visitor
+// token and the server's IP address, blanked at their original lengths. It was
+// saved from a cloud server on 2026-12-24, and that matters: YouTube answers a data centre with a player response that has no
+// videoDetails ("Sign in to confirm you're not a bot"), so this is the page the
+// deployed route has to cope with rather than the one a browser sees.
+const youTubeJerkMarinade = readFileSync(
+  join(__dirname, '__fixtures__', 'youtube-jerk-marinade.html'),
+  'utf8'
+);
+
 describe('htmlToInput', () => {
   describe('against a saved real page', () => {
     const { text } = htmlToInput(bbcGoodFood);
@@ -130,6 +140,24 @@ describe('htmlToInput', () => {
 
   describe('YouTube', () => {
     const watchUrl = 'https://www.youtube.com/watch?v=abc';
+
+    describe('against a saved real page', () => {
+      const url = 'https://www.youtube.com/watch?v=buq4Bbpe-RY';
+
+      it('includes the title and the ingredients from the description', () => {
+        const { text, source } = htmlToInput(youTubeJerkMarinade, url);
+
+        expect(source).toBe('page');
+        expect(text).toContain('Name: Jerk Marinade | The Best Homemade Jerk Seasoning!');
+        for (const ingredient of ['Scotch Bonnet', 'Browning Sauce', 'Pimento']) {
+          expect(text).toContain(ingredient);
+        }
+      });
+
+      it('has none of them in the page text, so only the description can supply them', () => {
+        expect(htmlToInput(youTubeJerkMarinade).text).not.toMatch(/scotch bonnet|browning sauce|pimento/i);
+      });
+    });
 
     function watchPage(videoDetails: object) {
       return `<html><head><title>Fallback title - YouTube</title></head><body>

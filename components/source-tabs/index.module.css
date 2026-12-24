@@ -1,0 +1,22 @@
+.tabs {
+  display: flex;
+  gap: 8px;
+}
+
+/* --source-tab-background is for a caller whose own background is the default
+   tint, which would hide an unselected tab. */
+.tab {
+  border: none;
+  background-color: var(--source-tab-background, var(--color-primary-soft));
+  padding: 8px 16px;
+  border-radius: var(--radius-lg);
+  font-size: var(--text-sm);
+  font-weight: bold;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.active {
+  background-color: var(--color-primary);
+  color: #fff;
+}

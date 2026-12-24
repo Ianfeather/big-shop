@@ -10,65 +10,8 @@
   }
 }
 
-.fileInput {
-  display: none;
-}
-
-.cameraButton {
-  flex-shrink: 0;
-}
-
-.photoIcon {
-  width: 20px;
-  height: 20px;
-  margin-right: 8px;
-}
-.photoIcon path {
-  fill: var(--color-primary);
-}
-
-.errorContainer {
-  margin: var(--space-2) 0;
-  padding: var(--space-2);
-  border: 1px solid var(--color-danger);
-  border-radius: var(--radius-md);
-  background: var(--color-danger-soft);
-}
-
-.error {
-  color: var(--color-danger);
-  font-size: var(--text-base);
-  font-weight: bold;
-  margin: 0;
-}
-
-.errorDetails {
-  color: var(--color-danger);
-  font-size: var(--text-sm);
-  margin: var(--space-1) 0 0;
-  opacity: 0.8;
-}
-
 .sourceTabs {
-  display: flex;
-  gap: 8px;
   margin-bottom: 20px;
-}
-
-.sourceTab {
-  border: none;
-  background-color: var(--color-primary-soft);
-  padding: 8px 16px;
-  border-radius: 20px;
-  font-size: 14px;
-  font-weight: bold;
-  color: var(--color-primary);
-  cursor: pointer;
-}
-
-.sourceTabActive {
-  background-color: var(--color-primary);
-  color: #fff;
 }
 
 .sourceSection {

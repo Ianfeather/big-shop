@@ -26,26 +26,7 @@
 }
 
 .sources {
-  display: flex;
-  gap: 8px;
-}
-
-/* Same pill treatment as Add New Recipe's Import Source tabs, which is what
-   these are - the same two sources, narrowed to one field. */
-.sourceTab {
-  border: none;
-  background-color: var(--card);
-  padding: 8px 16px;
-  border-radius: var(--radius-lg);
-  font-size: var(--text-sm);
-  font-weight: bold;
-  color: var(--color-primary);
-  cursor: pointer;
-}
-
-.sourceTabActive {
-  background-color: var(--color-primary);
-  color: #fff;
+  --source-tab-background: var(--card);
 }
 
 .sourceSection {
@@ -82,20 +63,6 @@
 .input:focus {
   outline: none;
   border-color: var(--color-primary);
-}
-
-.fileInput {
-  display: none;
-}
-
-.photoIcon {
-  width: 20px;
-  height: 20px;
-  margin-right: 8px;
-}
-
-.photoIcon path {
-  fill: currentColor;
 }
 
 /* Shown only when the Method box already has something in it, so the

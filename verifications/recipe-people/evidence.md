@@ -12,3 +12,7 @@ at desktop and phone size. Spaghetti Bolognese and Veggie Chilli both serve 2.
 
 **Not verified:** what the model really answers for `serves`. Cloud sessions have no
 `OPENAI_API_KEY`, so the import tests give a canned answer and check it reaches the save.
+
+**Migration 049** (estimated Serves for the existing Recipes) was applied to a copy of the
+account's 161 Recipes from a production dump. Afterwards 5 served 1, 67 served 2, 1 served 3,
+70 served 4, 13 served 6 and 5 served 8, as intended.

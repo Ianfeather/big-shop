@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Button from '@components/button';
+import EmptyState from '@components/empty-state';
 import OpenBookIllustration from '@components/svg/open-book';
 import styles from './index.module.css';
 
@@ -32,16 +33,15 @@ interface WelcomeProps {
 // Stage 1 exists to prevent.
 const Welcome = ({ starterRecipeCount, onCombine }: WelcomeProps) => (
   <div className={styles.welcome}>
-    <div className={styles.intro}>
-      <OpenBookIllustration className={styles.illustration} role="img" aria-label="An open recipe book" />
-      <div className={styles.copy}>
-        <p className={styles.title}>Let&rsquo;s get your first list going</p>
-        <p className={styles.hint}>
-          Tick what you&rsquo;re cooking and every ingredient lands here, added up
-          and sorted into the order you walk the shop.
-        </p>
-      </div>
-    </div>
+    <EmptyState
+      compact
+      illustration={OpenBookIllustration}
+      illustrationLabel="An open recipe book"
+      title="Let’s get your first list going"
+    >
+      Tick what you&rsquo;re cooking and every ingredient lands here, added up
+      and sorted into the order you walk the shop.
+    </EmptyState>
     <div className={styles.ctas}>
       <div className={styles.cta}>
         <p className={styles.ctaCopy}>

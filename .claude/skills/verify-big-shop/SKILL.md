@@ -19,15 +19,32 @@ work still owed; fix it and run the step again.
 | 7 | After the merge: the deploys worked | "After the merge" below | every change |
 
 Steps 1 to 4 are one command, which prints a line per check and takes about two
-minutes. Put its output in the PR body.
+minutes.
 
 ```bash
-scripts/verify.sh            # steps 1-4
-scripts/verify.sh checks     # 1-3 only, while iterating
-scripts/verify.sh e2e        # 4 only
+scripts/verify.sh <change>   # steps 1-4, saved to verifications/<change>/checks.md
+scripts/verify.sh checks     # 1-3 only, while iterating; saves nothing
+scripts/verify.sh e2e        # 4 only; saves nothing
 ```
 
-Migrations are compared by commit, so commit before running it.
+Commit first: the results name the commit they are for, and migrations are
+compared by commit.
+
+## Results
+
+Every verified change has a folder, `verifications/<change>/`, named for what it
+does (`tag-filter`, `fix-list-reload`). [Its README](../../../verifications/README.md)
+says what goes in it. Before opening the PR, and again before merging if the code
+has changed since:
+
+1. Run `scripts/verify.sh <change>`.
+2. If step 5 applies, drive the feature with that folder as the evidence
+   directory, and write `evidence.md` there.
+3. Commit the folder by itself, after the commit it describes, and push.
+4. Link the folder from the PR body, with the summary lines from `checks.md`.
+
+A failed run is worth committing only if the PR is going to be opened anyway.
+Then say in the PR what failed.
 
 **A behaviour worth checking by hand twice belongs in `e2e/`.** Add a spec, not a
 line to this table: step 4 and CI then both run it forever.
@@ -74,8 +91,8 @@ module.exports = async ({ page, api, expect, shot }) => {
 ```
 
 ```bash
-.claude/skills/verify-big-shop/drive.cjs /tmp/journey.cjs /tmp/bigshop-evidence
-PHONE=true .claude/skills/verify-big-shop/drive.cjs /tmp/journey.cjs /tmp/bigshop-evidence/phone
+.claude/skills/verify-big-shop/drive.cjs /tmp/journey.cjs verifications/<change>
+PHONE=true .claude/skills/verify-big-shop/drive.cjs /tmp/journey.cjs /tmp/bigshop-evidence   # try things out here
 ```
 
 It fails if the journey throws, if this app answers a request with a 4xx or 5xx,
@@ -90,8 +107,13 @@ checkboxes: click their text, and assert on the checkbox with `toBeAttached()`.
 - Drive the real path, and capture the action's result, not just a page that loaded.
 - Check the side effect too: reload the page, or read it back with `api`.
 - Replace only what is outside Big Shop, such as a model's answer, and say so.
-- Look at the screenshots before relying on them.
-- For a PR, commit them as [EVIDENCE.md](../implement/EVIDENCE.md) describes.
+- Look at the screenshots before relying on them, and keep only the ones that
+  prove something.
+- Write `verifications/<change>/evidence.md`: the commit, each thing tried and what
+  happened, with its screenshot, and what was not verified.
+- The repository is public. Capture only the seeded local data.
+- To show a screenshot in the PR body, use a link as
+  [EVIDENCE.md](../implement/EVIDENCE.md) describes.
 
 ## Cleanup
 
@@ -101,7 +123,7 @@ Remove what the journey created, then:
 npm run dev:cloud -- stop    # keeps the database; on a laptop, stop dev:full with Ctrl-C
 ```
 
-Evidence is outside the repo and survives this.
+The results folder survives this. Check that it is committed.
 
 ## After the merge
 

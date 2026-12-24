@@ -795,8 +795,9 @@ naming is free-form; `implement/<spec-slug>` is what the implement skill uses.
 **Verify before each merge** with the
 [`verify-big-shop`](./.claude/skills/verify-big-shop/SKILL.md) skill. It is the
 one list of what has to be checked: `scripts/verify.sh` for everything automated,
-then the changed feature driven in the real app, then the deploys. A check worth
-repeating goes into `e2e/`, where that list and CI both pick it up.
+then the changed feature driven in the real app, then the deploys. Commit the
+results and screenshots to [`verifications/<change>/`](./verifications/README.md).
+A check worth repeating goes into `e2e/`, where that list and CI both pick it up.
 
 **2. A visual or user-visible change needs screenshots in the PR body.** If a
 change alters anything a user can see — a component, a page, copy, a state, an

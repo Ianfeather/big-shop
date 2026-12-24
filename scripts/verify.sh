@@ -3,9 +3,13 @@
 # command. The list, and what is left for a person to look at, is in
 # .claude/skills/verify-big-shop/SKILL.md.
 #
-#   scripts/verify.sh            everything
+#   scripts/verify.sh [name]     everything, with the results saved to
+#                                verifications/<name>/checks.md. The name says
+#                                what the change is; it defaults to the branch.
 #   scripts/verify.sh checks     everything that needs no running app
 #   scripts/verify.sh e2e        only the Playwright suite
+#
+# The last two are for use while working, and save no results.
 #
 # Checks that do not affect each other run at the same time, and all of them run
 # to the end, so one failure does not hide another. Each writes its output to
@@ -17,14 +21,22 @@ LOGS="${VERIFY_LOGS:-/tmp/bigshop-verify}"
 mkdir -p "$LOGS"
 rm -f "$LOGS"/*.log "$LOGS"/*.result
 
-what="${1:-all}"
-case "$what" in
-  all | checks | e2e) ;;
-  *)
-    echo "usage: $0 [all|checks|e2e]" >&2
-    exit 2
-    ;;
+what=all
+name=""
+case "${1:-}" in
+  checks | e2e) what="$1" ;;
+  *) name="${1:-$(git branch --show-current | sed 's|.*/||')}" ;;
 esac
+if [ "$what" = all ] && ! [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+  echo "usage: $0 [name | checks | e2e]" >&2
+  echo "A name may hold letters, digits, dots, dashes and underscores." >&2
+  exit 2
+fi
+
+# What is being checked, noted before anything runs. Results from an earlier run
+# are not part of the change.
+commit="$(git rev-parse HEAD)"
+uncommitted="$(git status --porcelain -- . ':(exclude)verifications')"
 
 # check <name> <command...>: run it, keep its output, record how it went.
 check() {
@@ -122,9 +134,35 @@ fi
 [ "$what" = checks ] || check e2e e2e
 
 failed="$(grep -l FAIL "$LOGS"/*.result | xargs -rn1 basename -s .result)"
+counts="$(grep -hE '^ +(Test Files|Tests) |^ +[0-9]+ (passed|failed|flaky|skipped)' \
+  "$LOGS"/unit-tests.log "$LOGS"/e2e.log 2>/dev/null)"
 echo
-grep -hE '^ +(Test Files|Tests) |^ok .*|^ +[0-9]+ (passed|failed|flaky|skipped)' \
-  "$LOGS"/unit-tests.log "$LOGS"/e2e.log 2>/dev/null
+echo "$counts"
+
+if [ "$what" = all ]; then
+  report="verifications/$name/checks.md"
+  mkdir -p "$(dirname "$report")"
+  {
+    echo "# Automated checks: $([ -z "$failed" ] && echo passed || echo FAILED)"
+    echo
+    echo "- Commit: \`$commit\`"
+    [ -z "$uncommitted" ] || echo "- **With uncommitted changes**, so this does not describe that commit"
+    echo "- Finished: $(date -u '+%Y-%m-%d %H:%M UTC')"
+    echo "- Where: $([ "${CLAUDE_CODE_REMOTE:-}" = true ] && echo 'cloud session' || echo laptop)"
+    echo
+    echo "| Check | Result | Time |"
+    echo "| --- | --- | --- |"
+    for result in "$LOGS"/*.result; do
+      read -r outcome took <"$result"
+      echo "| $(basename "$result" .result) | $outcome | $took |"
+    done
+    echo
+    echo '```'
+    echo "$counts"
+    echo '```'
+  } >"$report"
+  echo "Results saved to $report."
+fi
 if [ -n "$failed" ]; then
   for name in $failed; do
     echo

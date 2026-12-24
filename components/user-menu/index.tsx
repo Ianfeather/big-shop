@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { MouseEvent, useState } from 'react';
 import styles from './index.module.css'
 import Logout from '../identity/logout';
-import UserIcon from '@components/svg/user';
+import { UserIcon } from '@components/svg';
 
 interface UserMenuProps {
   className?: string;

@@ -1,6 +1,6 @@
 import { MouseEventHandler, ReactNode } from 'react';
 import Link from 'next/link';
-import icons from '@components/svg';
+import icons, { IconName } from '@components/svg';
 import styles from './index.module.css';
 
 // Renders as either a Next Link (href given) or a <button>, spreading ...rest
@@ -11,7 +11,7 @@ interface ButtonProps {
   onClick?: MouseEventHandler;
   children?: ReactNode;
   href?: string;
-  icon?: string;
+  icon?: IconName;
   // Only 'primary'/'danger' exist as classes in index.module.css - a
   // mismatched value here silently produces the literal string "undefined"
   // in the rendered className (styles[style] on a missing key) rather than

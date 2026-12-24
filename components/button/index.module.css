@@ -79,10 +79,3 @@
   height: 20px;
   margin-right: 0;
 }
-
-/* The icon set draws as filled paths rather than strokes, so icons follow the
-   label through `fill`, not `color` - one rule instead of a fill declaration
-   per variant and per state. */
-.svg path {
-  fill: currentColor;
-}

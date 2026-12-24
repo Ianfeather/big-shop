@@ -38,10 +38,6 @@
   flex-shrink: 0;
 }
 
-.toggleIcon path {
-  fill: currentColor;
-}
-
 .count {
   font-variant-numeric: tabular-nums;
 }

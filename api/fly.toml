@@ -135,7 +135,8 @@ primary_region = "fra"
 #
 # DISABLE_AUTH must never be set here. It is a local-development
 # switch that makes the API resolve every request to DEV_USER_ID without
-# validating a token; docker-compose.yml is the only place it belongs.
+# validating a token; docker-compose.yml is the only place it belongs. The API
+# refuses to start here if it is.
 # These reach *every* container in the Machine. `fly secrets` do not: under
 # machine_config each container receives only the secrets it names, which was
 # measured, not assumed - a probe container declaring only

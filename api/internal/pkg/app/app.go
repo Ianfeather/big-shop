@@ -393,6 +393,18 @@ func unauthorized(w http.ResponseWriter, r *http.Request, reason, message string
 	_, _ = w.Write([]byte(`{"message":"` + message + `"}`))
 }
 
+var errAuthDisabledInProduction = errors.New(
+	"DISABLE_AUTH=true in production would sign every caller in as one user without a token; unset it")
+
+// inProduction reports whether this process is the deployed API.
+//
+// Either signal is enough. DEPLOY_ENV is ours, from fly.toml, so an edit to that
+// file could lose it in the same change that adds DISABLE_AUTH. FLY_APP_NAME is
+// set by Fly itself on every machine.
+func inProduction() bool {
+	return os.Getenv("DEPLOY_ENV") == "production" || os.Getenv("FLY_APP_NAME") != ""
+}
+
 // devUserMiddleware stands in for the jwt+user middleware pair when
 // DISABLE_AUTH=true, so the API can be run locally (`go run . serve`) without a
 // real Auth0 token. The user ID it injects must exist in the local DB
@@ -637,6 +649,9 @@ func (a *App) GetRouter(base string) (*negroni.Negroni, huma.API, error) {
 	// about, and skipping only one would be exactly that.
 	var auth negroni.HandlerFunc
 	if os.Getenv("DISABLE_AUTH") == "true" {
+		if inProduction() {
+			return nil, nil, errAuthDisabledInProduction
+		}
 		auth = a.devUserMiddleware
 	} else {
 		jwt := jwtHandler()

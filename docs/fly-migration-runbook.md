@@ -143,7 +143,8 @@ fail loudly: with `AUTH0_DOMAIN` unset the JWKS fetch goes to `https:///.well-kn
 and every authenticated route rejects while `/health` stays green.
 
 **`DISABLE_AUTH` must never be set on this app.** It makes the API resolve every request to
-a fixed dev user without validating a token.
+a fixed dev user without validating a token. The API refuses to start with it set in
+production, so a deploy that adds it fails and Fly keeps the previous release.
 
 Confirm with `fly secrets list` — it shows names and digests, never values.
 

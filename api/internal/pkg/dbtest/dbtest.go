@@ -23,7 +23,8 @@
 // # It connects the way production does
 //
 // The DSN comes from dbconfig.DSN and the account is `bigshop_api`, holding the
-// grants docker/mysql-init/02-api-user.sql gives it. So a query that needs a
+// grants docker/mysql-init/02-api-user.sql gives it, which docker/test-db-setup.sh
+// repeats for every database named bigshop_test_*. So a query that needs a
 // fifth privilege, or depends on parseTime, fails here.
 //
 // The server is TiDB at production's version, but one node of it with storage in
@@ -38,7 +39,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"strings"
 	"sync"
 	"testing"
 
@@ -150,6 +150,7 @@ func createDatabase(addr string) (string, error) {
 	if _, err := rand.Read(suffix); err != nil {
 		return "", err
 	}
+	// docker/test-db-setup.sh has granted bigshop_api this prefix.
 	name := "bigshop_test_" + hex.EncodeToString(suffix)
 
 	statements := []string{
@@ -166,9 +167,6 @@ func createDatabase(addr string) (string, error) {
 	}
 	for _, view := range source.views {
 		statements = append(statements, view.create)
-	}
-	for _, grant := range source.grants {
-		statements = append(statements, strings.ReplaceAll(grant, "`"+template+"`.", "`"+name+"`."))
 	}
 	statements = append(statements, "SET SESSION foreign_key_checks = 1", "USE "+template)
 
@@ -192,7 +190,6 @@ type object struct{ name, create string }
 // schema is what createDatabase needs to know about the template.
 type schema struct {
 	tables, views []object
-	grants        []string
 }
 
 // Both are read once per test binary. Every test in one shares a server, and
@@ -263,27 +260,5 @@ func loadTemplate(root *sql.DB) (schema, error) {
 		}
 	}
 
-	// Read back rather than written out again here, so that these tests run
-	// under whatever 02-api-user.sql grants.
-	grants, err := root.Query("SHOW GRANTS FOR '" + apiUser + "'@'%'")
-	if err != nil {
-		return s, err
-	}
-	defer grants.Close()
-	for grants.Next() {
-		var grant string
-		if err := grants.Scan(&grant); err != nil {
-			return s, err
-		}
-		if strings.Contains(grant, "`"+template+"`.") {
-			s.grants = append(s.grants, grant)
-		}
-	}
-	if err := grants.Err(); err != nil {
-		return s, err
-	}
-	if len(s.grants) == 0 {
-		return s, fmt.Errorf("%s holds no privileges on %s", apiUser, template)
-	}
 	return s, nil
 }

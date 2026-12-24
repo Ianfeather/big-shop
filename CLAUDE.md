@@ -54,16 +54,21 @@ mention still holds.
 - **Leave `npm run test:e2e` to CI**, where it is a required check. It builds the
   API image, and processes inside a container cannot reach the VM's proxy
   without extra configuration.
-- **To see the app running** (for PR screenshots, say), run only MySQL in Docker
-  and the API on the host:
+- **To see the app running** (for PR screenshots, say), use one command. It
+  starts Docker if needed, then MySQL, the Go API and Next.js, and returns once
+  they answer, leaving them in the background:
 
   ```bash
-  docker info >/dev/null 2>&1 || (dockerd >/tmp/dockerd.log 2>&1 &)
-  docker compose up -d --wait db
-  (cd api && DISABLE_AUTH=true TIDB_HOST=127.0.0.1 TIDB_PORT=3308 TIDB_DB=bigshop \
-    TIDB_USER=bigshop_api TIDB_PASSWORD=bigshop_api go run . serve) &
-  npm run dev
+  npm run dev:cloud            # start; run again to pick up Go changes
+  npm run dev:cloud -- stop    # stop; the database volume is kept
   ```
+
+  The app is on <http://localhost:3000>, and logs are in `/tmp/bigshop-dev/`.
+  The browser reaches the API at `/api/bigshop` on that same origin, through a
+  Next.js rewrite standing in for the Netlify proxy (`scripts/cloud-dev.sh`,
+  `next.config.js`). It imitates only the routing: not Netlify's 26-second limit,
+  CDN caching or header changes, which still need a deploy preview. AI features
+  need `OPENAI_API_KEY`, which cloud sessions do not have.
 - **There are no production credentials here, by design.** Don't run
   `backup-prod.sh`, `sync-from-prod.sh` or `migrate-prod.sh`, and don't ask for
   the keys to. If a task needs them, say so and stop.

@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:full": "./scripts/dev-full.sh",
+    "dev:cloud": "./scripts/cloud-dev.sh",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",

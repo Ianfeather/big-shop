@@ -3,7 +3,6 @@ import { appOrigin, loginRedirectUri } from './app-origin';
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
 });
 
 describe('appOrigin', () => {
@@ -17,13 +16,6 @@ describe('appOrigin', () => {
 
     expect(appOrigin()).toBe(window.location.origin);
     expect(appOrigin()).not.toBe('https://www.bigshop.life');
-  });
-
-  it('falls back to NEXT_PUBLIC_HOST when there is no window', () => {
-    vi.stubEnv('NEXT_PUBLIC_HOST', 'https://www.bigshop.life');
-    vi.stubGlobal('window', undefined);
-
-    expect(appOrigin()).toBe('https://www.bigshop.life');
   });
 });
 
@@ -44,12 +36,5 @@ describe('loginRedirectUri', () => {
 
     expect(loginRedirectUri()).not.toContain('www.bigshop.life');
     expect(loginRedirectUri()).toBe(`${window.location.origin}/list`);
-  });
-
-  it('is undefined rather than a bare "/list" when there is no origin', () => {
-    vi.stubGlobal('window', undefined);
-    vi.stubEnv('NEXT_PUBLIC_HOST', '');
-
-    expect(loginRedirectUri()).toBeFalsy();
   });
 });

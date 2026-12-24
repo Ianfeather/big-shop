@@ -18,8 +18,12 @@ returns a connection to a database only that test can see, migrated and seeded.
 `dbtest.AddPerson` makes somebody in an empty Account of their own. In
 `internal/pkg/app`, `newTestAPI` puts the real router in front of it.
 
-**That database is TiDB**, not the MySQL that dev and e2e use. The version is
-production's, pinned in `docker/test-db.compose.yml`; when TiDB Cloud upgrades, move
+**A test that only matches the text of a query is not worth having.** It passes when
+the SQL is wrong and fails when the SQL is reworded. Keep the kind without a database
+for logic, and for what the code does when a statement fails.
+
+**That database is TiDB**, not the MySQL that `dev:full` and `dev:cloud` use. The
+version is production's, pinned in `docker/test-db.compose.yml`; when TiDB Cloud upgrades, move
 the pin (`SELECT VERSION()` there says what it is). It is one in-memory node, so it
 answers for what a statement does, not for deadlocks under load, speed or TiDB
 Cloud's own settings.
@@ -50,6 +54,7 @@ invisible to Next and still matched by Vitest, and `tsconfig.json` includes
 npm run test:e2e         # laptop, headless
 npm run test:e2e:debug   # laptop, headed and slowed down
 scripts/verify.sh e2e    # cloud session
+scripts/e2e.sh e2e/recipe.spec.ts   # cloud session, and any `playwright test` arguments
 ```
 
 Config is `playwright.config.ts`, and specs are in `e2e/` with their own
@@ -76,6 +81,13 @@ Entry goes through `appendIngredients`, while URL and Photo set `initialRecipe`.
 
 ### Its stack
 
+**There are two.** In CI and in cloud sessions, `scripts/e2e.sh` runs the suite on a
+production build of the site, the compiled API and TiDB. On a laptop, `npm run test:e2e`
+runs it on `dev:full`: `next dev`, the API's container and MySQL. So a warning that only
+React's development build prints fails `pages.spec.ts` on a laptop and not in CI.
+
+Both start from a new database every time. The rest is about the laptop's:
+
 - **Every run starts from a new database.** `test:e2e` begins with `test:e2e:stop`,
   which removes the volumes. That is why a failure is worth investigating rather than
   re-running.
@@ -94,7 +106,16 @@ Entry goes through `appendIngredients`, while URL and Photo set `initialRecipe`.
 
 `build-lint-test` and `go` (`ci.yml`) and `e2e` (`e2e.yml`) run on every pull request.
 All three are required by the `required checks` repository ruleset. The `e2e` job
-uploads an HTML report and failure traces.
+uploads an HTML report and, on failure, traces and the logs of the site, API and TiDB.
+
+**The jobs run the same scripts you do**: `scripts/verify.sh web`, `scripts/verify.sh go`
+and `scripts/e2e.sh`. Add a check to `verify.sh` and it is in CI.
+
+**What makes them quick is in `.github/actions/`**: `node_modules`, the Next.js and Go
+build caches, and the TiDB server are restored rather than made again. The build caches
+are saved only by `ci.yml` on `master`, because a pull request can read `master`'s
+caches and no other branch's. So a change to `package-lock.json` is slower until it
+merges.
 
 - **Renaming one of these jobs breaks the gate silently**, because the ruleset matches
   on the job name. Update the ruleset in the same change.

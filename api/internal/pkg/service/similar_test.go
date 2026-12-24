@@ -7,6 +7,7 @@ import (
 	"sort"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"recipes/internal/pkg/jev"
@@ -206,16 +207,18 @@ func TestRankSimilarEveryChunkFailingIsEmptyWithTheCauseKept(t *testing.T) {
 // A chunk that never answers is cut off at the deadline, not waited for, and
 // the chunks that did answer are kept.
 func TestRankSimilarAHungChunkIsCutOffAtTheDeadline(t *testing.T) {
-	judge := &fakeJudge{configured: true, blockWhen: "r15", probabilities: map[string]float64{"r3": 0.9}}
+	// On a fake clock, so the deadline passes without anybody waiting for it.
+	synctest.Test(t, func(t *testing.T) {
+		judge := &fakeJudge{configured: true, blockWhen: "r15", probabilities: map[string]float64{"r3": 0.9}}
 
-	started := time.Now()
-	result := rankSimilar(context.Background(), judge, "curry", many(20))
-	elapsed := time.Since(started)
+		started := time.Now()
+		result := rankSimilar(context.Background(), judge, "curry", many(20))
 
-	if elapsed > similarDeadline+time.Second {
-		t.Errorf("took %v, want it bounded by similarDeadline (%v)", elapsed, similarDeadline)
-	}
-	if fmt.Sprint(result.Matches) != fmt.Sprint([]SimilarMatch{{ID: 3, Probability: 0.9}}) || result.Outcome != OutcomePartial {
-		t.Errorf("result = %+v, want the answering chunk's matches, partial", result)
-	}
+		if elapsed := time.Since(started); elapsed != similarDeadline {
+			t.Errorf("took %v, want similarDeadline (%v)", elapsed, similarDeadline)
+		}
+		if fmt.Sprint(result.Matches) != fmt.Sprint([]SimilarMatch{{ID: 3, Probability: 0.9}}) || result.Outcome != OutcomePartial {
+			t.Errorf("result = %+v, want the answering chunk's matches, partial", result)
+		}
+	})
 }

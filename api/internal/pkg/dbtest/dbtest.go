@@ -8,10 +8,13 @@
 //
 // # Every test gets its own database
 //
-// New copies the server's freshly migrated `bigshop` database into a new one
-// and drops it when the test ends. Nothing has to be cleaned up by hand, no
-// test can see another's rows, and packages can run in parallel, which is what
-// `go test ./...` does with them.
+// New hands out a copy of the server's freshly migrated `bigshop` database.
+// Nothing has to be cleaned up by hand, no test can see another's rows, and
+// packages can run in parallel, which is what `go test ./...` does with them.
+//
+// A copy takes a third of a second, nearly all of it TiDB creating tables, and
+// is most of what these tests cost. So a few are made ahead, side by side, while
+// the tests run. None is dropped: scripts/test-db.sh throws the server away.
 //
 // Wrapping each test in a transaction that is rolled back would be cheaper, and
 // does not work here: the functions under test open and commit transactions of
@@ -76,7 +79,10 @@ func New(t testing.TB) *sql.DB {
 		t.Fatalf("%s: %v", AddrEnv, err)
 	}
 
-	name := createDatabase(t, addr)
+	name, err := nextDatabase(addr)
+	if err != nil {
+		t.Fatalf("making a test database: %v", err)
+	}
 
 	t.Setenv("TIDB_HOST", host)
 	t.Setenv("TIDB_PORT", port)
@@ -96,67 +102,89 @@ func New(t testing.TB) *sql.DB {
 	return db
 }
 
+// databasesAhead is how many copies are being made, or waiting for a test, at
+// once. TiDB gains little past four, and the tests want the processor too.
+const databasesAhead = 4
+
+type database struct {
+	name string
+	err  error
+}
+
+var (
+	databasesOnce sync.Once
+	databases     = make(chan database)
+)
+
+// nextDatabase returns the name of a copy of template that no other test has.
+// The first call starts making them; they stop with the test binary.
+func nextDatabase(addr string) (string, error) {
+	databasesOnce.Do(func() {
+		for range databasesAhead {
+			go func() {
+				for {
+					name, err := createDatabase(addr)
+					databases <- database{name, err}
+				}
+			}()
+		}
+	})
+	next := <-databases
+	return next.name, next.err
+}
+
 // createDatabase copies template into a new database and returns its name.
-func createDatabase(t testing.TB, addr string) string {
-	t.Helper()
+func createDatabase(addr string) (string, error) {
 	ctx := context.Background()
 
 	root, err := rootConnection(addr)
 	if err != nil {
-		t.Fatalf("connecting to the test database server: %v", err)
+		return "", fmt.Errorf("connecting to the test database server: %w", err)
 	}
 	source, err := readTemplate(root)
 	if err != nil {
-		t.Fatalf("reading the %s schema: %v", template, err)
+		return "", fmt.Errorf("reading the %s schema: %w", template, err)
 	}
 
 	suffix := make([]byte, 6)
 	if _, err := rand.Read(suffix); err != nil {
-		t.Fatalf("naming the test database: %v", err)
+		return "", err
 	}
 	name := "bigshop_test_" + hex.EncodeToString(suffix)
+
+	statements := []string{
+		"CREATE DATABASE " + name,
+		"USE " + name,
+		// Off for the copy alone, so tables can be created and filled in any
+		// order. The constraints themselves are copied, and the test's own
+		// connections enforce them.
+		"SET SESSION foreign_key_checks = 0",
+	}
+	for _, table := range source.tables {
+		statements = append(statements, table.create,
+			fmt.Sprintf("INSERT INTO `%s` SELECT * FROM `%s`.`%s`", table.name, template, table.name))
+	}
+	for _, view := range source.views {
+		statements = append(statements, view.create)
+	}
+	for _, grant := range source.grants {
+		statements = append(statements, strings.ReplaceAll(grant, "`"+template+"`.", "`"+name+"`."))
+	}
+	statements = append(statements, "SET SESSION foreign_key_checks = 1", "USE "+template)
 
 	// One connection throughout, because USE and foreign_key_checks belong to
 	// the session.
 	conn, err := root.Conn(ctx)
 	if err != nil {
-		t.Fatalf("connecting to the test database server: %v", err)
+		return "", fmt.Errorf("connecting to the test database server: %w", err)
 	}
 	defer conn.Close()
-
-	exec := func(statement string) {
-		t.Helper()
+	for _, statement := range statements {
 		if _, err := conn.ExecContext(ctx, statement); err != nil {
-			t.Fatalf("copying %s: %v\n%s", template, err, statement)
+			return "", fmt.Errorf("copying %s: %w\n%s", template, err, statement)
 		}
 	}
-
-	exec("CREATE DATABASE " + name)
-	t.Cleanup(func() {
-		if _, err := root.ExecContext(context.Background(), "DROP DATABASE "+name); err != nil {
-			t.Errorf("dropping %s: %v", name, err)
-		}
-	})
-
-	exec("USE " + name)
-	// Off for the copy alone, so tables can be created and filled in any order.
-	// The constraints themselves are copied, and the test's own connections
-	// enforce them.
-	exec("SET SESSION foreign_key_checks = 0")
-	for _, table := range source.tables {
-		exec(table.create)
-		exec(fmt.Sprintf("INSERT INTO `%s` SELECT * FROM `%s`.`%s`", table.name, template, table.name))
-	}
-	for _, view := range source.views {
-		exec(view.create)
-	}
-	for _, grant := range source.grants {
-		exec(strings.ReplaceAll(grant, "`"+template+"`.", "`"+name+"`."))
-	}
-	exec("SET SESSION foreign_key_checks = 1")
-	exec("USE " + template)
-
-	return name
+	return name, nil
 }
 
 type object struct{ name, create string }

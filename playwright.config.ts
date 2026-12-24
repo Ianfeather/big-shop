@@ -9,6 +9,9 @@ export default defineConfig({
   // races to push that seeded decision to the one row `DISABLE_AUTH` gives the
   // whole run. See e2e/global-setup.ts.
   globalSetup: './e2e/global-setup.ts',
+  // Half the cores, by default, because `next dev` wants the other half. A
+  // production build does not (scripts/e2e.sh).
+  workers: EXTERNAL_URL ? '100%' : undefined,
   retries: process.env.CI ? 1 : 0,
   // Locally, 'list' is enough - failures are visible right in the terminal.
   // In CI there's no terminal to look back at, so also write an HTML report
@@ -51,15 +54,9 @@ export default defineConfig({
     command: 'npm run dev:full',
     url: `${BASE_URL}/recipes`,
     reuseExistingServer: !process.env.CI,
-    // Generous because on a cold CI runner almost none of this is the app
-    // starting. A measured failing run spent ~110s of its 120s budget before
-    // MySQL had even been asked to start: pulling mysql:8.0 (129MB) and
-    // building the Go API image from scratch, with `docker compose up`
-    // reporting "Container bigshop-e2e-<instance>-db-1 Waiting" as the clock
-    // ran out.
-    // Locally both are cached and the whole thing is up in seconds, which is
-    // why this only ever failed in CI - and it did so on unrelated branches
-    // too, at roughly one run in four.
+    // Generous because the first run on a machine pulls mysql:8.0 and builds the
+    // Go API image from scratch, which has taken nearly two minutes. After that
+    // both are cached and the whole thing is up in seconds.
     //
     // Raising the ceiling costs nothing in the normal case: Playwright polls
     // `url` and proceeds the moment it answers. It only changes how long a

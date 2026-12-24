@@ -1,4 +1,5 @@
-# The database scripts/test-db.sh runs the Go API's database-backed tests on.
+# The database behind scripts/test-db.sh (the Go API's database-backed tests) and
+# scripts/e2e.sh (the Playwright suite in CI and in cloud sessions).
 # Laid over docker-compose.yml, whose own `db` is MySQL and is not started.
 services:
   tidb:
@@ -11,12 +12,15 @@ services:
     ports:
       - "127.0.0.1:0:4000"
 
-  # The MySQL image for its client: this runs once and exits.
+  # The MySQL image for its client: this runs once and exits. Only used where the
+  # host has no client of its own (scripts/lib/test-tidb.sh).
   tidb-setup:
     image: mysql:8.0
     entrypoint: ["bash", "/test-db-setup.sh"]
     environment:
       MYSQL_ROOT_PASSWORD: root
+      MYSQL_HOST: tidb
+      MYSQL_TCP_PORT: "4000"
     volumes:
       - ./docker/test-db-setup.sh:/test-db-setup.sh:ro
       - ./migrations:/migrations:ro

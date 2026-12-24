@@ -1,0 +1,33 @@
+name: Go and its build cache
+description: >-
+  Go, its modules, and what it compiled last time. setup-go has a cache of its own,
+  keyed on go.sum alone, so it never holds this repo's own packages as they are now.
+
+outputs:
+  cache-hit:
+    description: Whether this exact source has been compiled and saved before.
+    value: ${{ steps.build.outputs.cache-hit }}
+  cache-key:
+    description: The key to save it under.
+    value: ${{ steps.build.outputs.cache-primary-key }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v7
+      with:
+        # Matches go.mod's `go 1.25.0` and the Dockerfile's build stage.
+        go-version: '1.25'
+        cache: false
+
+    # Saved by ci.yml on master, which every branch can read.
+    - id: build
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ~/.cache/go-build
+          ~/go/pkg/mod
+        key: go-${{ runner.os }}-1.25-${{ hashFiles('api/go.sum') }}-${{ hashFiles('api/**/*.go') }}
+        restore-keys: |
+          go-${{ runner.os }}-1.25-${{ hashFiles('api/go.sum') }}-
+          go-${{ runner.os }}-1.25-

@@ -18,12 +18,14 @@ work still owed; fix it and run the step again.
 | 6 | The three required checks on the PR's head commit: `build-lint-test`, `go`, `e2e` | CLAUDE.md, "Shipping work" rule 3 | every change |
 | 7 | After the merge: the deploys worked | "After the merge" below | every change |
 
-Steps 1 to 4 are one command, which prints a line per check and takes about three
-minutes.
+Steps 1 to 4 are one command, which prints a line per check and takes about a
+minute.
 
 ```bash
 scripts/verify.sh <change>   # steps 1-4, saved to verifications/<change>/checks.md
 scripts/verify.sh checks     # 1-3 only, while iterating; saves nothing
+scripts/verify.sh web        # the half of 1-3 that needs Node, as CI's build-lint-test runs it
+scripts/verify.sh go         # the half that needs Go, as CI's go job runs it
 scripts/verify.sh e2e        # 4 only; saves nothing
 ```
 
@@ -62,8 +64,8 @@ Both serve <http://localhost:3000> with a migrated, seeded database, signed in a
 `local-dev-user`, with the recipes "Spaghetti Bolognese" and "Veggie Chilli".
 
 Only one stack fits in a cloud session, because the API's port is fixed.
-`scripts/verify.sh` replaces a running `dev:cloud`, so do step 5 after it. Its
-database is separate, and yours is left as it was.
+`scripts/verify.sh` stops a running `dev:cloud`, so do step 5 after it. Its database
+is separate, and yours is left as it was.
 
 ## Doctor
 
@@ -142,8 +144,8 @@ Merging to `master` deploys the site through Netlify and the API through the
 - Real model answers (Dave, imports, Similar Recipes): they need keys that cloud
   sessions do not have. `npm run test:evals` covers Dave where there is one.
 - Netlify's own behaviour: its timeout, caching and headers. Use a deploy preview.
-- TiDB behind the running app: dev and e2e use MySQL. Only the Go tests in step 2
-  run on TiDB, and on one node of it, so not deadlocks under load.
+- More than one node of TiDB. Steps 2 and 4 run on a single in-memory one, so not
+  deadlocks under load. `dev:full`, `dev:cloud` and e2e on a laptop use MySQL.
 - Email delivery: [email-testing-runbook.md](../../../docs/email-testing-runbook.md).
 
 If a change touches one of these, say in the PR that it was not verified.

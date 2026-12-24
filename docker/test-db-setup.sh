@@ -1,21 +1,21 @@
 #!/bin/bash
 # Builds the test database in the empty TiDB that docker/test-db.compose.yml
 # starts, from the same scripts the local MySQL is built from.
+#
+# Needs a MySQL client, with MYSQL_HOST and MYSQL_TCP_PORT naming the server.
+# scripts/lib/test-tidb.sh runs it, on the host or in the tidb-setup container.
 set -euo pipefail
 
-INIT=/docker-entrypoint-initdb.d
-
-# Those scripts expect a local server. This points their client at TiDB.
-printf '[client]\nhost=tidb\nport=4000\nprotocol=tcp\n' >/root/.my.cnf
+INIT="${INIT:-/docker-entrypoint-initdb.d}"
 
 # TiDB starts with no root password.
-for attempt in $(seq 1 60); do
-  mysql -uroot -e "ALTER USER root IDENTIFIED BY '$MYSQL_ROOT_PASSWORD'" 2>/tmp/error && break
-  if [ "$attempt" = 60 ]; then
-    echo "TiDB did not answer: $(cat /tmp/error)"
+for attempt in $(seq 1 150); do
+  error="$(mysql -uroot -e "ALTER USER root IDENTIFIED BY '$MYSQL_ROOT_PASSWORD'" 2>&1)" && break
+  if [ "$attempt" = 150 ]; then
+    echo "TiDB did not answer: $error"
     exit 1
   fi
-  sleep 0.5
+  sleep 0.2
 done
 
 bash "$INIT/01-migrate-and-seed.sh"

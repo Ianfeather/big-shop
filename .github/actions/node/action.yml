@@ -1,0 +1,33 @@
+name: Node and node_modules
+description: >-
+  Node, and node_modules from a cache of the installed tree. `npm ci` takes about
+  20 seconds on a runner even with every package already downloaded, because the
+  time goes on unpacking them.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        package-manager-cache: false
+
+    - id: modules
+      uses: actions/cache@v6
+      with:
+        path: node_modules
+        key: node_modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+
+    # Only for a lockfile no run has installed yet. There are deliberately no
+    # restore-keys above: a tree from another lockfile is not this one's.
+    - if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci --no-audit --no-fund
+
+    # What `next build` compiled last time. Next.js checks each entry against the
+    # source, so an old one is slower and never wrong. Saved by ci.yml on master.
+    - uses: actions/cache/restore@v6
+      with:
+        path: .next/cache
+        key: next-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+        restore-keys: next-${{ hashFiles('package-lock.json') }}-

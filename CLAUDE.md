@@ -183,18 +183,38 @@ git branch -d <branch>                          # 3. and the remote one, if it l
 
 `-d`, not `-D`: if it refuses, find out why before overriding it.
 
-**6. A proven bug fix merges itself.** This is the one standing exception to rule
-5: merge it, do all four steps, then say what you merged and why it qualified.
-**Every one of these must hold, and doubt about any of them means ask:**
+**6. Two kinds of change merge themselves: a proven bug fix, and a simple change
+the user asked for.** These are the only exceptions to rule 5. Merge without
+asking, do all four steps, then say what you merged and why it qualified.
+**Doubt about any condition means ask.**
+
+A **proven bug fix**:
 
 - **It restores intended behaviour.** New behaviour, changed copy, a different
-  default or a judgement about what is better stays the user's, however small.
+  default or a judgement about what is better is not a bug fix, however small.
 - **It has a regression test that you watched fail without the fix**, for the
   stated reason, and pass with it. If proving that is impractical, ask.
-- **Every required check is green on the commit being merged.** Green checks and
-  your own confidence are not enough without that test.
-- **The diff is the fix, its test and its evidence, and nothing else.** Deleting
-  code the fix made dead is in scope; tidying, renames and doc corrections are not.
+
+A **simple change**, such as hiding a section on a phone, adjusting spacing,
+size or colour, or replacing copy with words the user gave:
+
+- **The user asked for this change, and the request settles the result.** An idea
+  of your own, a board row nobody asked you to build, or a request with two
+  noticeably different readings is not one. A detail they left open, such as the
+  exact breakpoint, is fine: say what you chose.
+- **It only changes how existing screens look or read.** Nothing in the API, SQL,
+  auth, consent, analytics, caching, what is saved or how a feature behaves.
+- **You drove it in the real app** at phone and desktop widths, and the
+  screenshots in the PR show the result and that the rest of the page is intact.
+
+Both kinds:
+
+- **Every verification passed**: `scripts/verify.sh`, and every required check,
+  green on the commit being merged. For a bug fix, that is not enough without its
+  test.
+- **The diff is the change, its test and its evidence, and nothing else.** Deleting
+  code the change made dead is in scope; tidying, renames and doc corrections are
+  not.
 - **A revert is the whole remedy.** No migration that rewrites or deletes rows, no
   change to secrets, deploy config, CI workflows, the ruleset or this file's rules,
   and no dependency bump.

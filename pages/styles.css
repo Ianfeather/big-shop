@@ -1,4 +1,7 @@
 :root {
+  /* Use a token wherever a value equals one: pages/styles.test.mts fails on a
+     literal that should be a token, and on a token nothing uses. */
+
   /* Brand colours, named for the job they do rather than their hue.
      --color-info is kept only because Dave's chat UI (out of scope for this
      pass) still references it directly. */
@@ -69,6 +72,9 @@
   --radius-md: 8px;
   --radius-lg: 20px;
   --radius-round: 50%;
+
+  /* The halo round a focused recipe form field. */
+  --shadow-focus: 0 0 0 3px var(--color-primary-tint);
 }
 
 /* Self-hosted rather than next/font/google: this app's dev/build environment

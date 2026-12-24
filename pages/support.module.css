@@ -34,7 +34,7 @@
   display: inline-block;
   font-family: var(--font-heading);
   font-weight: 700;
-  font-size: clamp(var(--text-lg), 4.5vw, 30px);
+  font-size: clamp(var(--text-lg), 4.5vw, var(--text-xl));
   letter-spacing: -0.02em;
   line-height: 1.2;
   color: var(--spot);

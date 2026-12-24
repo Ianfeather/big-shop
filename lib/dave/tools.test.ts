@@ -165,12 +165,25 @@ describe('createShoppingList', () => {
 
   it('reports "created for" when there was no existing list', async () => {
     mockedFetch()
-      .mockResolvedValueOnce(jsonResponse(null, false)) // existing list fetch fails -> treated as empty
+      .mockResolvedValueOnce(jsonResponse({ recipes: [] }))
       .mockResolvedValueOnce(jsonResponse({ recipes: ['3'] }));
 
     const result = await createShoppingList({ recipeIds: ['3'] }, 'token', true);
 
     expect(result.message).toBe('Shopping list created for 1 recipes. Total recipes: 1');
+  });
+
+  it('leaves the list alone when the existing one cannot be read', async () => {
+    mockedFetch()
+      .mockResolvedValueOnce(jsonResponse(null, false))
+      .mockResolvedValueOnce(jsonResponse({ recipes: ['3'] }));
+
+    const result = await createShoppingList({ recipeIds: ['3'] }, 'token', true);
+
+    // The POST is a full replace, so it must never be sent.
+    expect(mockedFetch()).toHaveBeenCalledTimes(1);
+    expect(result.success).toBe(false);
+    expect(result.message).toBe('Failed to update shopping list');
   });
 
   it('returns a failure result when the final update request fails', async () => {

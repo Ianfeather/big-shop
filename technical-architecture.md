@@ -10,7 +10,7 @@ Big Shop is a recipe management and meal planning application with a hybrid Next
 - **Backend**: Go API deployed as a container on Fly.io, proxied by Netlify
 - **Database**: TiDB (MySQL-compatible) for production, local MySQL for development
 - **Deployment**: Netlify for the site, Fly.io for the API, both automatic from git
-- **AI**: OpenAI GPT-4 Vision (recipe image extraction) + GPT-3.5-turbo (Dave chat assistant)
+- **AI**: OpenAI GPT-4 Vision (recipe image extraction) + `gpt-5.6-terra` (Dave chat assistant)
 
 ### Key Components
 
@@ -102,7 +102,7 @@ For authenticated endpoints, copy the `Authorization` header from browser dev to
 | `/api/parse-recipe-url` | `parse-recipe-url.js` | Fetches a recipe URL, reduces the page to the recipe (`lib/recipe-import/url.js`: a YouTube video's title and description, else schema.org JSON-LD where present, else the page's visible text) and makes one LLM call to extract name/ingredients/method/vegetarian-ness — works against any recipe site, replacing the older per-site DOM-selector-plus-regex scrapers (formerly `pages/api/third-parties/*`, now deleted). 422s rather than returning a recipe with no ingredients |
 | `/api/parse-recipe-text` | `parse-recipe-text.js` | LLM-parses freeform multiline ingredient text (Manual Entry's bulk paste box) into structured ingredient lines |
 | `/api/parse-method-url` | `parse-method-url.ts` | Method Import from a link: same page reduction as `/api/parse-recipe-url`, but one LLM call for the method alone (`extractMethod`), no canonical-name lookup, and it accepts a page with no ingredient list. 422s rather than returning an empty method. Unlike the routes above it requires a valid token |
-| `/api/dave/chat` | `dave/chat.js` | GPT-3.5-turbo chat with tool calling (search/get/create shopping list) |
+| `/api/dave/chat` | `dave/chat.js` | `gpt-5.6-terra` chat with tool calling (search/get/create shopping list). Requires a valid token |
 
 The recipe image extraction uses Netlify Blobs to store async job results; the frontend polls every 2 seconds until complete.
 
@@ -180,7 +180,7 @@ full audit, the reasoning, and the commands to re-run it are in
 | Recipes | `pages/recipes/index.js` | View, edit, and curate recipe collection |
 | New Recipe | `pages/recipes/new.js` | Add recipe via URL/photo/manual entry (see CONTEXT.md's Recipe Import) |
 | Account | `pages/account.js` | Invite others, manage members, accept/reject invitations |
-| Dave (AI chat) | `pages/dave.js` | Conversational meal planner powered by GPT-3.5-turbo |
+| Dave (AI chat) | `pages/dave.js` | Conversational meal planner powered by `gpt-5.6-terra` |
 
 ## Custom Hooks
 
@@ -441,7 +441,7 @@ unproxied origin to every visitor and undo the same-origin property.
   secret. Host, port, username and database name are public identifiers and live in
   `fly.toml`'s `[env]`; the driver's query parameters are not configuration at all. See
   below.
-- `OPENAI_API_KEY` — GPT-4 Vision + GPT-3.5-turbo
+- `OPENAI_API_KEY` — GPT-4 Vision + `gpt-5.6-terra`
 - `SENDGRID_API_KEY` — Email invitations
 - `TYPESAFE_API_KEY` — Jev, for Similar Recipes in Recipe Search. A Fly secret read by
   the Go API, not a Netlify one; unset (locally, CI, e2e) the feature is simply off

@@ -7,9 +7,11 @@ const PLACEHOLDER = 'Ask Dave about meal planning, recipes, or shopping lists...
 
 test.describe('chat with Dave', () => {
   test('a message is sent with the conversation and the reply is shown', async ({ page }) => {
+    let authorization: string | undefined;
     let sent: { messages: { role: string; content: string }[] } | undefined;
     await page.route('**/api/dave/chat', async (route) => {
       sent = route.request().postDataJSON();
+      authorization = route.request().headers().authorization;
       await route.fulfill({ json: { message: { role: 'assistant', content: 'Try the chilli.' } } });
     });
 
@@ -23,6 +25,7 @@ test.describe('chat with Dave', () => {
     await expect(page.getByText('What is for dinner?')).toBeVisible();
     await expect(page.getByText('Try the chilli.')).toBeVisible();
     await expect(page.getByPlaceholder(PLACEHOLDER)).toHaveValue('');
+    expect(authorization).toMatch(/^Bearer ./);
     expect(sent?.messages.map((m) => m.role)).toEqual(['assistant', 'user']);
     expect(sent?.messages.at(-1)?.content).toBe('What is for dinner?');
   });

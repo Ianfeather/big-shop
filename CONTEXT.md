@@ -133,7 +133,7 @@ The async unit of work behind a photo specifically — Photo Import and Method I
 The terms below exist to support Dave and are newer / less battle-tested than the rest of this glossary — treat them as more likely to change shape than e.g. Account or Recipe.
 
 **Dave**:
-The conversational meal-planning assistant (GPT-3.5-turbo, tool-calling). Only ever searches and acts within the calling User's own Account — never the Global Catalog or other Accounts' Recipes.
+The conversational meal-planning assistant (`gpt-5.6-terra`, tool-calling). Only ever searches and acts within the calling User's own Account — never the Global Catalog or other Accounts' Recipes.
 
 **Shopping List Event**:
 An append-only log entry recording something that happened to the Shopping List (a Recipe added, an Extra Item added/removed, the list cleared) — the raw material Dave uses to infer Recent Recipe / Favorite Recipe. Not a snapshot of list contents at a point in time.

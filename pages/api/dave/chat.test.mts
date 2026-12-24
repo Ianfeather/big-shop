@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { describe, it, expect, vi, beforeEach, Mock } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, Mock } from 'vitest';
 
 const { mockCreate } = vi.hoisted(() => ({ mockCreate: vi.fn() }));
 
@@ -17,13 +17,17 @@ vi.mock('../../../lib/dave/tools', async () => {
   return { ...actual, executeToolCall: vi.fn() };
 });
 
+vi.mock('../../../lib/authenticate', () => ({ authenticateAccount: vi.fn() }));
+
 import handler from './chat';
+import { authenticateAccount } from '../../../lib/authenticate';
 import { executeToolCall } from '../../../lib/dave/tools';
 
 const mockedExecuteToolCall = executeToolCall as unknown as Mock;
+const mockedAuthenticate = authenticateAccount as unknown as Mock;
 
 function mockReq(overrides: Partial<NextApiRequest>): NextApiRequest {
-  return overrides as NextApiRequest;
+  return { headers: { authorization: 'Bearer token-123' }, ...overrides } as NextApiRequest;
 }
 
 function mockRes(): NextApiResponse {
@@ -45,11 +49,62 @@ function assistantMessage({ content = null, tool_calls }: { content?: string | n
 beforeEach(() => {
   mockCreate.mockReset();
   mockedExecuteToolCall.mockReset();
+  mockedAuthenticate.mockReset();
+  mockedAuthenticate.mockResolvedValue({ ok: true, account: { id: 1 } });
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe('dave chat handler', () => {
+  it('never calls the model for a caller it cannot authenticate', async () => {
+    mockedAuthenticate.mockResolvedValue({ ok: false, status: 401, error: 'Authentication required' });
+    mockCreate.mockResolvedValue(assistantMessage({ content: 'Hi there!' }));
+    const res = mockRes();
+
+    await handler(mockReq({ method: 'POST', headers: {}, body: { messages: [{ role: 'user', content: 'hello' }] } }), res);
+
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(401);
+  });
+
+  it('does not let useMockApi skip the check in a production build', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    mockedAuthenticate.mockResolvedValue({ ok: false, status: 401, error: 'Authentication required' });
+    mockCreate.mockResolvedValue(assistantMessage({ content: 'Hi there!' }));
+    const res = mockRes();
+
+    await handler(mockReq({ method: 'POST', headers: {}, body: { messages: [{ role: 'user', content: 'hello' }], useMockApi: true } }), res);
+
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(401);
+  });
+
+  it('lets the evals use the mock API without an account outside production', async () => {
+    mockCreate.mockResolvedValue(assistantMessage({ content: 'Hi there!' }));
+    const res = mockRes();
+
+    await handler(mockReq({ method: 'POST', headers: {}, body: { messages: [{ role: 'user', content: 'hello' }], useMockApi: true } }), res);
+
+    expect(authenticateAccount).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  // OpenAI's reasoning models can reject max_tokens, and it documents tools with
+  // this one only with reasoning off. The stubbed model would accept anything.
+  it('calls a current model with the parameters it accepts', async () => {
+    mockCreate.mockResolvedValue(assistantMessage({ content: 'Hi there!' }));
+
+    await handler(mockReq({ method: 'POST', body: { messages: [{ role: 'user', content: 'hello' }] } }), mockRes());
+
+    const [params] = mockCreate.mock.calls[0];
+    expect(params).toMatchObject({ model: 'gpt-5.6-terra', reasoning_effort: 'none', max_completion_tokens: 1000 });
+    expect(params).not.toHaveProperty('max_tokens');
+  });
+
   it('rejects non-POST methods', async () => {
     const res = mockRes();
     await handler(mockReq({ method: 'GET', body: {} }), res);
@@ -89,7 +144,7 @@ describe('dave chat handler', () => {
 
     await handler(mockReq({ method: 'POST', body: { messages: [{ role: 'user', content: 'find egg recipes' }] } }), res);
 
-    expect(executeToolCall).toHaveBeenCalledWith('search_recipes', { query: 'egg' }, undefined, false);
+    expect(executeToolCall).toHaveBeenCalledWith('search_recipes', { query: 'egg' }, 'token-123', false);
     const [payload] = (res.json as unknown as Mock).mock.calls[0];
     expect(payload.message.content).toBe('Found 1 recipe');
     expect(payload.toolCalls).toEqual([

@@ -40,39 +40,40 @@ UPDATE `part` SET `quantity` = '400'
 WHERE `recipe_id` IN (SELECT `id` FROM `recipe` WHERE `id` = 10 AND `account_id` = 1)
   AND `ingredient_id` IN (2, 21) AND `quantity` = '500';
 
--- Delete four Recipes that were saved with a method but no ingredients: Tortilleta
--- De Camarones, Pochas Con Morcilla Y Acelgas, Garbanzo Con Chorizo and Arroz
--- Meloso De Setas. The order is deleteRecipeData's (service/recipe.go), without
--- `part`: a Recipe that has gained an ingredient since is kept. It keeps its
--- tags too, so every statement carries the same condition.
+-- Delete the five Recipes that were saved with a method but no ingredients:
+-- Tortilleta De Camarones, Pochas Con Morcilla Y Acelgas, Garbanzo Con Chorizo,
+-- Arroz Meloso De Setas and Spinach Chicken With A Warm Butterbean Salad. The
+-- order is deleteRecipeData's (service/recipe.go), without `part`: a Recipe that
+-- has gained an ingredient since is kept. It keeps its tags too, so every
+-- statement carries the same condition.
 DELETE FROM `recipe_tag`
 WHERE `recipe_id` IN (
   SELECT `id` FROM `recipe`
-  WHERE `account_id` = 1 AND `id` IN (510118, 510122, 540118, 540119)
+  WHERE `account_id` = 1 AND `id` IN (510118, 510122, 540118, 540119, 600118)
     AND `id` NOT IN (SELECT `recipe_id` FROM `part`)
 );
 
 DELETE FROM `list`
 WHERE `recipe_id` IN (
   SELECT `id` FROM `recipe`
-  WHERE `account_id` = 1 AND `id` IN (510118, 510122, 540118, 540119)
+  WHERE `account_id` = 1 AND `id` IN (510118, 510122, 540118, 540119, 600118)
     AND `id` NOT IN (SELECT `recipe_id` FROM `part`)
 );
 
 DELETE FROM `list_recipe`
 WHERE `recipe_id` IN (
   SELECT `id` FROM `recipe`
-  WHERE `account_id` = 1 AND `id` IN (510118, 510122, 540118, 540119)
+  WHERE `account_id` = 1 AND `id` IN (510118, 510122, 540118, 540119, 600118)
     AND `id` NOT IN (SELECT `recipe_id` FROM `part`)
 );
 
 DELETE FROM `shopping_list_event`
 WHERE `recipe_id` IN (
   SELECT `id` FROM `recipe`
-  WHERE `account_id` = 1 AND `id` IN (510118, 510122, 540118, 540119)
+  WHERE `account_id` = 1 AND `id` IN (510118, 510122, 540118, 540119, 600118)
     AND `id` NOT IN (SELECT `recipe_id` FROM `part`)
 );
 
 DELETE FROM `recipe`
-WHERE `account_id` = 1 AND `id` IN (510118, 510122, 540118, 540119)
+WHERE `account_id` = 1 AND `id` IN (510118, 510122, 540118, 540119, 600118)
   AND `id` NOT IN (SELECT `recipe_id` FROM `part`);

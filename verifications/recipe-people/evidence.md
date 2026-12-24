@@ -14,8 +14,8 @@ at desktop and phone size. Spaghetti Bolognese and Veggie Chilli both serve 2.
 `OPENAI_API_KEY`, so the import tests give a canned answer and check it reaches the save.
 
 **Migrations 049 and 050** (estimated Serves, then Ian's corrections) were applied on TiDB to a
-copy of the account's 161 Recipes from a production dump. Afterwards there were 157: 5 serving 1,
-67 serving 2, 68 serving 4, 12 serving 6 and 5 serving 8. Comparing every ingredient line before
+copy of the account's 161 Recipes from a production dump. Afterwards there were 156: 5 serving 1,
+66 serving 2, 68 serving 4, 12 serving 6 and 5 serving 8. Comparing every ingredient line before
 and after on MySQL, only Braised Short Rib's 13 lines, the pasta in Pea and Pancetta Pasta and the
-two minces in Spaghetti and Meatballs changed. The four deleted Recipes took their tag, list and
+two minces in Spaghetti and Meatballs changed. The five deleted Recipes took their tag, list and
 history rows with them, and a second run changed nothing.

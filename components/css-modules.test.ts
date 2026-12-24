@@ -46,7 +46,8 @@ for (const file of files.filter(f => /\.tsx?$/.test(f) && !/\.test\./.test(f))) 
   for (const [, styles, from] of code.matchAll(/import (\w+) from '([^']+\.module\.css)'/g)) {
     const names = [...code.matchAll(new RegExp(`(?<![\\w/])${styles}(?:\\.(\\w+)|\\['([^']+)'\\])`, 'g'))].map(m => m[1] ?? m[2]);
     if (new RegExp(`\\b${styles}\\[[^']`).test(code) && !DYNAMIC[file]) unlisted.push(file);
-    [...names, ...(DYNAMIC[file] ?? [])].forEach(name => used.add(`${path.join(path.dirname(file), from)} .${name}`));
+    const module = from.startsWith('@components/') ? from.slice(1) : path.join(path.dirname(file), from);
+    [...names, ...(DYNAMIC[file] ?? [])].forEach(name => used.add(`${module} .${name}`));
   }
 }
 

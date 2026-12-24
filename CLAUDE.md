@@ -48,12 +48,12 @@ mention still holds.
   ```
 
   The rules in "Shipping work" about *when* to do each of these are unchanged.
-- **Before opening a PR**, run `npm run typecheck`, `npm run lint`, `npm run
-  test` and `npm run build`, and for Go changes `gofmt -l .`, `go vet ./...` and
-  `go test ./...` in `api/`. Use the host's Go, not `scripts/build-local.sh`.
-- **Leave `npm run test:e2e` to CI**, where it is a required check. It builds the
-  API image, and processes inside a container cannot reach the VM's proxy
-  without extra configuration.
+- **Before opening a PR**, run `scripts/verify.sh`: every check CI runs, the e2e
+  suite included, in about two minutes. Use the host's Go, not
+  `scripts/build-local.sh`.
+- **`npm run test:e2e` itself does not work here.** It builds the API image, and
+  processes inside a container cannot reach the VM's proxy. `scripts/verify.sh
+  e2e` runs the same specs against the `dev:cloud` stack instead.
 - **To see the app running** (for PR screenshots, say), use one command. It
   starts Docker if needed, then MySQL, the Go API and Next.js, and returns once
   they answer, leaving them in the background:
@@ -533,8 +533,10 @@ did, for months, because teardown deletes fail silently (board item #24).
 
 The suite covers the core Recipe CRUD and Shopping List flows (add/edit/delete a
 Recipe; add/remove a Recipe on the list, add an Extra Item, mark/un-mark an item
-bought, clear the list), plus all three Recipe Import Sources in
-`e2e/recipe-import.spec.ts`. Dave and tag-filter browsing remain out of scope.
+bought, clear the list), all three Recipe Import Sources in
+`e2e/recipe-import.spec.ts`, tag filtering, the Dave chat page with its model
+stubbed out, and every main page opening without errors at desktop and phone size
+(`e2e/pages.spec.ts`).
 
 **Import is covered without any LLM call**: Playwright intercepts the Next.js
 API routes (`/api/parse-recipe-url`, `/api/parse-recipe-text`,
@@ -789,6 +791,13 @@ against `master` for it. Don't stop at "committed on a branch" and wait to be
 asked. This is not a stylistic preference: per the section above, a direct push
 to `master` is *rejected*, so a PR is the only route the work can take. Branch
 naming is free-form; `implement/<spec-slug>` is what the implement skill uses.
+
+**Verify before each merge** with the
+[`verify-big-shop`](./.claude/skills/verify-big-shop/SKILL.md) skill. It is the
+one list of what has to be checked: `scripts/verify.sh` for everything automated,
+then the changed feature driven in the real app, then the deploys. Commit the
+results and screenshots to [`verifications/<change>/`](./verifications/README.md).
+A check worth repeating goes into `e2e/`, where that list and CI both pick it up.
 
 **2. A visual or user-visible change needs screenshots in the PR body.** If a
 change alters anything a user can see — a component, a page, copy, a state, an

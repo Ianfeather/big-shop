@@ -14,5 +14,12 @@ export const API_PORT: number = instance.API_PORT;
 export const DB_PORT: number = instance.DB_PORT;
 export const COMPOSE_PROJECT_NAME: string = instance.COMPOSE_PROJECT_NAME;
 
-export const BASE_URL = `http://localhost:${WEB_PORT}`;
-export const API_HOST = `http://localhost:${API_PORT}/api/bigshop`;
+// Set by scripts/verify.sh in a cloud session, where the compose `api` image
+// cannot be built and scripts/cloud-dev.sh runs the stack instead. That stack
+// serves the API same-origin, as production does, so both URLs come from one.
+export const EXTERNAL_URL = process.env.E2E_EXTERNAL_URL;
+
+export const BASE_URL = EXTERNAL_URL || `http://localhost:${WEB_PORT}`;
+export const API_HOST = EXTERNAL_URL
+  ? `${EXTERNAL_URL}/api/bigshop`
+  : `http://localhost:${API_PORT}/api/bigshop`;

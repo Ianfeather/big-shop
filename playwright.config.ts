@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { WEB_PORT, API_PORT, DB_PORT, BASE_URL, COMPOSE_PROJECT_NAME } from './e2e/env';
+import { WEB_PORT, API_PORT, DB_PORT, BASE_URL, COMPOSE_PROJECT_NAME, EXTERNAL_URL } from './e2e/env';
 
 export default defineConfig({
   testDir: './e2e',
@@ -31,6 +31,9 @@ export default defineConfig({
     // along in a headed browser.
     launchOptions: {
       slowMo: process.env.E2E_SLOWMO ? Number(process.env.E2E_SLOWMO) : undefined,
+      // For a machine whose installed browser is not the build this Playwright
+      // version would download, such as a cloud session.
+      executablePath: process.env.E2E_CHROMIUM || undefined,
     },
   },
 
@@ -41,7 +44,10 @@ export default defineConfig({
   // Under DISABLE_AUTH every request resolves to the same fixed dev user and
   // Account, so the Shopping List is a single shared resource across the
   // whole run - see e2e/shopping-list.spec.ts for how that's handled.
-  webServer: {
+  //
+  // E2E_EXTERNAL_URL means the stack is already running and is not ours to
+  // start - see e2e/env.ts.
+  webServer: EXTERNAL_URL ? undefined : {
     command: 'npm run dev:full',
     url: `${BASE_URL}/recipes`,
     reuseExistingServer: !process.env.CI,

@@ -16,14 +16,14 @@ A backend-only spec (no UI surface at all) can rely on metadata alone — don't 
 
 ## Where captured files live
 
-Commit screenshots/recordings to the branch under `specs/evidence/<spec-slug>/` (create it if it doesn't exist). They need to be part of the same branch/commit as the PR, not left uncommitted or stored outside the repo — GitHub only renders a PR body's relative-path images when they resolve against a real file in that branch.
+Commit screenshots/recordings to the branch under `verifications/<spec-slug>/` (create it if it doesn't exist), beside the `checks.md` that `scripts/verify.sh <spec-slug>` writes and an `evidence.md` saying what each one proves. [`verifications/README.md`](../../../verifications/README.md) describes the folder; evidence from before it existed is in `specs/evidence/`. They need to be part of the same branch/commit as the PR, not left uncommitted or stored outside the repo — GitHub only renders a PR body's relative-path images when they resolve against a real file in that branch.
 
 ## Embedding in the PR body
 
 `gh pr create` has no image-upload step of its own.
 
 **Do not use a relative markdown image link** (e.g.
-`![...](../specs/evidence/unit-normalisation/list-after-regen.png)`) while the
+`![...](../verifications/unit-normalisation/list-after-regen.png)`) while the
 PR is still open. A PR/issue body isn't tied to any specific commit, so
 GitHub resolves relative links in it against the repository's **default
 branch** (`master`), not the PR's head branch — not the "current file"
@@ -38,7 +38,7 @@ Instead, reference the file via an absolute `raw.githubusercontent.com` URL
 pinned to the commit SHA that has the evidence committed:
 
 ```markdown
-![Shopping list after regeneration](https://raw.githubusercontent.com/<owner>/<repo>/<commit-sha>/specs/evidence/unit-normalisation/list-after-regen.png)
+![Shopping list after regeneration](https://raw.githubusercontent.com/<owner>/<repo>/<commit-sha>/verifications/unit-normalisation/list-after-regen.png)
 ```
 
 Get the SHA with `git rev-parse HEAD` right after committing the evidence

@@ -40,7 +40,7 @@ Completion criterion: every spec requirement mapped to exactly one Session; user
 Take the first Session not marked `done`.
 
 1. **Implement** — write the code for that Session's scope only. Don't reach into a later Session's work even if it'd be convenient now; that's what the next Session is for.
-2. **Test gate** — run this repo's relevant test suite (see `CLAUDE.md`'s "How to run and test the app") for what the Session touched, then invoke the `verify` skill to exercise the change end-to-end. Loop fixes until both are green.
+2. **Test gate** — run this repo's relevant test suite (see `CLAUDE.md`'s "How to run and test the app") for what the Session touched, then invoke the `verify-big-shop` skill to exercise the change end-to-end. Loop fixes until both are green.
 3. **Review gate** — invoke the `code-review` skill, passing the commit the Session branched from (the previous Session's commit, or the branch point for Session 1) as the fixed point. Fix every `CONFIRMED` finding. Anything you disagree with or defer instead, say so to the user explicitly and record the outcome — don't silently drop it.
 4. **Commit** the Session's work, message naming the Session.
 5. **Checkpoint** — update the state file: this Session's `status: done`, its commit SHA, a one-line summary, the test/review outcome, and the overall `status: in-progress` (it starts `planned` and only becomes `in-progress` once a Session actually lands). Write it to disk before moving on — this is what makes the run resumable if the conversation ends right here.
@@ -57,7 +57,7 @@ Any Session still `pending` → back to step 3. Every Session `done` → step 5.
 
 **A completed spec always ends in a PR** — never in "committed on the branch, tell me when you want it raised". See CLAUDE.md's "Shipping work: pull requests" for the repo-wide rules; this step is the implement-specific version of them.
 
-See [EVIDENCE.md](./EVIDENCE.md) for what counts as evidence and how to capture it — the rest of this skill doesn't need that detail, this one step does. **If any Session touched a user-visible surface, screenshots are required, not optional**: capture the golden path the spec describes, in the running app. Only a spec with no visible surface at all ships on metadata alone.
+See [EVIDENCE.md](./EVIDENCE.md) for what counts as evidence and how to capture it — the rest of this skill doesn't need that detail, this one step does. **If any Session touched a user-visible surface, screenshots are required, not optional**: capture the golden path the spec describes, in the running app. Everything captured, with the results of a full `scripts/verify.sh <spec-slug>` run, is committed to `verifications/<spec-slug>/`. Only a spec with no visible surface at all ships on metadata alone.
 
 Push the branch, then `gh pr create` with a body containing: a summary of what the spec asked for and what shipped, a Session-by-session checklist, the gathered evidence, and links to any [Notion board](https://app.notion.com/p/87fae8a2ed054f2c874201e827639bd8) rows opened along the way. Anything noticed but not fixed during the run becomes a `backlog` row on the board — never a note in the PR body alone, and never an addition to the frozen `follow-ups.md`.
 

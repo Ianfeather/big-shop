@@ -4,14 +4,15 @@ import Layout, { MainContent } from '@components/layout'
 import PageHeading from '@components/page-heading';
 import styles from './index.module.css';
 import { useRouter } from 'next/router';
-import { ChangeEvent, useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Button from '@components/button';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import PhotoIcon from '@components/svg/photo';
-import { nextApiPost, nextApiPostFormData, nextApiGet } from '../../lib/api-client';
-import { queryKeys } from '../../lib/query-keys';
-import { resizeImage } from '../../lib/resize-image';
+import Message from '@components/message';
+import PhotoButton from '@components/photo-button';
+import SourceTabs from '@components/source-tabs';
+import { useMutation } from '@tanstack/react-query';
+import { nextApiPost } from '../../lib/api-client';
 import useAuth from '@hooks/use-auth';
+import usePhotoImport from '@hooks/use-photo-import';
 import type { Recipe as RecipeModel } from '../../types/models';
 
 const SOURCE_TABS: { id: 'url' | 'camera' | 'manual'; label: string }[] = [
@@ -105,27 +106,20 @@ const NewRecipe = () => {
   // Manually to tidy up a fetched recipe without that changing where it came
   // from, so the currently-selected tab is not the answer.
   const [parsedSource, setParsedSource] = useState<'url' | 'photo' | null>(null);
-  const [processingJob, setProcessingJob] = useState<{ jobId: string } | null>(null);
   const [urlValue, setUrlValue] = useState('');
   const [urlFetched, setUrlFetched] = useState('');
-  const imageInput = useRef<HTMLInputElement>(null);
   const { getAccessTokenSilently } = useAuth();
 
+  const showError = (error: string, details: string) => {
+    setAPIError(error);
+    setErrorDetails(details);
+  };
+
   // Both import routes read the canonical Ingredient/Unit names from the
-  // database themselves, and /api/recipe-image additionally requires the token
-  // to authenticate the caller (lib/authenticate.ts) - it runs an OpenAI
-  // extraction and stores the result, neither of which is on offer to an
-  // anonymous request. Both are extraction only - they write no Big Shop
+  // database themselves. Both are extraction only - they write no Big Shop
   // state, so neither invalidates anything. The Ingredients and Units an
   // import introduces are created when the Recipe is saved, and it is
   // Form.tsx's save that invalidates for them.
-  const uploadImageMutation = useMutation({
-    mutationFn: async (formData: FormData) => {
-      const token = await getAccessTokenSilently();
-      return nextApiPostFormData<{ jobId: string }>('/api/recipe-image', formData, token);
-    }
-  });
-
   const parseUrlMutation = useMutation({
     mutationFn: async (payload: { url: string }) => {
       const token = await getAccessTokenSilently();
@@ -133,88 +127,22 @@ const NewRecipe = () => {
     }
   });
 
-  // Poll for job status - refetchInterval stops itself once the job settles
-  // (completed/failed), and `enabled` (via queryKey) stops it the moment
-  // processingJob is cleared below, so there's no manual setInterval/cleanup
-  // to manage the way there was with use-http.
-  const jobStatusQuery = useQuery<ImageJobStatus>({
-    queryKey: queryKeys.recipeImageJob(processingJob?.jobId),
-    enabled: !!processingJob,
-    // Every poll carries the token: the route resolves it to an Account and
-    // hands back only that Account's job.
-    queryFn: async () => {
-      const token = await getAccessTokenSilently();
-      return nextApiGet<ImageJobStatus>(`/api/recipe-image?jobId=${processingJob!.jobId}`, token);
+  const { importPhoto, importing } = usePhotoImport<ImageJobStatus['result']>({
+    onStart: () => {
+      setAPIError(null);
+      setErrorDetails(null);
+      setParsedRecipe(null);
+      setParsedSource(null);
     },
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      return status === 'completed' || status === 'failed' ? false : 2000;
-    }
-  });
-
-  // Drives the Photo Import job to a terminal state. TanStack Query v5 removed
-  // useQuery's onSuccess/onError, so reacting to polled data in an effect is
-  // the supported shape for this - there is no callback to move it into, and
-  // the transition genuinely is "external system changed, mirror it into
-  // state". Runs at most twice per import (completed or failed), not per poll.
-  // (follow-ups.md #32)
-  /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => {
-    const job = jobStatusQuery.data;
-    if (!job) return;
-
-    if (job.status === 'completed') {
-      setProcessingJob(null);
+    onInvalidFile: () => showError('Invalid file type', 'Please select an image file (JPEG, PNG, etc.).'),
+    onUploadError: () => showError('Failed to process image', 'An unexpected error occurred. Please try again.'),
+    onFailed: (job) => showError('Processing failed', job.error || 'An error occurred while processing the image.'),
+    onCompleted: (job) => {
       const { name, ingredients, method, tags, serves } = job.result || {};
       setParsedRecipe({ name, ingredients: normalizeParsedIngredients(ingredients), method, tags, serves });
       setParsedSource('photo');
-    } else if (job.status === 'failed') {
-      setProcessingJob(null);
-      setAPIError('Processing failed');
-      setErrorDetails(job.error || 'An error occurred while processing the image.');
     }
-  }, [jobStatusQuery.data]);
-  /* eslint-enable react-hooks/set-state-in-effect */
-
-  const handleImageClick = () => {
-    imageInput.current?.click();
-  }
-
-  const handleImageChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) {
-      return;
-    }
-
-    // Reset error states
-    setAPIError(null);
-    setErrorDetails(null);
-    setParsedRecipe(null);
-    setParsedSource(null);
-
-    // Validate file type
-    if (!file.type.startsWith('image/')) {
-      setAPIError('Invalid file type');
-      setErrorDetails('Please select an image file (JPEG, PNG, etc.).');
-      return;
-    }
-
-    try {
-      // Resize the image if it's too large
-      const resizedBlob = await resizeImage(file);
-
-      const formData = new FormData();
-      formData.append('image', resizedBlob, file.name);
-
-      const { jobId } = await uploadImageMutation.mutateAsync(formData);
-
-      // Start polling for the job
-      setProcessingJob({ jobId });
-    } catch {
-      setAPIError('Failed to process image');
-      setErrorDetails('An unexpected error occurred. Please try again.');
-    }
-  };
+  });
 
   const fetchFromUrl = async (rawUrl: string) => {
     const trimmed = (rawUrl || '').trim();
@@ -256,20 +184,7 @@ const NewRecipe = () => {
           {title}
         </PageHeading>
 
-        <div className={styles.sourceTabs}>
-          {
-            SOURCE_TABS.map(tab => (
-              <button
-                key={tab.id}
-                type="button"
-                className={`${styles.sourceTab} ${activeTab === tab.id ? styles.sourceTabActive : ''}`}
-                onClick={() => setActiveTab(tab.id)}
-              >
-                {tab.label}
-              </button>
-            ))
-          }
-        </div>
+        <SourceTabs tabs={SOURCE_TABS} selected={activeTab} onSelect={setActiveTab} className={styles.sourceTabs} />
 
         { activeTab === 'url' && (
           <div className={styles.sourceSection}>
@@ -287,7 +202,7 @@ const NewRecipe = () => {
               />
               <Button style="primary" disabled={parseUrlMutation.isPending} onClick={(e) => { e.preventDefault(); fetchFromUrl(urlValue); }}>
                 Fetch
-                { parseUrlMutation.isPending && <Spinner className={styles.loadingIngredients}>Fetching...</Spinner>}
+                { parseUrlMutation.isPending && <Spinner /> }
               </Button>
             </div>
           </div>
@@ -295,29 +210,11 @@ const NewRecipe = () => {
 
         { activeTab === 'camera' && (
           <div className={styles.sourceSection}>
-            <input
-              type="file"
-              id="imageInput"
-              accept="image/*"
-              capture="environment"
-              ref={imageInput}
-              className={styles.fileInput}
-              onChange={handleImageChange}
-            />
-            <Button style="primary" disabled={uploadImageMutation.isPending || !!processingJob} onClick={handleImageClick}>
-              <PhotoIcon className={styles.photoIcon} />
-              Take or upload a photo
-              { (uploadImageMutation.isPending || processingJob) && <Spinner className={styles.loadingIngredients}>Processing image...</Spinner>}
-            </Button>
+            <PhotoButton label="Take or upload a photo" onPhoto={importPhoto} importing={importing} />
           </div>
         )}
 
-        { APIError && (
-          <div className={styles.errorContainer}>
-            <p className={styles.error}>{APIError}</p>
-            { errorDetails && <p className={styles.errorDetails}>{errorDetails}</p> }
-          </div>
-        )}
+        { APIError && <Message status="error" message={APIError} details={errorDetails} /> }
 
         { (activeTab === 'manual' || parsedRecipe) && (
           // `importSource` is how this Recipe arrived, for the analytics event

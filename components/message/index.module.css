@@ -9,3 +9,8 @@
     background-color: var(--color-danger-soft);
     border-color: var(--color-danger-border);
 }
+
+.details {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-sm);
+}

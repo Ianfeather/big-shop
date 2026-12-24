@@ -1,13 +1,13 @@
-import { ChangeEvent, useEffect, useRef, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import Button from '@components/button';
 import Message from '@components/message';
+import PhotoButton from '@components/photo-button';
 import Spinner from '@components/recipe-form/spinner';
-import PhotoIcon from '@components/svg/photo';
+import SourceTabs from '@components/source-tabs';
 import useAuth from '@hooks/use-auth';
-import { nextApiGet, nextApiPost, nextApiPostFormData } from '../../lib/api-client';
-import { queryKeys } from '../../lib/query-keys';
-import { resizeImage } from '../../lib/resize-image';
+import usePhotoImport from '@hooks/use-photo-import';
+import { nextApiPost } from '../../lib/api-client';
 import styles from './index.module.css';
 
 interface MethodImportProps {
@@ -21,13 +21,12 @@ interface MethodImportProps {
   defaultOpen?: boolean;
 }
 
-interface MethodJobStatus {
-  status: 'completed' | 'failed' | 'processing';
-  result?: { method?: string };
-  error?: string;
-}
-
 type Source = 'url' | 'photo';
+
+const SOURCE_TABS: { id: Source; label: string }[] = [
+  { id: 'url', label: 'From a link' },
+  { id: 'photo', label: 'From a photo' },
+];
 
 // Fills in a Recipe's Method on its own, from the page it came from or from a
 // photograph of the cookbook it came out of.
@@ -49,8 +48,6 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
   // here for the cook to accept or throw away rather than applied.
   const [offered, setOffered] = useState<string | null>(null);
   const [applied, setApplied] = useState(false);
-  const [job, setJob] = useState<{ jobId: string } | null>(null);
-  const imageInput = useRef<HTMLInputElement>(null);
   const { getAccessTokenSilently } = useAuth();
 
   // Read at the moment an extraction lands rather than closed over when it was
@@ -66,29 +63,6 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
     mutationFn: async (payload: { url: string }) => {
       const token = await getAccessTokenSilently();
       return nextApiPost<{ method: string }>('/api/parse-method-url', payload, token);
-    }
-  });
-
-  const uploadImageMutation = useMutation({
-    mutationFn: async (formData: FormData) => {
-      const token = await getAccessTokenSilently();
-      return nextApiPostFormData<{ jobId: string }>('/api/recipe-image', formData, token);
-    }
-  });
-
-  // Same shape as Add New Recipe's photo import: the upload hands back a job id
-  // and the job is polled until it settles. refetchInterval stops itself on a
-  // terminal status, and `enabled` stops it the moment the job is cleared.
-  const jobStatusQuery = useQuery<MethodJobStatus>({
-    queryKey: queryKeys.recipeImageJob(job?.jobId),
-    enabled: !!job,
-    queryFn: async () => {
-      const token = await getAccessTokenSilently();
-      return nextApiGet<MethodJobStatus>(`/api/recipe-image?jobId=${job!.jobId}`, token);
-    },
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      return status === 'completed' || status === 'failed' ? false : 2000;
     }
   });
 
@@ -109,24 +83,20 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
     setSource(null);
   };
 
-  // Drives the photo job to a terminal state. TanStack Query v5 has no
-  // onSuccess/onError on useQuery, so mirroring polled data into state in an
-  // effect is the supported shape - it runs at most once per import.
-  // (follow-ups.md #32)
-  /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => {
-    const settled = jobStatusQuery.data;
-    if (!settled) return;
+  const reset = () => {
+    setError(null);
+    setApplied(false);
+    setOffered(null);
+  };
 
-    if (settled.status === 'completed') {
-      setJob(null);
-      deliver(settled.result?.method || '');
-    } else if (settled.status === 'failed') {
-      setJob(null);
-      setError(settled.error || 'Could not read a method from that photo. Try again, or type it in below.');
-    }
-  }, [jobStatusQuery.data]); // eslint-disable-line react-hooks/exhaustive-deps
-  /* eslint-enable react-hooks/set-state-in-effect */
+  const { importPhoto, importing } = usePhotoImport<{ method?: string }>({
+    mode: 'method',
+    onStart: reset,
+    onInvalidFile: () => setError('Please choose an image file (JPEG, PNG, etc).'),
+    onUploadError: (err) => setError(err instanceof Error ? err.message : 'Could not upload that photo. Please try again.'),
+    onFailed: (job) => setError(job.error || 'Could not read a method from that photo. Try again, or type it in below.'),
+    onCompleted: (job) => deliver(job.result?.method || '')
+  });
 
   const fetchFromUrl = async (rawUrl: string) => {
     const trimmed = (rawUrl || '').trim();
@@ -140,9 +110,7 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
       return;
     }
 
-    setError(null);
-    setApplied(false);
-    setOffered(null);
+    reset();
 
     try {
       const { method } = await parseUrlMutation.mutateAsync({ url: parsedUrl.href });
@@ -152,36 +120,7 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
     }
   };
 
-  const handleImageChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    setError(null);
-    setApplied(false);
-    setOffered(null);
-
-    if (!file.type.startsWith('image/')) {
-      setError('Please choose an image file (JPEG, PNG, etc).');
-      return;
-    }
-
-    try {
-      const resized = await resizeImage(file);
-      const formData = new FormData();
-      formData.append('image', resized, file.name);
-      // What makes this a Method Import rather than a whole-recipe one - the
-      // route reads only the instructions off the page and the job's result
-      // carries nothing else.
-      formData.append('mode', 'method');
-
-      const { jobId } = await uploadImageMutation.mutateAsync(formData);
-      setJob({ jobId });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not upload that photo. Please try again.');
-    }
-  };
-
-  const working = parseUrlMutation.isPending || uploadImageMutation.isPending || !!job;
+  const working = parseUrlMutation.isPending || importing;
 
   return (
     <div className={styles.panel}>
@@ -190,22 +129,12 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
         <span className={styles.hint}>Read it off the original page, or photograph the page of the book.</span>
       </div>
 
-      <div className={styles.sources}>
-        <button
-          type="button"
-          className={`${styles.sourceTab} ${source === 'url' ? styles.sourceTabActive : ''}`}
-          onClick={() => { setSource('url'); setError(null); }}
-        >
-          From a link
-        </button>
-        <button
-          type="button"
-          className={`${styles.sourceTab} ${source === 'photo' ? styles.sourceTabActive : ''}`}
-          onClick={() => { setSource('photo'); setError(null); }}
-        >
-          From a photo
-        </button>
-      </div>
+      <SourceTabs
+        tabs={SOURCE_TABS}
+        selected={source}
+        onSelect={(id) => { setSource(id); setError(null); }}
+        className={styles.sources}
+      />
 
       { source === 'url' && (
         <div className={styles.sourceSection}>
@@ -235,20 +164,7 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
 
       { source === 'photo' && (
         <div className={styles.sourceSection}>
-          <input
-            type="file"
-            id="method-image-input"
-            accept="image/*"
-            capture="environment"
-            ref={imageInput}
-            className={styles.fileInput}
-            onChange={handleImageChange}
-          />
-          <Button style="primary" disabled={working} onClick={(e) => { e.preventDefault(); imageInput.current?.click(); }}>
-            <PhotoIcon className={styles.photoIcon} />
-            Photograph the method
-            { (uploadImageMutation.isPending || job) && <Spinner /> }
-          </Button>
+          <PhotoButton label="Photograph the method" onPhoto={importPhoto} importing={importing} disabled={working} />
           <p className={styles.hint}>Fit the whole set of instructions in the frame - the ingredient list can be left out.</p>
         </div>
       )}

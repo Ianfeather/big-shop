@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/router'
 import Button from '@components/button';
 import Message from '@components/message';
+import { MIN_PEOPLE, MAX_PEOPLE } from '@components/people-stepper';
 import MethodImport from '@components/method-import';
 import Spinner from './spinner';
 import useUnits from '@hooks/use-units';
@@ -31,6 +32,9 @@ interface FormRecipe {
   method: string;
   ingredients: Ingredient[];
   tags: string[];
+  // How many people the quantities feed. Undefined while the box is empty, which
+  // the API reads as "not given": 2 for a new Recipe, unchanged for an edit.
+  serves?: number;
   // Whether this Recipe is published for any Account to copy (CONTEXT.md's
   // Featured Recipe). Optional, and the undefined case is load-bearing: the API
   // reads a missing `featured` as "no opinion, leave it as it is", so a form
@@ -66,6 +70,10 @@ interface ParseTextResult {
   error?: string;
 }
 
+// What a Recipe is taken to serve until somebody says otherwise - the same
+// number as the API's defaultServes.
+const DEFAULT_SERVES = 2;
+
 // initialRecipe's tags/ingredients can be null (see Recipe's OpenAPI schema)
 // - bareRecipe's [] is the fallback, same as every other field's fallback.
 function normalizeInitialRecipe(initialRecipe: Partial<RecipeModel>, bareRecipe: FormRecipe): FormRecipe {
@@ -74,11 +82,12 @@ function normalizeInitialRecipe(initialRecipe: Partial<RecipeModel>, bareRecipe:
     ...initialRecipe,
     ingredients: (initialRecipe.ingredients ?? bareRecipe.ingredients) as Ingredient[],
     tags: (initialRecipe.tags ?? bareRecipe.tags) as string[],
+    serves: initialRecipe.serves ?? bareRecipe.serves,
   };
 }
 
 export default function Form({initialRecipe = {}, mode = 'new', focusSection, importSource = 'manual'}: FormProps) {
-  const bareRecipe: FormRecipe = { name: '', remoteUrl: '', notes: '', method: '', ingredients: [], tags: []};
+  const bareRecipe: FormRecipe = { name: '', remoteUrl: '', notes: '', method: '', ingredients: [], tags: [], serves: DEFAULT_SERVES};
 
   let useInitialRecipe = Object.keys(initialRecipe).length > 0;
   let [recipe, setRecipe] = useState<FormRecipe>(useInitialRecipe ? normalizeInitialRecipe(initialRecipe, bareRecipe) : bareRecipe);
@@ -245,6 +254,11 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
     setRecipe(updatedRecipe)
   }
 
+  function updateServes(value: string) {
+    const serves = parseInt(value, 10);
+    updateRecipe('serves', serves >= MIN_PEOPLE ? Math.min(serves, MAX_PEOPLE) : undefined);
+  }
+
   function updateRecipeTags(value: string) {
     const exists = recipe.tags.includes(value);
     let newTags: string[];
@@ -340,6 +354,11 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
           <div className={styles.group}>
             <label htmlFor="recipe-remote-url">Link to the original recipe</label>
             <input placeholder="https://" value={recipe.remoteUrl} autoComplete="off" type="text" id="recipe-remote-url" onChange={(e) => updateRecipe('remoteUrl', e.target.value)}/>
+          </div>
+          <div className={`${styles.group} ${styles.serves}`}>
+            <label htmlFor="recipe-serves">Serves</label>
+            <input type="number" inputMode="numeric" min={MIN_PEOPLE} max={MAX_PEOPLE} value={recipe.serves ?? ''} autoComplete="off" id="recipe-serves" aria-describedby="recipe-serves-hint" onChange={(e) => updateServes(e.target.value)}/>
+            <p id="recipe-serves-hint" className={styles.hint}>How many people the ingredient quantities feed. The shopping list scales from this.</p>
           </div>
         </div>
 

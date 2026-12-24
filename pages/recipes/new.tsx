@@ -35,12 +35,13 @@ interface ParseUrlResult {
   ingredients?: ParsedIngredient[];
   method?: string;
   tags?: string[];
+  serves?: number;
   error?: string;
 }
 
 interface ImageJobStatus {
   status: 'completed' | 'failed' | 'processing';
-  result?: { name?: string; ingredients?: ParsedIngredient[]; method?: string; tags?: string[] };
+  result?: { name?: string; ingredients?: ParsedIngredient[]; method?: string; tags?: string[]; serves?: number };
   error?: string;
 }
 
@@ -164,8 +165,8 @@ const NewRecipe = () => {
 
     if (job.status === 'completed') {
       setProcessingJob(null);
-      const { name, ingredients, method, tags } = job.result || {};
-      setParsedRecipe({ name, ingredients: normalizeParsedIngredients(ingredients), method, tags });
+      const { name, ingredients, method, tags, serves } = job.result || {};
+      setParsedRecipe({ name, ingredients: normalizeParsedIngredients(ingredients), method, tags, serves });
       setParsedSource('photo');
     } else if (job.status === 'failed') {
       setProcessingJob(null);
@@ -238,7 +239,8 @@ const NewRecipe = () => {
         ingredients: normalizeParsedIngredients(result.ingredients),
         method: result.method || '',
         remoteUrl: parsedUrl.href,
-        tags: result.tags || []
+        tags: result.tags || [],
+        serves: result.serves
       });
       setParsedSource('url');
     } catch (err) {

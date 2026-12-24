@@ -150,4 +150,19 @@ describe('extractRecipe', () => {
     // it would put a dead field in every save payload.
     expect(ingredients[1]).not.toHaveProperty('pantryStaple');
   });
+
+  it.each([
+    ['a number of people', 4, 4],
+    ['nothing stated', null, undefined],
+    // The API refuses these, and with them the whole save.
+    ['nobody', 0, undefined],
+    ['more than the API accepts', 120, undefined]
+  ])('carries how many the recipe serves: %s', async (_label, serves, expected) => {
+    respondWith({ ingredients: [], serves });
+
+    const recipe = await extractRecipe({ input: htmlToInput('<html><body>Serves 4</body></html>') });
+
+    expect(recipe.serves).toBe(expected);
+    expect('serves' in recipe).toBe(expected !== undefined);
+  });
 });

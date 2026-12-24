@@ -36,6 +36,7 @@ function parsedRecipe(name: string, ingredientName: string) {
     name,
     method: 'Combine everything and cook until done.',
     tags: [],
+    serves: 5,
     ingredients: [
       {
         name: ingredientName,
@@ -117,12 +118,14 @@ test.describe('recipe import', () => {
 
     // The form is populated from the parsed result before anything is saved.
     await expect(page.getByLabel('Recipe Name')).toHaveValue(recipeName);
+    await expect(page.getByLabel('Serves')).toHaveValue('5');
     await expect(page.getByText(ingredientName)).toBeVisible();
 
     await page.getByRole('button', { name: 'Save Recipe' }).click();
     await expect(page).toHaveURL(/\/recipes\/\d+$/);
 
     expectClassificationInPayload(payloads, ingredientName);
+    expect(payloads.at(-1).serves).toBe(5);
     await deleteRecipeByName(request, recipeName);
   });
 
@@ -151,12 +154,14 @@ test.describe('recipe import', () => {
     await page.setInputFiles('input[type="file"]', 'specs/evidence/sidebar-alignment/after.png');
 
     await expect(page.getByLabel('Recipe Name')).toHaveValue(recipeName, { timeout: 15_000 });
+    await expect(page.getByLabel('Serves')).toHaveValue('5');
     await expect(page.getByText(ingredientName)).toBeVisible();
 
     await page.getByRole('button', { name: 'Save Recipe' }).click();
     await expect(page).toHaveURL(/\/recipes\/\d+$/);
 
     expectClassificationInPayload(payloads, ingredientName);
+    expect(payloads.at(-1).serves).toBe(5);
     await deleteRecipeByName(request, recipeName);
   });
 

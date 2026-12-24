@@ -16,6 +16,7 @@ type Recipe = {
   method?: string;
   ingredients?: { name: string; quantity: string; unit: string }[];
   tags?: string[];
+  serves?: number;
 };
 
 export async function createRecipe(request: APIRequestContext, recipe: Recipe): Promise<number> {

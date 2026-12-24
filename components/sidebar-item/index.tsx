@@ -1,4 +1,4 @@
-import { ChangeEventHandler, CSSProperties } from 'react';
+import { ChangeEventHandler, CSSProperties, ReactNode } from 'react';
 import icons from '@components/svg';
 import { getTagMeta } from '@components/tag-pill/tag-meta';
 import styles from './index.module.css';
@@ -13,9 +13,12 @@ interface ListItemProps {
   checked?: boolean;
   onClick?: ChangeEventHandler<HTMLInputElement>;
   variant?: 'panel' | 'chip';
+  // A control of its own at the end of the row. Outside the label, so using it
+  // does not also tick the row.
+  action?: ReactNode;
 }
 
-const ListItem = ({ id, name, tags = [], checked = false, onClick, variant = 'panel' }: ListItemProps) => {
+const ListItem = ({ id, name, tags = [], checked = false, onClick, variant = 'panel', action }: ListItemProps) => {
   const domId = String(id);
   const className = `${styles.listItem} ${styles[variant]} ${checked ? styles.checked : ''}`;
   return (
@@ -42,6 +45,7 @@ const ListItem = ({ id, name, tags = [], checked = false, onClick, variant = 'pa
         }
         <input type="checkbox" id={domId} className={styles.hidden} onChange={onClick}/>
       </label>
+      {action}
     </li>
   );
 };

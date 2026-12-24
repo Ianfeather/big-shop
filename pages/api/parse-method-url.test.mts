@@ -95,6 +95,21 @@ describe('parse-method-url handler', () => {
     expect(res.json).toHaveBeenCalledWith({ method: '1. Beat the eggs\n2. Fry them' });
   });
 
+  // The pasted link is not a youtube.com one; only the URL the redirect ended at is.
+  it('reads the description of a YouTube video reached through a youtu.be link', async () => {
+    const player = JSON.stringify({ videoDetails: { title: 'Pancakes', shortDescription: '2 eggs, fried' } });
+    (fetch as unknown as Mock).mockResolvedValue({
+      url: 'https://www.youtube.com/watch?v=abc&feature=youtu.be',
+      text: async () => `<script>var ytInitialPlayerResponse = ${player};</script>`
+    });
+    mockedExtractMethod.mockResolvedValue({ method: '1. Fry' });
+
+    await handler(mockReq({ method: 'POST', body: { url: 'https://youtu.be/abc' } }), mockRes());
+
+    const [{ input }] = mockedExtractMethod.mock.calls[0];
+    expect(input.text).toBe('Name: Pancakes\n2 eggs, fried');
+  });
+
   // The whole-recipe route hands back a name and tags too. This one must not:
   // the Recipe being filled in already has both, and the cook did not ask for
   // them to be reconsidered.

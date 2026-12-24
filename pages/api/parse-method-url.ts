@@ -42,8 +42,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   }
 
   try {
-    const html = await (await fetch(url)).text();
-    const { method } = await extractMethod({ input: htmlToInput(html) });
+    const page = await fetch(url);
+    const html = await page.text();
+    const { method } = await extractMethod({ input: htmlToInput(html, page.url) });
 
     // Same reasoning as follow-ups.md #40: silently handing back an empty
     // string looks like the page had no method, rather than like this app

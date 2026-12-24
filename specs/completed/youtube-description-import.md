@@ -1,5 +1,16 @@
 # URL Import: read the recipe out of a YouTube description
 
+> **As built, this differs from the spec below in two ways.**
+>
+> - **It also reads `ytInitialData`.** The spec relies on
+>   `ytInitialPlayerResponse` alone. Fetched from a cloud server, YouTube returned
+>   that object without `videoDetails` (`LOGIN_REQUIRED`, "Sign in to confirm
+>   you're not a bot"), while the same response still carried the whole
+>   description in `ytInitialData`. The player copy is tried first, then that one.
+> - **The description is not trimmed.** Either proposed trim can remove an
+>   ingredient: a rule can underline a heading, and an ingredient can be a
+>   `Label: <affiliate url>` line. The spec allows shipping without it.
+
 Pasting a cooking video's URL into **URL Import** fails, every time, on every
 video. The recipe is usually right there in the description; the extractor never
 sees a character of it.

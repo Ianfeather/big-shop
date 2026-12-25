@@ -94,6 +94,28 @@ func TestEditReplacesLinesAndTags(t *testing.T) {
 		got.Ingredients[0].Department != want[0].Department || got.Ingredients[1].Unit != want[1].Unit {
 		t.Errorf("ingredients = %+v, want %+v", got.Ingredients, want)
 	}
+
+	got.Tags = nil
+	if err := EditRecipe(ctx, *got, seedCaller(db), db); err != nil {
+		t.Fatalf("EditRecipe() error = %v", err)
+	}
+	wantCount(t, db, 0, "recipe_tag", "recipe_id = ?", id)
+}
+
+// DeleteRecipe checks the owner first, so this is the second line of defence.
+func TestDeleteRecipeDataIsScopedToTheAccount(t *testing.T) {
+	db := dbtest.New(t)
+	id := mustAddRecipe(t, db, seedCaller(db), stew())
+	stranger := dbtest.AddPerson(t, db, "stranger")
+
+	for _, ids := range [][]int{{id}, nil} {
+		if err := deleteRecipeData(context.Background(), db, stranger.AccountID, ids); err != nil {
+			t.Fatalf("deleteRecipeData(%v) error = %v", ids, err)
+		}
+		wantCount(t, db, 1, "recipe", "id = ?", id)
+		wantCount(t, db, 1, "part", "recipe_id = ?", id)
+		wantCount(t, db, 2, "recipe_tag", "recipe_id = ?", id)
+	}
 }
 
 func TestServes(t *testing.T) {
@@ -161,7 +183,7 @@ func TestClassificationFillsGapsAndNeverOverwritesAPerson(t *testing.T) {
 		return common.Ingredient{
 			Name: name, Quantity: "1", Unit: "gram",
 			BaseUnit: "millilitre", DisplayUnit: &asCount, PantryStaple: true,
-			UnitSizes: map[string]float64{"tin": 123},
+			UnitSizes: map[string]float64{"tin": 123, "clove": 5},
 		}
 	}
 
@@ -170,6 +192,10 @@ func TestClassificationFillsGapsAndNeverOverwritesAPerson(t *testing.T) {
 		// Chopped Tomatoes is curated in the seed: gram, shown in tins of 400.
 		Ingredients: []common.Ingredient{proposal("Passata"), proposal("Chopped Tomatoes")},
 	})
+	// The first proposal stands, whatever a later one says.
+	second := proposal("Passata")
+	second.BaseUnit, second.UnitSizes = "gram", map[string]float64{"tin": 999}
+	mustAddRecipe(t, db, seedCaller(db), common.Recipe{Name: "Again", Ingredients: []common.Ingredient{second}})
 
 	units, err := GetUnitCatalog(context.Background(), db)
 	if err != nil {
@@ -185,7 +211,7 @@ func TestClassificationFillsGapsAndNeverOverwritesAPerson(t *testing.T) {
 		t.Errorf("the new ingredient was not classified: %+v", passata)
 	}
 	if tomatoes.BaseUnit == "millilitre" || tomatoes.DisplayUnit != "tin" ||
-		tomatoes.PantryStaple || tomatoes.UnitSizes["tin"] != 400 {
+		tomatoes.PantryStaple || tomatoes.UnitSizes["tin"] != 400 || tomatoes.UnitSizes["clove"] != 0 {
 		t.Errorf("the curated ingredient was overwritten: %+v", tomatoes)
 	}
 }

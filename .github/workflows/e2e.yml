@@ -4,6 +4,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A new push to a pull request replaces the run for the old one.
+concurrency:
+  group: e2e-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   e2e:
     runs-on: ubuntu-latest
@@ -11,29 +16,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
+      - uses: ./.github/actions/tidb
+      - uses: ./.github/actions/node
+      - uses: ./.github/actions/go
 
-      # @netlify/plugin-nextjs is a devDependency only so netlify.toml's plugin
-      # entry resolves during Netlify's own deploy build. Plain `npm ci` is
-      # fine: the --ignore-scripts workaround this step used to carry was for
-      # the v4 runtime's bundled @netlify/esbuild, which v5 does not depend on.
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-
-      # playwright.config.ts's webServer runs `npm run dev:full`, which
-      # brings up MySQL + the Go API via docker compose (on the ports and
-      # project name e2e/instance.cjs derives from the checkout path) and
-      # Next.js natively - the same stack `npm run test:e2e` uses locally.
-      # A runner has one checkout, so the per-worktree derivation is a no-op
-      # here; it exists for the several worktrees on a development machine.
+      # Builds the site and the API, starts them on a new TiDB, and runs the
+      # suite. The script says what it runs and why it is not `next dev`.
       - name: Run e2e tests
-        run: npm run test:e2e
+        run: ./scripts/e2e.sh
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
@@ -53,24 +43,12 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-      # Only useful signal we have when "API did not become healthy in time"
-      # fires (see follow-ups.md #21) - dumps whatever db/api logged before
-      # the stack gets torn down below. e2e-compose.sh derives the project name
-      # from e2e/instance.cjs, the same module Playwright's webServer reads, so
-      # this can't drift out of sync and target nothing.
-      - name: Dump docker compose logs
-        if: failure()
-        run: ./scripts/e2e-compose.sh logs db api > docker-compose.log 2>&1 || true
-
-      - name: Upload docker compose logs
+      # What the site, the API and TiDB printed, and both builds.
+      - name: Upload the stack's logs
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: docker-compose-logs
-          path: docker-compose.log
+          name: stack-logs
+          path: /tmp/bigshop-e2e/*.log
           retention-days: 14
           if-no-files-found: ignore
-
-      - name: Tear down docker compose stack
-        if: ${{ !cancelled() }}
-        run: npm run test:e2e:stop

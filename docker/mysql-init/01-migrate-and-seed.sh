@@ -1,8 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 
-MIGRATIONS=/migrations
-ALLOWLIST=/docker-entrypoint-initdb.d/expected-migration-errors.txt
+# Where the containers mount these. scripts/lib/test-tidb.sh runs this on the host
+# where there is a client to run it with, and points them at the checkout.
+MIGRATIONS="${MIGRATIONS:-/migrations}"
+SEED="${SEED:-/seed}"
+ALLOWLIST="${INIT:-/docker-entrypoint-initdb.d}/expected-migration-errors.txt"
 
 # Every ERROR any migration produced, normalised to "<file>:<line>:<errno>".
 ACTUAL="$(mktemp)"
@@ -143,7 +146,7 @@ for f in "$MIGRATIONS"/*.sql; do
 done
 
 echo "Applying dev seed data"
-sql bigshop < /seed/dev-seed.sql
+sql bigshop < "$SEED/dev-seed.sql"
 
 # Last, and after the ledger rows above: `ok = 1` is the assertion that this
 # replay finished, so nothing that reads it may be written afterwards. The

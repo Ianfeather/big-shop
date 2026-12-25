@@ -1,0 +1,26 @@
+name: TiDB
+description: >-
+  The TiDB server on its own, out of the image docker/test-db.compose.yml names.
+  Downloading and unpacking the image takes a runner 20 to 30 seconds, and the one
+  file the tests use comes out of a cache in a few. scripts/lib/test-tidb.sh runs it.
+
+runs:
+  using: composite
+  steps:
+    - id: server
+      uses: actions/cache@v6
+      with:
+        path: ~/.cache/tidb-server
+        key: tidb-${{ runner.os }}-${{ hashFiles('docker/test-db.compose.yml') }}
+
+    - if: steps.server.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        image="$(sed -n 's/^ *image: \(pingcap\/tidb:.*\)$/\1/p' docker/test-db.compose.yml)"
+        mkdir -p ~/.cache
+        container="$(docker create "$image")"
+        docker cp "$container:/tidb-server" ~/.cache/tidb-server
+        docker rm "$container" >/dev/null
+
+    - shell: bash
+      run: echo "TIDB_SERVER=$HOME/.cache/tidb-server" >>"$GITHUB_ENV"

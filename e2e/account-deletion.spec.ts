@@ -25,16 +25,6 @@ import { API_HOST } from './env';
 // account and a sole-member account without either being the one the rest of
 // the suite is standing on.
 test.describe('deleting your account', () => {
-  test('the control is present but does nothing until confirmed', async ({ page }) => {
-    await page.goto('/account');
-
-    const open = page.getByRole('button', { name: 'Delete your account' });
-    await expect(open).toBeVisible();
-
-    // Nothing destructive may be one click away.
-    await expect(page.getByRole('button', { name: 'Yes, delete my account' })).toBeHidden();
-  });
-
   test('confirming names the outcome that matches who is on the account', async ({ page, request }) => {
     // The branch is checked against what the API independently reports rather
     // than against a hard-coded expectation, and that matters twice over.
@@ -100,6 +90,9 @@ test.describe('deleting your account', () => {
     // a document that never went away.
     await page.evaluate(() => { (window as Window & { __pageAlive?: true }).__pageAlive = true; });
 
+    // Nothing destructive may be one click away.
+    await expect(page.getByRole('button', { name: 'Delete your account' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Yes, delete my account' })).toBeHidden();
     await page.getByRole('button', { name: 'Delete your account' }).click();
 
     try {

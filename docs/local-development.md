@@ -42,7 +42,8 @@ which cloud sessions don't have.
 
 `npm run test:e2e` fails in a cloud session because it builds the API image, and
 processes inside a container cannot reach the VM's proxy. `scripts/verify.sh e2e`
-runs the same specs against this stack.
+runs the same specs, on a production build and TiDB instead of this stack. It stops
+this one first, because the API's port is fixed.
 
 ## The API without Docker
 

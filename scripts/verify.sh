@@ -7,9 +7,12 @@
 #                                verifications/<name>/checks.md. The name says
 #                                what the change is; it defaults to the branch.
 #   scripts/verify.sh checks     everything that needs no running app
+#   scripts/verify.sh web        the half of those that needs Node
+#   scripts/verify.sh go         the half that needs Go
 #   scripts/verify.sh e2e        only the Playwright suite
 #
-# The last two are for use while working, and save no results.
+# All but the first save no results. `web` and `go` are what the two jobs in
+# .github/workflows/ci.yml run, so a check added here is in CI too.
 #
 # Checks that do not affect each other run at the same time, and all of them run
 # to the end, so one failure does not hide another. Each writes its output to
@@ -24,11 +27,11 @@ rm -f "$LOGS"/*.log "$LOGS"/*.result
 what=all
 name=""
 case "${1:-}" in
-  checks | e2e) what="$1" ;;
+  checks | web | go | e2e) what="$1" ;;
   *) name="${1:-$(git branch --show-current | sed 's|.*/||')}" ;;
 esac
 if [ "$what" = all ] && ! [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
-  echo "usage: $0 [name | checks | e2e]" >&2
+  echo "usage: $0 [name | checks | web | go | e2e]" >&2
   echo "A name may hold letters, digits, dots, dashes and underscores." >&2
   exit 2
 fi
@@ -47,30 +50,79 @@ check() {
   printf '%-4s  %-16s %4ss\n' "$outcome" "$name" "$((SECONDS - start))"
 }
 
-# --- The same checks as .github/workflows/ci.yml; keep the two in step. -------
+# --- The checks that need Node. -----------------------------------------------
 
+# A script that loses its executable bit is invisible in review, and the first
+# symptom is a deploy dying on "Permission denied" (#164). `:(glob)` stops `*`
+# matching across `/`: scripts/lib/ is sourced, so 0644 is right for it.
 scripts_executable() {
   local bad
   bad="$(git ls-files -s ':(glob)scripts/*.sh' | awk '$1 != "100755" { print $4 }')"
-  [ -z "$bad" ] || { echo "Not executable in git: $bad"; return 1; }
+  [ -z "$bad" ] || { echo "Not executable in git: $bad"; echo "Fix with: git update-index --chmod=+x <file>"; return 1; }
 }
 
+# The pinned openapi-typescript: another version's output would read as drift.
+api_types_drift() {
+  diff -u types/api.d.ts <(node_modules/.bin/openapi-typescript docs/openapi.yaml) ||
+    { echo "Fix with: npm run generate:api-types"; return 1; }
+}
+
+web_checks() {
+  # `next build` type-checks everything tsconfig.json includes, tests too, so
+  # there is no separate `npm run typecheck`.
+  check types-and-build npm run build &
+  check lint npm run lint &
+  check unit-tests npm run test &
+  check scripts-mode scripts_executable &
+  check api-types-drift api_types_drift &
+  wait
+}
+
+# --- The checks that need Go. -------------------------------------------------
+
+# `gofmt -l`, not `go fmt`, which rewrites the files and exits 0 regardless.
 go_format() {
   local bad
   bad="$(cd api && gofmt -l .)" || return 1
   [ -z "$bad" ] || { echo "Not gofmt'd: $bad"; return 1; }
 }
 
-# Twice because the database-backed tests sit behind a build tag.
-go_vet() { (cd api && go vet ./... && go vet -tags dbtest ./...); }
-go_test() { (cd api && go test ./... -race); }
-go_db_test() { ./scripts/test-db.sh -race; }
-openapi_drift() { diff -u docs/openapi.yaml <(cd api && go run . openapi); }
-api_types_drift() { diff -u types/api.d.ts <(npx openapi-typescript docs/openapi.yaml); }
+# With the tag, because the database-backed tests sit behind it. It only adds
+# files, so one run with it covers what a run without it would. The same goes for
+# the tests, which is why there is no plain `go test ./...` here.
+go_vet() { (cd api && go vet -tags dbtest ./...); }
 
-# Compared with what master is now, not when this clone last fetched it.
+# -race because internal/pkg/purge is concurrent, and the way its ordering
+# argument gets broken is a data race that a plain `go test` does not report.
+go_test() { ./scripts/test-db.sh -race; }
+
+openapi_drift() {
+  diff -u docs/openapi.yaml <(cd api && go run . openapi) ||
+    { echo "Fix with: cd api && go run . openapi > ../docs/openapi.yaml"; return 1; }
+}
+
+# An edited migration, or one numbered below an applied one, replays perfectly on
+# every database built from empty. It fails only on production, after the merge.
+#
+# Compared with what master is now, not when this clone last fetched it. CI has
+# just fetched, and says what to compare with.
 migrations() {
-  git fetch --quiet origin master && ./scripts/check-migrations-append-only.sh origin/master
+  [ -n "${MIGRATIONS_BASE:-}" ] || git fetch --quiet origin master
+  ./scripts/check-migrations-append-only.sh "${MIGRATIONS_BASE:-origin/master}"
+}
+
+go_checks() {
+  if ! command -v go >/dev/null; then
+    echo "Go is not installed here. Run ./scripts/build-local.sh for these" >&2
+    echo "checks in a container, then '$0 e2e'." >&2
+    exit 1
+  fi
+  check go-format go_format &
+  check go-vet go_vet &
+  check go-tests go_test &
+  check openapi-drift openapi_drift &
+  check migrations migrations &
+  wait
 }
 
 # --- The Playwright suite, always against a new database. ---------------------
@@ -80,61 +132,24 @@ e2e() {
     npm run test:e2e -- --trace off
     return
   fi
-
-  # A cloud session cannot build the compose `api` image, so cloud-dev.sh runs
-  # the stack, on the e2e compose project so that the dev database is untouched.
-  # Its web and API ports are the dev ones: a running dev:cloud is replaced.
-  local status=0
-  COMPOSE_PROJECT_NAME="$(node e2e/instance.cjs COMPOSE_PROJECT_NAME)"
-  DB_PORT="$(node e2e/instance.cjs DB_PORT)"
-  export COMPOSE_PROJECT_NAME DB_PORT
-  # As playwright.config.ts does for the stack it starts itself.
-  export TYPESAFE_API_KEY=
-  npm run test:e2e:stop
-  ./scripts/cloud-dev.sh &&
-    E2E_EXTERNAL_URL="http://localhost:${WEB_PORT:-3000}" \
-      E2E_CHROMIUM=/opt/pw-browsers/chromium \
-      npx playwright test --trace off || status=1
+  # It needs the ports of a running dev:cloud, whose database is separate and kept.
   ./scripts/cloud-dev.sh stop
-  npm run test:e2e:stop
-  return "$status"
+  E2E_CHROMIUM=/opt/pw-browsers/chromium ./scripts/e2e.sh --trace off
 }
 
 # ------------------------------------------------------------------------------
 
-if [ "$what" != e2e ]; then
-  if ! command -v go >/dev/null; then
-    echo "Go is not installed here. Run ./scripts/build-local.sh for these" >&2
-    echo "checks in a container, then '$0 e2e'." >&2
-    exit 1
-  fi
-  # `next build` rewrites the generated types that tsc reads, so those two take
-  # turns. go vet and go test share a build cache and gain nothing by racing.
-  {
-    check typecheck npm run typecheck
-    check build npm run build
-  } &
-  {
-    check lint npm run lint
-    check unit-tests npm run test
-  } &
-  {
-    check go-format go_format
-    check go-vet go_vet
-    check go-tests go_test
-    check go-db-tests go_db_test
-    check openapi-drift openapi_drift
-  } &
-  {
-    check scripts-mode scripts_executable
-    check migrations migrations
-    check api-types-drift api_types_drift
-  } &
-  wait
-fi
+case "$what" in
+  web) web_checks ;;
+  go) go_checks ;;
+  all | checks)
+    go_checks
+    web_checks
+    ;;
+esac
 
 # Alone, because its assertions have timeouts and the checks use every core.
-[ "$what" = checks ] || check e2e e2e
+case "$what" in all | e2e) check e2e e2e ;; esac
 
 failed="$(grep -l FAIL "$LOGS"/*.result | xargs -rn1 basename -s .result)"
 counts="$(grep -hE '^ +(Test Files|Tests) |^ +[0-9]+ (passed|failed|flaky|skipped)' \
@@ -169,8 +184,14 @@ fi
 if [ -n "$failed" ]; then
   for name in $failed; do
     echo
-    echo "--- $name failed; the end of $LOGS/$name.log:"
-    tail -n 40 "$LOGS/$name.log"
+    # CI has nowhere to go and read the rest.
+    if [ "${GITHUB_ACTIONS:-}" = true ]; then
+      echo "--- $name failed:"
+      cat "$LOGS/$name.log"
+    else
+      echo "--- $name failed; the end of $LOGS/$name.log:"
+      tail -n 40 "$LOGS/$name.log"
+    fi
   done
   exit 1
 fi

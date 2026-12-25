@@ -77,7 +77,7 @@ npm run test                # Vitest; test:watch to watch
 npm run lint                # and: npm run typecheck
 cd api && go test ./...     # Go tests that need no database
 scripts/test-db.sh          # those plus the ones that run SQL, on TiDB; takes go test arguments
-scripts/verify.sh           # every check CI runs, e2e included, about three minutes
+scripts/verify.sh           # every check CI runs, e2e included, about a minute
 npm run test:evals          # Dave's evals; needs OPENAI_API_KEY
 ```
 

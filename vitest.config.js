@@ -18,6 +18,13 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.js'],
     globals: true,
+    // Every file still gets a jsdom of its own, in a VM context rather than a new
+    // process. Starting those was most of the run: 17 seconds became 6.
+    //
+    // VM contexts leak some memory (nodejs/node#33439), so a worker that grows
+    // past this is replaced. Set here because the default depends on the machine.
+    pool: 'vmThreads',
+    vmMemoryLimit: '1GB',
     css: true,
     // e2e/ holds Playwright specs (run via `npm run test:e2e`), not Vitest ones.
     //

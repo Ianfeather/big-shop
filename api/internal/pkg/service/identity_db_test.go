@@ -48,9 +48,10 @@ func TestLinkOrCreateIdentity(t *testing.T) {
 
 	t.Run("a second provider with the same address", func(t *testing.T) {
 		db := dbtest.New(t)
-		_, accountID, _ := signIn(t, db, google, "a@example.com")
+		// Different capitals on each side, because the column compares bytes.
+		_, accountID, _ := signIn(t, db, google, "a@Example.com")
 
-		userID, sameAccount, created := signIn(t, db, apple, "A@Example.com")
+		userID, sameAccount, created := signIn(t, db, apple, "A@example.com")
 		if created || userID != google || sameAccount != accountID {
 			t.Errorf("%q in account %d, created = %v; want %q in %d", userID, sameAccount, created, google, accountID)
 		}
@@ -117,9 +118,16 @@ func TestResolveCaller(t *testing.T) {
 		t.Errorf("a stranger: error = %v, want ErrUnknownSubject", err)
 	}
 
+	// The gate closes one membership, not every one they hold.
+	other := dbtest.AddPerson(t, db, "other")
+	dbtest.Exec(t, db, "INSERT INTO account_user (user_id, account_id, enabled) VALUES (?, ?, TRUE)", person.UserID, other.AccountID)
 	if err := DisableUserAccount(ctx, db, person.UserID, person.AccountID); err != nil {
 		t.Fatal(err)
 	}
+	if _, accountID, err := ResolveCaller(ctx, db, person.UserID); err != nil || accountID != other.AccountID {
+		t.Errorf("with one of two memberships disabled: %d, %v; want %d", accountID, err, other.AccountID)
+	}
+	dbtest.Exec(t, db, "DELETE FROM account_user WHERE user_id = ? AND account_id = ?", person.UserID, other.AccountID)
 	if userID, _, err := ResolveCaller(ctx, db, person.UserID); userID != person.UserID || !errors.Is(err, sql.ErrNoRows) {
 		t.Errorf("somebody with no reachable account: %q, %v; want them and sql.ErrNoRows", userID, err)
 	}
@@ -143,9 +151,12 @@ func TestAddUserReportsOnlyTheFirstLogin(t *testing.T) {
 		if err != nil || created != want {
 			t.Errorf("login %d: created = %v, %v; want %v", i+1, created, err, want)
 		}
-		user.Name, user.Timezone = "Renamed", "Europe/London"
+		if i == 0 {
+			wantCount(t, db, 1, "user", "id = 'auth0|new' AND name = 'New' AND email = 'new@example.com'")
+		}
+		user.Name, user.Email, user.Timezone = "Renamed", "renamed@example.com", "Europe/London"
 	}
-	wantCount(t, db, 1, "user", "id = 'auth0|new' AND name = 'Renamed' AND timezone = 'Asia/Tokyo'")
+	wantCount(t, db, 1, "user", "id = 'auth0|new' AND name = 'Renamed' AND email = 'renamed@example.com' AND timezone = 'Asia/Tokyo'")
 }
 
 func TestGetUser(t *testing.T) {
@@ -184,6 +195,8 @@ func TestGetUser(t *testing.T) {
 	if user.Consent == nil || user.Consent.Analytics || user.Consent.PolicyVersion != "7" {
 		t.Errorf("consent = %+v, want the later decision", user.Consent)
 	}
+	// Changing your mind adds a decision. The earlier one is the proof of consent.
+	wantCount(t, db, 2, "consent_event", "user_id = ?", person.UserID)
 	if !*user.ShowPantryStaples || !user.Onboarded {
 		t.Errorf("showPantryStaples = %v, onboarded = %v", *user.ShowPantryStaples, user.Onboarded)
 	}

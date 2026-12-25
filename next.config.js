@@ -40,6 +40,12 @@ const nextConfig = {
   // and a plain `next dev` still report it, and Dependabot does regardless.
   ...(apiProxyTarget && { experimental: { agentUpgrade: false } }),
 
+  // Dave was a page before he was a panel (components/dave-panel). Keeps old
+  // links and bookmarks working.
+  async redirects() {
+    return [{ source: '/dave', destination: '/list?dave=open', permanent: false }];
+  },
+
   // Stands in for netlify.toml's /api/bigshop/* rewrite where there is no
   // Netlify, so the browser reaches the Go API same-origin as it does in
   // production. On Netlify the variable is unset and there are no rewrites.

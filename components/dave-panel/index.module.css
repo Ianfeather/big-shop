@@ -1,0 +1,45 @@
+/* A sheet of the same paper down the right-hand side, so the Shopping List
+   stays in view while Dave adds to it. The whole screen on a phone. */
+.dialog {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.dialog::backdrop {
+  background: rgba(36, 29, 38, 0.35);
+}
+
+@media (min-width: 800px) {
+  .dialog {
+    width: 440px;
+    border-left: 1px solid var(--rule);
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--rule);
+}
+
+.title {
+  font-weight: 600;
+  font-size: var(--text-lg);
+  letter-spacing: -0.035em;
+  margin: 0;
+}

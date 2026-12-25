@@ -26,7 +26,7 @@ describe('DaveChat', () => {
     expect(screen.getByText('Hello!')).toBeInTheDocument();
   });
 
-  it('submits trimmed input and clears the field, but not while loading', async () => {
+  it('submits trimmed input and clears the field, but only holds a draft while loading', async () => {
     const onSendMessage = vi.fn();
     const { rerender } = render(<DaveChat messages={[]} onSendMessage={onSendMessage} isLoading={false} />);
 
@@ -38,8 +38,10 @@ describe('DaveChat', () => {
     expect(textarea).toHaveValue('');
 
     rerender(<DaveChat messages={[]} onSendMessage={onSendMessage} isLoading={true} />);
-    expect(screen.getByPlaceholderText(/ask dave/i)).toBeDisabled();
+    await userEvent.type(textarea, 'and pudding?{Enter}');
+    expect(textarea).toHaveValue('and pudding?');
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    expect(onSendMessage).toHaveBeenCalledTimes(1);
   });
 
   it('disables the send button until there is non-whitespace input', async () => {

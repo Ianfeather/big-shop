@@ -16,6 +16,7 @@ import { ConsentProvider } from '@components/consent-banner';
 import ConsentSync from '@components/consent-sync';
 import SessionGuard from '@components/session-guard';
 import Analytics from '@components/analytics';
+import { DaveProvider } from '@components/dave-panel';
 
 // Started here rather than at module scope so it runs in the browser only, and
 // once. _app.tsx is also rendered on the server, where there is no window for
@@ -104,7 +105,9 @@ const InnerApp = ({ Component, pageProps }: Pick<AppProps, 'Component' | 'pagePr
       {/* Re-login when the session lapses under an open app, rather than
           rendering every list empty. See lib/session-expiry.ts. */}
       <SessionGuard />
-      <Component {...pageProps} />
+      <DaveProvider>
+        <Component {...pageProps} />
+      </DaveProvider>
     </>
   );
 }

@@ -149,7 +149,8 @@ Components are organized by feature with index files:
 - `components/recipe-list/`: Browsable/searchable list of user recipes
 - `components/shopping-list/`: ShoppingList display + Recipes selector sub-components
 - `components/identity/`: Auth0 login/logout/create account buttons
-- `components/dave-chat/`: Conversational chat UI for Dave AI assistant
+- `components/dave-panel/`: Dave, the AI meal planner, in a panel the header opens over any signed-in page. `DaveProvider` is mounted in `_app.tsx` *inside* `InnerApp`, so the conversation survives a change of page, and `useDave().turns` tells `pages/list.tsx` to re-read a list Dave may have changed. `/dave` redirects to it (`next.config.js`)
+- `components/dave-chat/`: The messages and input inside that panel
 - `components/invite/`: Invite card for account sharing flow
 - `components/consent-banner/`: The cookie banner, plus the `ConsentProvider`/`useCookieSettings()` pair that lets any page re-open it. Mounted in `_app.tsx` **outside `InnerApp`**, because `InnerApp` renders nothing until Auth0 resolves and the question is only ever asked on a logged-out page
 - `components/consent-sync/`: Renders nothing. Carries a browser consent decision to `POST /consent` once there is an account to attach it to, and adopts the server's when that one is newer. Mounted *inside* `InnerApp`, being the half that needs auth
@@ -181,7 +182,6 @@ full audit, the reasoning, and the commands to re-run it are in
 | Recipes | `pages/recipes/index.js` | View, edit, and curate recipe collection |
 | New Recipe | `pages/recipes/new.js` | Add recipe via URL/photo/manual entry (see CONTEXT.md's Recipe Import) |
 | Account | `pages/account.js` | Invite others, manage members, accept/reject invitations |
-| Dave (AI chat) | `pages/dave.js` | Conversational meal planner powered by `gpt-5.6-terra` |
 
 ## Custom Hooks
 

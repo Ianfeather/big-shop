@@ -46,14 +46,12 @@ const colorGroups = [
       { name: '--color-primary-border', value: '#d7b1f3', note: 'default borders/dividers' },
       { name: '--color-primary-muted', value: '#cbb5dc', note: 'hover state, muted text' },
       { name: '--color-danger', value: '#eb7070', note: 'destructive actions, errors, required' },
-      { name: '--color-info', value: '#2897c1', note: "Dave's own palette only - not used elsewhere" },
     ],
   },
   {
     title: 'Neutral',
     colors: [
       { name: '--gray-100', value: '#f5f5f5' },
-      { name: '--gray-200', value: '#e7eaea' },
       { name: '--gray-300', value: '#d2d0d0' },
       { name: '--gray-500', value: '#666666' },
       { name: '--gray-700', value: '#525050' },

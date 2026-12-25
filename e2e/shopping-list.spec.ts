@@ -81,6 +81,31 @@ test.describe('shopping list', () => {
     await expect(page.getByRole('checkbox', { name: soloIngredientName })).toHaveCount(0);
   });
 
+  // Dave writes to the list on the server while this page is open behind him. A
+  // page still holding the old selection would delete what he added on the next
+  // tick, because every tick replaces the whole set of Recipes.
+  test('a recipe Dave adds appears on the open list, and the next tick keeps it', async ({ page, request }) => {
+    await page.route('**/api/dave/chat', async (route) => {
+      await addRecipesToList(request, [recipeId]);
+      await route.fulfill({ json: { message: { role: 'assistant', content: 'Added it.' } } });
+    });
+    await page.goto('/list');
+    await page.getByRole('button', { name: 'Chat with Dave' }).click();
+    await page.getByRole('textbox', { name: 'Message Dave' }).fill('Add that one');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Added it.')).toBeVisible();
+    await page.getByRole('button', { name: 'Close chat' }).click();
+
+    const fromDave = page.getByRole('checkbox', { name: ingredientName });
+    await expect(fromDave).toBeVisible();
+
+    await page.getByRole('checkbox', { name: soloRecipeName }).click({ force: true });
+    await expect(page.getByRole('checkbox', { name: soloIngredientName })).toBeVisible();
+    await expect(fromDave).toBeVisible();
+
+    await clearShoppingList(request);
+  });
+
   test('add a recipe to the shopping list', async ({ page }) => {
     await page.goto('/list');
     // The recipe checkbox is deliberately `pointer-events: none` (visually

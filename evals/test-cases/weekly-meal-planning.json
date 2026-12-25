@@ -1,24 +1,27 @@
 {
-  "name": "test_weekly_planning_with_history",
-  "description": "Test weekly meal planning workflow using historical data",
+  "name": "weekly_planning",
+  "description": "Asked for a week, Dave shows a plan and leaves the shopping list alone",
   "conversation": [
     {
       "role": "user",
-      "content": "Plan my meals for this week based on what I usually like to cook"
+      "content": "Plan three dinners for this week, one of them for six people on Saturday"
     }
   ],
   "assertions": [
     {
       "type": "tool_called",
-      "toolName": "get_shopping_history"
+      "toolName": "get_all_recipes",
+      "description": "Should look at every recipe and its history"
     },
     {
       "type": "tool_called",
-      "toolName": "get_recipe_details"
+      "toolName": "propose_plan",
+      "description": "Should show the plan as a card"
     },
     {
-      "type": "response_contains",
-      "text": "week"
+      "type": "tool_not_called",
+      "toolName": "create_shopping_list",
+      "description": "Should not add anything until the plan is accepted"
     }
   ]
 }

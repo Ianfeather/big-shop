@@ -101,7 +101,7 @@ describe('dave chat handler', () => {
     await handler(mockReq({ method: 'POST', body: { messages: [{ role: 'user', content: 'hello' }] } }), mockRes());
 
     const [params] = mockCreate.mock.calls[0];
-    expect(params).toMatchObject({ model: 'gpt-5.6-terra', reasoning_effort: 'none', max_completion_tokens: 1000 });
+    expect(params).toMatchObject({ model: 'gpt-5.6-terra', reasoning_effort: 'none', max_completion_tokens: 2000 });
     expect(params).not.toHaveProperty('max_tokens');
   });
 
@@ -165,6 +165,56 @@ describe('dave chat handler', () => {
     expect(payload.debug.toolsUsed).toBe(1);
   });
 
+  const call = (name: string, args = {}) => ({ id: name, function: { name, arguments: JSON.stringify(args) } });
+  const ask = async (messages: any[]) => {
+    const res = mockRes();
+    await handler(mockReq({ method: 'POST', body: { messages } }), res);
+    return (res.json as unknown as Mock).mock.calls[0][0];
+  };
+
+  it('ends the turn on a plan, with the note as what Dave says', async () => {
+    const plan = { meals: [{ options: [{ id: '1', name: 'Fish Pie', serves: 4 }], chosen: 0 }] };
+    mockCreate.mockResolvedValueOnce(assistantMessage({ tool_calls: [call('propose_plan', { note: 'One **big** pie.' })] }));
+    mockedExecuteToolCall.mockResolvedValueOnce({ success: true, plan });
+
+    const { message } = await ask([{ role: 'user', content: 'plan a dinner' }]);
+
+    expect(message).toMatchObject({ content: 'One big pie.', plan });
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns how to undo everything the turn changed, last change first, and keeps it from the model', async () => {
+    const step = (name: string) => ({ name, arguments: {} });
+    mockCreate
+      .mockResolvedValueOnce(assistantMessage({ tool_calls: [call('remove_recipes')] }))
+      .mockResolvedValueOnce(assistantMessage({ tool_calls: [call('add_extra_items')] }))
+      .mockResolvedValueOnce(assistantMessage({ content: 'Done' }));
+    mockedExecuteToolCall
+      .mockResolvedValueOnce({ success: true, undo: [step('a'), step('b')] })
+      .mockResolvedValueOnce({ success: false, undo: [step('c')] });
+
+    const { message } = await ask([{ role: 'user', content: 'drop the pie and add milk' }]);
+
+    expect(message.undo).toEqual([step('c'), step('b'), step('a')]);
+    expect(JSON.stringify(mockCreate.mock.calls.at(-1)![0].messages)).not.toContain('undo');
+  });
+
+  it('shows the model an earlier plan as it stands now', async () => {
+    mockCreate.mockResolvedValueOnce(assistantMessage({ content: 'ok' }));
+    const plan = { added: true, meals: [
+      { day: 'Sat', people: 6, chosen: 1, options: [{ id: '1', name: 'Fish Pie', serves: 4 }, { id: '7', name: 'Lamb Hotpot', serves: 2 }] }
+    ] };
+
+    await ask([{ role: 'assistant', content: 'One dinner.', plan }, { role: 'user', content: 'drop that' }]);
+
+    const [, madeIt, result, said] = mockCreate.mock.calls[0][0].messages;
+    expect(madeIt.tool_calls[0].id).toBe(result.tool_call_id);
+    expect(JSON.parse(result.content)).toEqual({
+      planAsItStandsNow: [{ day: 'Sat', recipeId: '7', name: 'Lamb Hotpot', people: 6 }], addedToShoppingList: true
+    });
+    expect(said).toEqual({ role: 'assistant', content: 'One dinner.' });
+  });
+
   it('records a failed tool call but continues the conversation', async () => {
     mockCreate
       .mockResolvedValueOnce(assistantMessage({
@@ -191,7 +241,7 @@ describe('dave chat handler', () => {
 
     await handler(mockReq({ method: 'POST', body: { messages: [{ role: 'user', content: 'hi' }] } }), res);
 
-    expect(mockCreate).toHaveBeenCalledTimes(5);
+    expect(mockCreate).toHaveBeenCalledTimes(6);
     expect(res.status).toHaveBeenCalledWith(200);
     const [payload] = (res.json as unknown as Mock).mock.calls[0];
     expect(payload.debug.maxIterationsReached).toBe(true);

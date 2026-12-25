@@ -99,6 +99,10 @@ const radiusScale = [
 const daveMessages: DaveMessage[] = [
   { id: 1, role: 'assistant', content: "Hi! I'm Dave. Want help planning meals for the week?", timestamp: '2026-01-01T12:00:00Z' },
   { id: 2, role: 'user', content: 'Something with the chilli I already have please.', timestamp: '2026-01-01T12:01:00Z' },
+  { id: 3, role: 'assistant', content: 'Two dinners, with the chilli first.', timestamp: '2026-01-01T12:01:05Z', plan: { meals: [
+    { day: 'Fri', chosen: 0, options: [{ id: '1', name: 'Veggie Chilli', serves: 2 }] },
+    { day: 'Sat', people: 6, chosen: 0, options: [{ id: '2', name: "Shepherd's Pie", serves: 4 }, { id: '3', name: 'Fish Pie', serves: 4 }] }
+  ] } },
 ];
 
 const DesignSystem = () => {
@@ -318,7 +322,7 @@ const DesignSystem = () => {
               </div>
               <div className={`${styles.card} ${styles.chatDemo}`}>
                 <div className={styles.cardTitle}>Dave chat</div>
-                <DaveChat messages={daveMessages} onSendMessage={() => {}} isLoading={false} />
+                <DaveChat messages={daveMessages} onSendMessage={() => {}} onSwapMeal={() => {}} onAddPlan={() => {}} onUndo={() => {}} isLoading={false} />
               </div>
             </div>
           </section>

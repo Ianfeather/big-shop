@@ -1,24 +1,22 @@
 {
-  "name": "test_history_query_tool",
-  "description": "Test that Dave can access shopping history for meal planning",
+  "name": "history",
+  "description": "Dave can answer what they have not had lately",
   "conversation": [
     {
       "role": "user",
-      "content": "Can you help me plan meals based on what I usually cook?"
+      "content": "What have I not cooked for the longest?"
     }
   ],
   "assertions": [
     {
       "type": "tool_called",
-      "toolName": "get_shopping_history"
+      "toolName": "get_all_recipes",
+      "description": "Should read the history"
     },
     {
       "type": "response_contains",
-      "text": "recent"
-    },
-    {
-      "type": "response_contains", 
-      "text": "favorite"
+      "text": "tikka",
+      "description": "Tikka Masala was 45 days ago, the longest of any used"
     }
   ]
 }

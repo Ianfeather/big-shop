@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import useAuth0 from '@hooks/use-auth';
 import Button from '@components/button';
 import DaveChat, { DaveMessage } from '@components/dave-chat';
+import { chosenOption, type ListStep } from '../../lib/dave/types';
 import { daveTurn } from '../../lib/analytics/events';
 import styles from './index.module.css';
 
@@ -17,7 +18,7 @@ const DaveContext = createContext<DaveContextValue>({ openDave: () => {}, turns:
 
 export const useDave = () => useContext(DaveContext);
 
-const GREETING = "Hi! I'm Dave, your personal meal planning assistant. I can help you plan meals, suggest recipes from your collection, and create shopping lists. What would you like to cook this week?";
+const GREETING = "Hi! I'm Dave, your personal meal planning assistant. I can plan your week from your own recipes, find something to cook, and change your shopping list. Try \"plan five dinners\" or \"we've got onions, add milk\".";
 
 // Mounted once in pages/_app.tsx, above the pages, so the conversation (and an
 // answer still on its way) survives closing the panel and moving between pages.
@@ -51,30 +52,50 @@ export const DaveProvider = ({ children }: { children: ReactNode }) => {
     router.replace(pathname, undefined, { shallow: true });
   }, [query.dave]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const sendMessage = async (content: string) => {
-    const conversation: DaveMessage[] = [
-      ...messages,
-      { id: Date.now(), role: 'user', content, timestamp: new Date() }
-    ];
-    setMessages(conversation);
+  const addMessage = (message: Omit<DaveMessage, 'id' | 'timestamp'>) => setMessages(prev => [
+    ...prev,
+    { ...message, id: prev[prev.length - 1].id + 1, timestamp: new Date() }
+  ]);
+
+  const updateMessage = (id: number, change: Partial<DaveMessage>) => setMessages(prev =>
+    prev.map(message => message.id === id ? { ...message, ...change } : message)
+  );
+
+  const post = async (path: string, body: unknown) => {
+    const token = await getAccessTokenSilently();
+    const response = await fetch(path, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body)
+    });
+    return response.json();
+  };
+
+  // Everything that asks the server for something, one at a time.
+  const whileLoading = async (request: () => Promise<void>, failure: string) => {
     setIsLoading(true);
-
-    const reply = (content: string) => setMessages(prev => [
-      ...prev,
-      { id: Date.now() + 1, role: 'assistant', content, timestamp: new Date() }
-    ]);
-
     try {
-      const token = await getAccessTokenSilently();
-      const response = await fetch('/api/dave/chat', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ messages: conversation })
-      });
-      const data = await response.json();
+      await request();
+    } catch (error) {
+      console.error('Dave request failed:', error);
+      addMessage({ role: 'assistant', content: failure });
+    } finally {
+      setIsLoading(false);
+      // After a failure too: he may have changed the list before it.
+      setTurns(count => count + 1);
+    }
+  };
+
+  const sendMessage = (content: string) => {
+    addMessage({ role: 'user', content });
+    const conversation = [...messages, { role: 'user', content }]
+      .map(({ role, content, ...rest }) => ({ role, content, plan: 'plan' in rest ? rest.plan : undefined }));
+
+    return whileLoading(async () => {
+      const data = await post('/api/dave/chat', { messages: conversation });
       if (!data?.message) throw new Error('Invalid response from Dave API');
 
       // Counted on an answer arriving, not on the question being sent: a turn
@@ -82,16 +103,56 @@ export const DaveProvider = ({ children }: { children: ReactNode }) => {
       // the message - #43's example question is "is Dave used more than three
       // months ago", which needs a count and nothing else.
       daveTurn();
-      reply(data.message.content);
-    } catch (error) {
-      console.error('Error sending message:', error);
-      reply("Sorry, I'm having trouble connecting right now. Please try again in a moment.");
-    } finally {
-      setIsLoading(false);
-      // After a failure too: he may have changed the list before it.
-      setTurns(count => count + 1);
-    }
+      const { content, plan, undo } = data.message;
+      addMessage({ role: 'assistant', content, plan, undo });
+    }, "Sorry, I'm having trouble connecting right now. Please try again in a moment.");
   };
+
+  const applySteps = async (steps: ListStep[]): Promise<{ success: boolean; undo: ListStep[] }> => {
+    const data = await post('/api/dave/apply', { steps });
+    if (!Array.isArray(data?.undo)) throw new Error('Invalid response from Dave API');
+    return data;
+  };
+
+  const swapMeal = ({ id, plan }: DaveMessage, index: number) => {
+    if (!plan) return;
+    const meals = plan.meals.map((meal, i) => i === index
+      ? { ...meal, chosen: (meal.chosen + 1) % meal.options.length }
+      : meal);
+    updateMessage(id, { plan: { ...plan, meals } });
+  };
+
+  const addPlan = ({ id, plan }: DaveMessage) => whileLoading(async () => {
+    if (!plan) return;
+    const { success, undo } = await applySteps([{ name: 'create_shopping_list', arguments: {
+      recipeIds: plan.meals.map(meal => chosenOption(meal).id),
+      people: plan.meals.flatMap(meal => meal.people ? [{ recipeId: chosenOption(meal).id, people: meal.people }] : [])
+    } }]);
+    if (success) updateMessage(id, { plan: { ...plan, added: true } });
+    addMessage({
+      role: 'assistant',
+      content: success ? "That's on your shopping list." : "I couldn't add all of that to your shopping list. Please try again.",
+      undo: undo.length ? undo : undefined,
+      addedPlan: id
+    });
+  }, "Sorry, I couldn't add that to your shopping list. Please try again.");
+
+  const undoChange = ({ id, undo, addedPlan }: DaveMessage) => whileLoading(async () => {
+    if (!undo) return;
+    const { success } = await applySteps(undo);
+    // Not offered twice, even if part of it failed: what did work would be
+    // reversed again.
+    setMessages(prev => prev.map(message => ({
+      ...message,
+      ...(message.id === id && { undo: undefined }),
+      // The plan this took off the list can be added again.
+      ...(message.plan && message.id === addedPlan && { plan: { ...message.plan, added: false } })
+    })));
+    addMessage({
+      role: 'assistant',
+      content: success ? "I've undone that." : "I couldn't undo all of that. Please check your shopping list."
+    });
+  }, "Sorry, I couldn't undo that. Please try again.");
 
   // The panel fills the dialog, so a click on the dialog itself is a click on
   // the backdrop.
@@ -110,7 +171,14 @@ export const DaveProvider = ({ children }: { children: ReactNode }) => {
             <h2 id="dave-title" className={styles.title}>Chat with Dave</h2>
             <Button iconOnly icon="cross" type="button" aria-label="Close chat" onClick={() => dialogRef.current?.close()} />
           </div>
-          <DaveChat messages={messages} onSendMessage={sendMessage} isLoading={isLoading} />
+          <DaveChat
+            messages={messages}
+            onSendMessage={sendMessage}
+            onSwapMeal={swapMeal}
+            onAddPlan={addPlan}
+            onUndo={undoChange}
+            isLoading={isLoading}
+          />
         </div>
       </dialog>
     </DaveContext.Provider>

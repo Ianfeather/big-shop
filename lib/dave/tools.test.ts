@@ -1,19 +1,9 @@
-import { describe, it, expect, vi, beforeEach, afterEach, Mock } from 'vitest';
-import {
-  searchRecipes,
-  getRecipeDetails,
-  getShoppingHistory,
-  createShoppingList,
-  executeToolCall,
-  toolApiHost
-} from './tools';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { availableTools, changesList, executeToolCall, toolApiHost } from './tools';
+import type { ListStep } from './types';
 
 function jsonResponse(body: any, ok = true) {
   return { ok, status: ok ? 200 : 500, json: async () => body };
-}
-
-function mockedFetch(): Mock {
-  return fetch as unknown as Mock;
 }
 
 beforeEach(() => {
@@ -52,162 +42,225 @@ describe('toolApiHost', () => {
   });
 });
 
-describe('searchRecipes against the real API', () => {
-  it('builds its URL from API_HOST_INTERNAL', async () => {
-    vi.stubEnv('API_HOST_INTERNAL', 'https://big-shop-api.fly.dev/api/bigshop');
-    vi.stubEnv('NEXT_PUBLIC_API_HOST', '/api/bigshop');
-    mockedFetch().mockResolvedValue(jsonResponse([]));
 
-    await searchRecipes({}, 'token-123', false);
-
-    expect(mockedFetch()).toHaveBeenCalledWith(
-      'https://big-shop-api.fly.dev/api/bigshop/recipes',
-      expect.objectContaining({
-        headers: expect.objectContaining({ Authorization: 'Bearer token-123' })
-      })
-    );
-  });
-});
-
-// Shape matches the real GET /recipes contract (RecipeSummary: id/name/tags
-// only - no description or ingredients, see types/api.d.ts).
-const recipes = [
-  { id: '1', name: 'Chicken Curry', tags: ['Curry'] },
-  { id: '2', name: 'Veggie Chilli', tags: ['Vegetarian'] }
+const RECIPES = [
+  { id: 1, name: 'Chicken Curry', tags: ['Batch Cook'], serves: 4, ingredients: ['Chicken'], timesAdded: 3, daysSinceAdded: 12 },
+  { id: 2, name: 'Veggie Chilli', tags: ['Vegetarian'], serves: 2, ingredients: ['Beans', 'Onion'], timesAdded: 0 },
+  { id: 3, name: 'Rogan Josh', tags: [], serves: 2, ingredients: [], timesAdded: 1, daysSinceAdded: 0 }
 ];
 
-describe('searchRecipes', () => {
-  it('filters by query against name and shapes the result', async () => {
-    mockedFetch().mockResolvedValueOnce(jsonResponse(recipes));
+const item = (isBought = false) => ({ amounts: [{ quantity: '2', unit: 'tin' }], department: '', isBought, recipe_id: 0 });
 
-    const result = await searchRecipes({ query: 'chicken' }, 'token', true);
-
-    expect(result.success).toBe(true);
-    expect(result.recipes).toEqual([
-      { id: '1', name: 'Chicken Curry', tags: ['Curry'], displayText: '1. Chicken Curry', internalId: '1', position: 1 }
-    ]);
-    expect(result.message).toBe('Found 1 recipes matching "chicken"');
+/** The parts of the Go API the tools use, keeping a Shopping List. */
+function fakeApi() {
+  const state = {
+    people: {} as Record<string, number>,
+    ingredients: {} as Record<string, ReturnType<typeof item>>,
+    extras: {} as Record<string, ReturnType<typeof item>>,
+    // "METHOD /path" of requests to answer with a 500.
+    failing: [] as string[],
+    similar: [] as { id: number; probability: number }[],
+    requests: [] as { route: string; body: any; headers: Record<string, string>; url: string }[]
+  };
+  const list = () => ({
+    recipes: Object.keys(state.people), people: state.people, ingredients: state.ingredients, extras: state.extras
   });
+  const routes: Record<string, (body: any) => unknown> = {
+    'GET /recipes': () => RECIPES.map(({ id, name, tags }) => ({ id, name, tags })),
+    'GET /recipes/overview': () => RECIPES,
+    'POST /recipes/similar': () => ({ matches: state.similar }),
+    'GET /recipe/1': () => RECIPES[0],
+    'GET /shopping-list': list,
+    'POST /shopping-list': (ids: string[]) => {
+      const bought = state.ingredients;
+      state.people = Object.fromEntries(ids.map(id => [id, state.people[id] ?? RECIPES.find(r => String(r.id) === id)!.serves]));
+      state.ingredients = Object.fromEntries(RECIPES.filter(r => state.people[r.id]).flatMap(r => r.ingredients)
+        .map(name => [name, item(bought[name]?.isBought)]));
+      return list();
+    },
+    'PATCH /shopping-list/people': ({ recipeId, people }) => { state.people = { ...state.people, [recipeId]: people }; return list(); },
+    'PATCH /shopping-list/buy': ({ name, isBought }) => {
+      for (const items of [state.ingredients, state.extras]) if (items[name]) items[name] = item(isBought);
+      return { status: 'ok' };
+    },
+    'POST /shopping-list/extra': ({ name, isBought }) => { state.extras[name] = item(isBought); return { status: 'ok' }; },
+    'POST /shopping-list/extra/remove': ({ name }) => { delete state.extras[name]; return { status: 'ok' }; }
+  };
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: any) => {
+    const route = `${init.method} ${url.replace('http://localhost:3001', '')}`;
+    const body = init.body && JSON.parse(init.body);
+    state.requests.push({ route, body, headers: init.headers, url });
+    const answer = routes[route];
+    if (!answer || state.failing.includes(route)) return jsonResponse(null, false);
+    return jsonResponse(structuredClone(answer(body)));
+  }));
+  return state;
+}
 
-  it('filters by tags', async () => {
-    mockedFetch().mockResolvedValueOnce(jsonResponse(recipes));
+const run = (name: string, args: any = {}) => executeToolCall(name, args, 'token', true);
+const undoAll = async (steps: ListStep[] = []) => {
+  for (const step of [...steps].reverse()) expect((await run(step.name, step.arguments)).success).toBe(true);
+};
+const snapshot = ({ people, ingredients, extras }: ReturnType<typeof fakeApi>) => structuredClone({ people, ingredients, extras });
 
-    const result = await searchRecipes({ tags: 'vegetarian' }, 'token', true);
-
-    expect(result.recipes!.map(r => r.id)).toEqual(['2']);
-  });
-
-  it('returns all recipes with a default message when no query/tags given', async () => {
-    mockedFetch().mockResolvedValueOnce(jsonResponse(recipes));
-
-    const result = await searchRecipes({}, 'token', true);
-
-    expect(result.recipes).toHaveLength(2);
-    expect(result.message).toBe('Found 2 recipes in your collection');
-  });
-
-  it('returns a failure result when the API responds with an error', async () => {
-    mockedFetch().mockResolvedValueOnce(jsonResponse(null, false));
-
-    const result = await searchRecipes({}, 'token', true);
-
-    expect(result).toEqual({
-      success: false,
-      error: 'API request failed: 500',
-      message: 'Failed to search recipes'
-    });
-  });
-});
-
-describe('getRecipeDetails', () => {
-  it('returns the recipe on success', async () => {
-    mockedFetch().mockResolvedValueOnce(jsonResponse({ id: '1', name: 'Chicken Curry' }));
-
-    const result = await getRecipeDetails({ recipeId: '1' }, 'token', true);
-
-    expect(result).toEqual({ success: true, recipe: { id: '1', name: 'Chicken Curry' } });
-  });
-
-  it('returns a failure result when the request errors', async () => {
-    mockedFetch().mockResolvedValueOnce(jsonResponse(null, false));
-
-    const result = await getRecipeDetails({ recipeId: 'missing' }, 'token', true);
-
-    expect(result.success).toBe(false);
-    expect(result.message).toBe('Failed to get recipe details');
-  });
-});
-
-describe('getShoppingHistory', () => {
-  it('summarises recent/favorite recipe counts', async () => {
-    mockedFetch().mockResolvedValueOnce(jsonResponse({ recent_recipes: [1, 2], favorite_recipes: [1] }));
-
-    const result = await getShoppingHistory({}, 'token', true);
-
-    expect(result.success).toBe(true);
-    expect(result.message).toBe('Found 2 recent recipes and 1 favorites');
-  });
-});
-
-describe('createShoppingList', () => {
-  it('merges new recipe ids with the existing list, deduping, and reports "added to"', async () => {
-    mockedFetch()
-      .mockResolvedValueOnce(jsonResponse({ recipes: ['1'] })) // existing list GET
-      .mockResolvedValueOnce(jsonResponse({ recipes: ['1', '2'] })); // POST response
-
-    const result = await createShoppingList({ recipeIds: ['1', '2'] }, 'token', true);
-
-    expect(result.success).toBe(true);
-    expect(result.message).toBe('Shopping list added to 2 recipes. Total recipes: 2');
-    const [, postCall] = mockedFetch().mock.calls;
-    expect(JSON.parse(postCall[1].body)).toEqual(['1', '2']);
-  });
-
-  it('reports "created for" when there was no existing list', async () => {
-    mockedFetch()
-      .mockResolvedValueOnce(jsonResponse({ recipes: [] }))
-      .mockResolvedValueOnce(jsonResponse({ recipes: ['3'] }));
-
-    const result = await createShoppingList({ recipeIds: ['3'] }, 'token', true);
-
-    expect(result.message).toBe('Shopping list created for 1 recipes. Total recipes: 1');
-  });
-
-  it('leaves the list alone when the existing one cannot be read', async () => {
-    mockedFetch()
-      .mockResolvedValueOnce(jsonResponse(null, false))
-      .mockResolvedValueOnce(jsonResponse({ recipes: ['3'] }));
-
-    const result = await createShoppingList({ recipeIds: ['3'] }, 'token', true);
-
-    // The POST is a full replace, so it must never be sent.
-    expect(mockedFetch()).toHaveBeenCalledTimes(1);
-    expect(result.success).toBe(false);
-    expect(result.message).toBe('Failed to update shopping list');
-  });
-
-  it('returns a failure result when the final update request fails', async () => {
-    mockedFetch()
-      .mockResolvedValueOnce(jsonResponse({ recipes: [] }))
-      .mockResolvedValueOnce(jsonResponse(null, false));
-
-    const result = await createShoppingList({ recipeIds: ['1'] }, 'token', true);
-
-    expect(result.success).toBe(false);
-    expect(result.message).toBe('Failed to update shopping list');
-  });
-});
+let api: ReturnType<typeof fakeApi>;
+beforeEach(() => { api = fakeApi(); });
 
 describe('executeToolCall', () => {
-  it('dispatches to the named tool', async () => {
-    mockedFetch().mockResolvedValueOnce(jsonResponse(recipes));
+  it('calls API_HOST_INTERNAL with the caller\'s token', async () => {
+    vi.stubEnv('API_HOST_INTERNAL', 'https://big-shop-api.fly.dev/api/bigshop');
+    vi.stubEnv('NEXT_PUBLIC_API_HOST', '/api/bigshop');
 
-    const result = await executeToolCall('search_recipes', { query: 'chilli' }, 'token', true);
+    await executeToolCall('search_recipes', {}, 'token-123', false);
 
-    expect(result.success).toBe(true);
+    expect(api.requests[0].url).toBe('https://big-shop-api.fly.dev/api/bigshop/recipes');
+    expect(api.requests[0].headers).toMatchObject({ Authorization: 'Bearer token-123' });
   });
 
-  it('throws for an unknown tool name', async () => {
-    await expect(executeToolCall('not_a_real_tool', {}, 'token', true)).rejects.toThrow('Unknown tool: not_a_real_tool');
+  it('can run every tool the model is offered, and no other', async () => {
+    for (const tool of availableTools) {
+      if (tool.type !== 'function') continue;
+      await expect(run(tool.function.name, {})).resolves.toHaveProperty('success');
+    }
+    await expect(run('toString')).rejects.toThrow('Unknown tool: toString');
+    expect(changesList('toString')).toBe(false);
+    expect(changesList('search_recipes')).toBe(false);
+  });
+});
+
+describe('search_recipes', () => {
+  const names = async (args: any) => ((await run('search_recipes', args)).recipes as { name: string }[]).map(r => r.name);
+
+  it('lists the recipes named for the search, then the similar ones', async () => {
+    api.similar = [{ id: 3, probability: 0.9 }];
+
+    expect(await names({ query: 'Curry' })).toEqual(['Chicken Curry', 'Rogan Josh']);
+    // Only the ones the name did not already find are judged.
+    expect(api.requests.at(-1)!.body).toEqual({ query: 'curry', candidateIds: [2, 3] });
+  });
+
+  it('still answers when similar recipes cannot be found', async () => {
+    api.failing = ['POST /recipes/similar'];
+    expect(await names({ query: 'curry' })).toEqual(['Chicken Curry']);
+  });
+
+  it('filters by tag, and lists everything without a search', async () => {
+    expect(await names({ tags: 'vegetarian' })).toEqual(['Veggie Chilli']);
+    expect(await names({})).toHaveLength(3);
+    expect(api.requests.map(r => r.route)).not.toContain('POST /recipes/similar');
+  });
+
+  it('fails when the recipes cannot be read', async () => {
+    api.failing = ['GET /recipes'];
+    expect(await run('search_recipes')).toMatchObject({ success: false, error: 'API request failed: 500' });
+  });
+});
+
+it('get_all_recipes gives each recipe with its history and ingredients on one line', async () => {
+  expect((await run('get_all_recipes')).recipes).toEqual([
+    '1 | Chicken Curry | Batch Cook | serves 4 | used 3x, last 12 days ago | Chicken',
+    '2 | Veggie Chilli | Vegetarian | serves 2 | never used | Beans, Onion',
+    '3 | Rogan Josh | - | serves 2 | used 1x, last 0 days ago | no ingredients saved'
+  ]);
+});
+
+it('get_shopping_list names what is on it', async () => {
+  api.people = { 2: 6 };
+  api.ingredients = { Beans: item(true) };
+  api.extras = { Milk: item() };
+  expect(await run('get_shopping_list')).toMatchObject({
+    recipes: [{ id: '2', name: 'Veggie Chilli', people: 6 }],
+    ingredients: [{ name: 'Beans', amount: '2 tin', bought: true }],
+    extraItems: [{ name: 'Milk', bought: false }]
+  });
+});
+
+describe('changing the shopping list', () => {
+  beforeEach(async () => {
+    api.people = { 2: 5 };
+    api.ingredients = { Beans: item(true), Onion: item() };
+    api.extras = { Milk: item(true) };
+  });
+
+  // Each change, then its undo, which has to leave the list exactly as it was.
+  it.each([
+    ['create_shopping_list', { recipeIds: ['1', '2'], people: [{ recipeId: '1', people: 6 }, { recipeId: '2', people: 3 }] },
+      () => expect(api.people).toEqual({ 1: 6, 2: 3 })],
+    ['remove_recipes', { recipeIds: ['2'] },
+      () => expect([api.people, api.ingredients]).toEqual([{}, {}])],
+    ['set_recipe_people', { recipeId: '2', people: 8 },
+      () => expect(api.people).toEqual({ 2: 8 })],
+    ['mark_items_bought', { names: ['onion', 'Beans'] },
+      () => expect([api.ingredients.Onion.isBought, api.ingredients.Beans.isBought]).toEqual([true, true])],
+    ['mark_items_bought', { names: ['Beans'], bought: false },
+      () => expect(api.ingredients.Beans.isBought).toBe(false)],
+    ['add_extra_items', { names: ['Bin bags', 'milk', 'Onion'] },
+      () => expect(Object.keys(api.extras)).toEqual(['Milk', 'Bin bags'])],
+    ['remove_extra_items', { names: ['milk'] },
+      () => expect(api.extras).toEqual({})]
+  ])('%s %j does it, and can be undone', async (name, args, check) => {
+    const before = snapshot(api);
+
+    const result = await run(name, args);
+
+    expect(result.success).toBe(true);
+    check();
+    await undoAll(result.undo);
+    expect(snapshot(api)).toEqual(before);
+  });
+
+  it('never replaces the list when the existing one cannot be read', async () => {
+    api.failing = ['GET /shopping-list'];
+    for (const name of ['create_shopping_list', 'remove_recipes']) {
+      expect((await run(name, { recipeIds: ['2'] })).success).toBe(false);
+    }
+    expect(api.requests.map(r => r.route)).not.toContain('POST /shopping-list');
+  });
+
+  it('can undo the half that worked when the rest failed', async () => {
+    api.failing = ['PATCH /shopping-list/people'];
+    const before = snapshot(api);
+
+    const result = await run('create_shopping_list', { recipeIds: ['1'], people: [{ recipeId: '1', people: 6 }] });
+
+    expect(result.success).toBe(false);
+    expect(api.people).toHaveProperty('1');
+    await undoAll(result.undo);
+    expect(snapshot(api)).toEqual(before);
+  });
+
+  it('says what it could not find, rather than claiming to have done it', async () => {
+    expect(await run('mark_items_bought', { names: ['Onion', 'Caviar'] })).toMatchObject({ marked: ['Onion'], notFound: ['Caviar'] });
+    expect((await run('mark_items_bought', { names: ['Caviar'] })).success).toBe(false);
+    expect((await run('remove_extra_items', { names: ['Beans'] })).success).toBe(false);
+    expect((await run('remove_recipes', { recipeIds: ['1'] })).success).toBe(false);
+    expect((await run('set_recipe_people', { recipeId: '1', people: 3 })).success).toBe(false);
+    expect((await run('set_recipe_people', { recipeId: '2', people: 0 })).success).toBe(false);
+  });
+});
+
+describe('propose_plan', () => {
+  it('fills in the recipes, offers each only once, and leaves the list alone', async () => {
+    const result = await run('propose_plan', { note: 'Two dinners.', meals: [
+      { recipeId: '1', day: 'Sat', people: 6, alternativeIds: ['3', '2', '99'] },
+      { recipeId: '2', alternativeIds: ['3'] }
+    ] });
+
+    const [curry, chilli, rogan] = RECIPES.map(({ id, name, serves }) => ({ id: String(id), name, serves }));
+    expect(result.plan).toEqual({ meals: [
+      { day: 'Sat', people: 6, options: [curry, rogan], chosen: 0 },
+      { options: [chilli], chosen: 0 }
+    ] });
+    expect(api.requests.map(r => r.route)).toEqual(['GET /recipes/overview']);
+  });
+
+  it.each([
+    ['an unknown recipe', [{ recipeId: '1' }, { recipeId: '99' }], /Meal 2 has an unknown recipeId/],
+    ['the same recipe twice', [{ recipeId: '1' }, { recipeId: '1' }], /Meal 2 repeats/],
+    ['no meals', [], /from 1 to 21/]
+  ])('is refused with %s, so that Dave tries again', async (_, meals, error) => {
+    const result = await run('propose_plan', { note: '', meals });
+    expect(result).toMatchObject({ success: false, error: expect.stringMatching(error) });
+    expect(result).not.toHaveProperty('plan');
   });
 });

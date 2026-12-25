@@ -675,7 +675,7 @@ func deleteRecipeData(ctx context.Context, tx execer, accountID int, recipeIDs [
 	// added to a list - which is every Recipe anyone has actually cooked from.
 	//
 	// Deleting rather than nulling the column: the rows only exist to let Dave
-	// infer Recent and Favorite Recipes, `recipe_usage_summary` filters on
+	// see how often a Recipe is used, `recipe_usage_summary` filters on
 	// `recipe_id IS NOT NULL`, and a Recipe that no longer exists cannot be
 	// suggested - so a nulled row would be dead weight. It also matches what
 	// this function already does with the Recipe's parts, tags and list items.

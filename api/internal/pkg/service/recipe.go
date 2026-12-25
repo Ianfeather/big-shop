@@ -4,6 +4,7 @@ import (
 	"context"
 	"recipes/internal/pkg/common"
 	"recipes/internal/pkg/telemetry"
+	"slices"
 	"strings"
 
 	"database/sql"
@@ -852,73 +853,137 @@ func insertTags(ctx context.Context, recipe common.Recipe, db execer) error {
 // that structural rather than a rule each caller has to remember. A failed
 // statement does not abort a MySQL transaction, so the surrounding save is
 // unaffected.
+//
+// Two statements however many Ingredients there are. This runs inside the save's
+// transaction, which by now holds locks on Unit rows that other people's saves
+// also need, so a round trip for every field of every new Ingredient made them
+// wait as well.
 func classifyNewIngredients(ctx context.Context, recipe common.Recipe, db execer) {
+	var ingredients []common.Ingredient
+	var unitSizes []unitSize
 	for _, ingredient := range recipe.Ingredients {
-		if ingredient.BaseUnit != "" {
-			setIngredientUnitColumn(ctx, db, "base_unit_id", ingredient.BaseUnit, ingredient.Name)
+		if ingredient.BaseUnit != "" || ingredient.DisplayUnit != nil || ingredient.PantryStaple {
+			ingredients = append(ingredients, ingredient)
 		}
-		if ingredient.DisplayUnit != nil {
-			setIngredientUnitColumn(ctx, db, "display_unit_id", *ingredient.DisplayUnit, ingredient.Name)
-		}
-		if ingredient.PantryStaple {
-			setPantryStaple(ctx, db, ingredient.Name)
-		}
-
 		for unit, size := range ingredient.UnitSizes {
 			if size <= 0 {
 				continue
 			}
-			// INSERT ... SELECT so a missing Ingredient or Unit simply matches
-			// no rows, and ON DUPLICATE KEY as a deliberate no-op so an existing
-			// Unit Size wins over the proposal.
-			query := `
-				INSERT INTO ingredient_unit_size (ingredient_id, unit_id, size)
-				SELECT i.id, u.id, ? FROM ingredient i, unit u
-				WHERE i.name = ? AND u.name = ? AND NOT i.curated
-				ON DUPLICATE KEY UPDATE ingredient_unit_size.ingredient_id = ingredient_unit_size.ingredient_id;`
-			if _, err := db.ExecContext(ctx, query, size, ingredient.Name, unit); err != nil {
-				telemetry.RecordWarning(ctx, "set ingredient unit size", err)
-			}
+			unitSizes = append(unitSizes, unitSize{ingredient.Name, unit, size})
 		}
 	}
+
+	for batch := range slices.Chunk(ingredients, maxProposalsPerStatement) {
+		writeProposals(ctx, db, "set ingredient units and pantry_staple", batch, setIngredientColumns)
+	}
+	for batch := range slices.Chunk(unitSizes, maxProposalsPerStatement) {
+		writeProposals(ctx, db, "set ingredient unit size", batch, insertUnitSizes)
+	}
 }
 
-// setIngredientUnitColumn points one of ingredient's two unit columns at a Unit
-// by name, for a new Ingredient that hasn't been curated.
+// unitSize is a proposal that one `unit` of `ingredient` is `size` of its Base
+// Unit.
+type unitSize struct {
+	ingredient, unit string
+	size             float64
+}
+
+// maxProposalsPerStatement keeps the SQL a reasonable size for a payload far
+// longer than any real recipe.
+const maxProposalsPerStatement = 100
+
+// writeProposals writes a batch in one statement. If the database refuses it,
+// the batch is halved and tried again, down to the proposal at fault: a refused
+// statement writes nothing at all, and one bad proposal must not cost the other
+// Ingredients theirs. Earlier proposals still go first, which matters because
+// the first one for a value wins.
+func writeProposals[T any](ctx context.Context, db execer, what string, batch []T, write func(context.Context, execer, []T) error) {
+	err := write(ctx, db, batch)
+	if err == nil {
+		return
+	}
+	if len(batch) == 1 {
+		telemetry.RecordWarning(ctx, what, err)
+		return
+	}
+	half := len(batch) / 2
+	writeProposals(ctx, db, what, batch[:half], write)
+	writeProposals(ctx, db, what, batch[half:], write)
+}
+
+// setIngredientColumns fills in the unit columns and the pantry flag of new
+// Ingredients that haven't been curated.
 //
-// The column name is interpolated rather than parameterised because SQL does
-// not allow a placeholder there; it is never caller-controlled, only ever one
-// of the two literals above.
+// It never inserts. Every row it selects is an Ingredient that exists, so every
+// one takes the ON DUPLICATE KEY branch. Unlike an UPDATE, that applies the
+// proposals one at a time in `line` order, so an Ingredient on several lines
+// keeps the first proposal for each column.
 //
-// Two guards, both load-bearing. The subquery yields NULL for a Unit that does
-// not exist, so an invented Base Unit is inert rather than corrupting the
-// catalog. And `NOT curated` keeps it away from values a person chose - see
+// Two guards on the unit columns, both load-bearing. The outer join yields NULL
+// for a Unit that does not exist, so an invented Base Unit is inert rather than
+// corrupting the catalog, and COALESCE keeps a value that is already set. And
+// `NOT curated` keeps all of it away from values a person chose - see
 // classifyNewIngredients for why "is the column still unset" is not sufficient.
-func setIngredientUnitColumn(ctx context.Context, db execer, column, unitName, ingredientName string) {
-	query := fmt.Sprintf(`
-		UPDATE ingredient SET %s = (SELECT id FROM unit WHERE name = ?)
-		WHERE name = ? AND %s IS NULL AND NOT curated;`, column, column)
-	if _, err := db.ExecContext(ctx, query, unitName, ingredientName); err != nil {
-		telemetry.RecordWarning(ctx, "set ingredient "+column, err)
+//
+// The pantry flag, for the store-cupboard basics migration 032's list didn't
+// cover, is one-way: OR only ever turns it on. That is what stands in for the
+// "already set" guard, because `pantry_staple` is NOT NULL with a default, so
+// there is no "unset" state to test for. Anyone who deliberately un-flags an
+// Ingredient by hand can mark it curated and have that stick.
+func setIngredientColumns(ctx context.Context, db execer, ingredients []common.Ingredient) error {
+	rows := make([]string, 0, len(ingredients))
+	args := make([]interface{}, 0, 5*len(ingredients))
+	for line, i := range ingredients {
+		// "" is nothing proposed for a Base Unit, and the bare count for a
+		// Display Unit, whose nothing is nil already.
+		var baseUnit *string
+		if i.BaseUnit != "" {
+			baseUnit = &i.BaseUnit
+		}
+		rows = append(rows, "SELECT ? AS line, ? AS ingredient, ? AS base_unit, ? AS display_unit, ? AS pantry_staple")
+		args = append(args, line, i.Name, baseUnit, i.DisplayUnit, i.PantryStaple)
 	}
+	// UNION ALL because it is the one spelling both databases accept: MySQL has
+	// VALUES ROW(...) for this, and TiDB does not.
+	query := fmt.Sprintf(`
+		INSERT INTO ingredient (id, name, base_unit_id, display_unit_id, pantry_staple)
+		SELECT i.id, i.name, base.id, display.id, p.pantry_staple FROM (%s) p
+		JOIN ingredient i ON i.name = p.ingredient
+		LEFT JOIN unit base ON base.name = p.base_unit
+		LEFT JOIN unit display ON display.name = p.display_unit
+		WHERE NOT i.curated
+		ORDER BY p.line
+		ON DUPLICATE KEY UPDATE
+			base_unit_id = COALESCE(ingredient.base_unit_id, VALUES(base_unit_id)),
+			display_unit_id = COALESCE(ingredient.display_unit_id, VALUES(display_unit_id)),
+			pantry_staple = ingredient.pantry_staple OR VALUES(pantry_staple);`, strings.Join(rows, " UNION ALL "))
+	_, err := db.ExecContext(ctx, query, args...)
+	return err
 }
 
-// setPantryStaple flags an Ingredient as a store-cupboard basic on Recipe
-// Import's proposal, for the ones migration 032's list didn't cover.
+// insertUnitSizes records the Unit Sizes of new Ingredients that haven't been
+// curated.
 //
-// One-way, by construction: it is only ever reached for a true proposal, and it
-// only ever writes true. That is what stands in for the `IS NULL` guard the two
-// unit columns use - `pantry_staple` is NOT NULL with a default, so there is no
-// "unset" state to test for, and re-proposing something already flagged has to
-// be harmless rather than merely unlikely.
-//
-// `NOT curated` still applies, so anyone who deliberately un-flags an Ingredient
-// by hand can mark it curated and have that stick.
-func setPantryStaple(ctx context.Context, db execer, ingredientName string) {
-	query := `UPDATE ingredient SET pantry_staple = TRUE WHERE name = ? AND NOT curated;`
-	if _, err := db.ExecContext(ctx, query, ingredientName); err != nil {
-		telemetry.RecordWarning(ctx, "set ingredient pantry_staple", err)
+// INSERT ... SELECT so a missing Ingredient or Unit simply matches no rows, and
+// ON DUPLICATE KEY as a deliberate no-op so an existing Unit Size wins over the
+// proposal, whether it was there already or came from an earlier line.
+func insertUnitSizes(ctx context.Context, db execer, sizes []unitSize) error {
+	rows := make([]string, 0, len(sizes))
+	args := make([]interface{}, 0, 4*len(sizes))
+	for line, s := range sizes {
+		rows = append(rows, "SELECT ? AS line, ? AS ingredient, ? AS unit, ? AS size")
+		args = append(args, line, s.ingredient, s.unit, s.size)
 	}
+	query := fmt.Sprintf(`
+		INSERT INTO ingredient_unit_size (ingredient_id, unit_id, size)
+		SELECT i.id, u.id, p.size FROM (%s) p
+		JOIN ingredient i ON i.name = p.ingredient
+		JOIN unit u ON u.name = p.unit
+		WHERE NOT i.curated
+		ORDER BY p.line
+		ON DUPLICATE KEY UPDATE ingredient_unit_size.ingredient_id = ingredient_unit_size.ingredient_id;`, strings.Join(rows, " UNION ALL "))
+	_, err := db.ExecContext(ctx, query, args...)
+	return err
 }
 
 // unitAliases maps spellings Recipe Import might produce onto the canonical Unit

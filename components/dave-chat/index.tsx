@@ -64,7 +64,9 @@ const DaveChat = ({ messages, onSendMessage, isLoading }: DaveChatProps) => {
               <span className={styles.messageRole}>
                 {message.role === 'user' ? 'You' : 'Dave'}
               </span>
-              <span className={styles.messageTime}>
+              {/* The greeting can be rendered at build time, and hydrated in a
+                  later minute. */}
+              <span className={styles.messageTime} suppressHydrationWarning>
                 {formatTime(message.timestamp)}
               </span>
             </div>

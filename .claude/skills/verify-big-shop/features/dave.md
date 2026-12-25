@@ -32,4 +32,6 @@ Preconditions: none for the panel; `OPENAI_API_KEY` for a real answer.
 - Without a key the real route fails, and the chat shows "having trouble
   connecting". That is the expected failure, not a broken page.
 - Answering for the model skips Dave's tools. A change in `lib/dave/` needs
-  `lib/dave/tools.test.ts` and the evals.
+  `lib/dave/tools.test.ts` and the evals. To see the real model use a change from
+  a cloud session, use the [live test account](../../../../docs/live-test-account.md)
+  on the PR's deploy preview.

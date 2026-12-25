@@ -49,7 +49,9 @@ of the file, a doc or a skill, this section wins.
   `scripts/verify.sh`, which uses the host's Go.
 - **There are no production credentials or `OPENAI_API_KEY` here, by design.**
   Don't run `backup-prod.sh`, `sync-from-prod.sh` or `migrate-prod.sh`, and don't
-  ask for the keys. If a task needs them, say so and stop.
+  ask for the keys. If a task needs them, say so and stop. The one exception is a
+  throwaway account on the live site, for checking Dave against the real model:
+  read [docs/live-test-account.md](./docs/live-test-account.md) before using it.
 - The Notion board needs the Notion connector on Ian's claude.ai account. If it
   is missing, say so rather than skipping the claim.
 

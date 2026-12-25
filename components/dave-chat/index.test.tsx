@@ -1,10 +1,16 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import userEvent from '@testing-library/user-event';
 import DaveChat from './index';
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('DaveChat', () => {
@@ -51,5 +57,28 @@ describe('DaveChat', () => {
 
     await userEvent.type(screen.getByPlaceholderText(/ask dave/i), '   ');
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+  });
+
+  // With sign-in off, the greeting is in the HTML that `next build` writes, and
+  // the browser works out its own time for it.
+  it('hydrates in a later minute than it was rendered in', async () => {
+    const chat = () => (
+      <DaveChat
+        messages={[{ id: 1, role: 'assistant', content: 'Hi!', timestamp: new Date() }]}
+        onSendMessage={() => {}}
+        isLoading={false}
+      />
+    );
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-01T10:00:59Z') });
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(chat());
+
+    vi.setSystemTime(new Date('2026-01-01T10:01:00Z'));
+    const onRecoverableError = vi.fn();
+    await act(async () => {
+      hydrateRoot(container, chat(), { onRecoverableError });
+    });
+
+    expect(onRecoverableError).not.toHaveBeenCalled();
   });
 });

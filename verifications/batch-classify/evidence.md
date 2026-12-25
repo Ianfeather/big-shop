@@ -1,6 +1,7 @@
 # Driven in the web app
 
-Commit `5502265`, on the seeded local MySQL database.
+Commit `5502265`, on the seeded local MySQL database. The code is unchanged since: the
+branch has only been rebased and given another test.
 
 Imported a recipe with 12 new Ingredients from a link and saved it. The model's
 answer was replaced with a fixed one, because there is no key here.

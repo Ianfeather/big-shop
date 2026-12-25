@@ -289,6 +289,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recipes/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List recipes with their ingredients and history
+         * @description Every Recipe belonging to the current user's Account, with the names of its Ingredients and how often it has been put on the Shopping List. For planning meals.
+         */
+        get: operations["list-recipe-overviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/recipes/similar": {
         parameters: {
             query?: never;
@@ -381,20 +401,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/shopping-list/history": {
+    "/shopping-list/extra/remove": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get shopping list history
-         * @description Returns recently-used and favorite Recipe IDs, used for meal planning suggestions.
-         */
-        get: operations["get-shopping-list-history"];
+        get?: never;
         put?: never;
-        post?: never;
+        /** Remove an extra (non-recipe) item from the shopping list */
+        post: operations["remove-extra-list-item"];
         delete?: never;
         options?: never;
         head?: never;
@@ -782,12 +799,40 @@ export interface components {
             serves?: number;
             tags: string[] | null;
         };
+        RecipeOverview: {
+            /**
+             * Format: int64
+             * @description Days since it was last put on the Shopping List. Absent if it never was.
+             */
+            daysSinceAdded?: number;
+            /** Format: int64 */
+            id: number;
+            ingredients: string[] | null;
+            name: string;
+            /** Format: int64 */
+            serves: number;
+            tags: string[] | null;
+            /**
+             * Format: int64
+             * @description How many times it has been put on the Shopping List. Adds within three days of each other count once.
+             */
+            timesAdded: number;
+        };
         RecipeSummary: {
             /** Format: int64 */
             id: number;
             name: string;
             sample: boolean;
             tags: string[] | null;
+        };
+        RemoveExtraInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/bigshop/schemas/RemoveExtraInputBody.json
+             */
+            readonly $schema?: string;
+            name: string;
         };
         ShoppingList: {
             /**
@@ -806,16 +851,6 @@ export interface components {
                 [key: string]: number;
             };
             recipes: string[] | null;
-        };
-        ShoppingListHistoryOutputBody: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example /api/bigshop/schemas/ShoppingListHistoryOutputBody.json
-             */
-            readonly $schema?: string;
-            favorite_recipes: number[] | null;
-            recent_recipes: number[] | null;
         };
         SimilarMatch: {
             /** Format: int64 */
@@ -1454,6 +1489,35 @@ export interface operations {
             };
         };
     };
+    "list-recipe-overviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeOverview"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "similar-recipes": {
         parameters: {
             query?: never;
@@ -1644,14 +1708,18 @@ export interface operations {
             };
         };
     };
-    "get-shopping-list-history": {
+    "remove-extra-list-item": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveExtraInputBody"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -1659,7 +1727,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ShoppingListHistoryOutputBody"];
+                    "application/json": components["schemas"]["SimpleResponse"];
                 };
             };
             /** @description Error */

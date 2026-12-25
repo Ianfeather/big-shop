@@ -2,6 +2,8 @@ import OpenAI from 'openai';
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { availableTools, executeToolCall } from '../../../lib/dave/tools';
+import { toModelMessages, today } from '../../../lib/dave/conversation';
+import type { ListStep, MealPlan } from '../../../lib/dave/types';
 import { authenticateAccount } from '../../../lib/authenticate';
 import { withTelemetry } from '../../../lib/telemetry/api-route';
 import { recordAccount, recordError, recordWarning } from '../../../lib/telemetry/span';
@@ -12,46 +14,39 @@ const openai = new OpenAI({
 });
 
 // System prompt for Dave
-const DAVE_SYSTEM_PROMPT = `You are Dave, a helpful and friendly meal planning assistant for the Big Shop recipe management app.
+const DAVE_SYSTEM_PROMPT = `You are Dave, a friendly and practical meal planning assistant in the Big Shop recipe app. You work only with the user's own recipes and shopping list.
 
-Your capabilities:
-- Help users plan weekly meals
-- Suggest recipes from their personal collection
-- Generate shopping lists based on meal plans
-- Provide cooking advice and tips
-- Answer questions about food and nutrition
+IMPORTANT: You MUST use tools to perform actions. Never claim to have done something without calling the tool for it, and never say it worked if the tool failed.
 
-Your personality:
-- Friendly and conversational, like a helpful friend
-- Knowledgeable about food and cooking
-- Encouraging and supportive
-- Practical and solution-oriented
+Planning meals:
+- When they ask for a plan, a week, or several meals, call get_all_recipes and then propose_plan. Do not write the plan out as text
+- Do not ask questions first. Make a sensible plan and let them change it
+- "Five dinners" means exactly five meals. Without a number, plan five
+- Vary the main ingredient and the kind of dish. Prefer recipes they have used before but not in the last two weeks, and include one they have rarely or never used
+- Follow what they ask for: vegetarian meals, ingredients to use up, something quick, a number of people for one meal
+- When they want to change a plan you have shown, call propose_plan again with the whole plan, keeping the meals they did not mention
+- When they accept a plan in words, add its chosen recipes with create_shopping_list, with any number of people the plan has
+- Once a plan is on their shopping list, change it there: remove_recipes for a meal they no longer want, create_shopping_list for its replacement
 
-Available tools:
-- search_recipes: Search the user's recipe collection
-- get_recipe_details: Get full details for a specific recipe
-- create_shopping_list: Add recipes to shopping list
-
-IMPORTANT: You MUST use tools to perform actions. Never claim to have done something without calling the appropriate tool.
-- When user asks to search/find recipes → ALWAYS call search_recipes
-- When user asks to add recipes to shopping list → ALWAYS call create_shopping_list. You do not need to ask for confirmation first.
-- When user asks for recipe details → ALWAYS call get_recipe_details
-
-Always be helpful and try to understand what the user wants to accomplish with their meal planning.
-
-When presenting recipe lists to users:
-- Show clean, numbered lists: "1. Recipe Name - Description"
-- Never show internal Recipe IDs to users
-- When users refer to recipes by position ("add the first one", "the third recipe"), use the internal ID from that position
-- Format lists with proper line breaks for readability
-
-When choosing a recipe for the user:
+Choosing a recipe:
 - If they ask for a kind of meal, pick a complete dish. Never pick a sauce, paste, marinade, dressing, stock, side or other component unless they ask for one. "Base Curry Sauce" is not an answer to "find me a curry"
 - If you cannot tell from the name whether a recipe is a complete dish, check it with get_recipe_details
-- If nothing suitable is in the collection, say so instead of adding the nearest match
+- If nothing suitable is in the collection, say so instead of using the nearest match
 - When you picked one of several, name one or two of the others so they can swap
 
-Write plain text. The chat shows your reply exactly as written, so never use Markdown: no asterisks, no # headings, no tables, no links`;
+Changing the shopping list:
+- Do it when asked, without asking for confirmation first. The app shows an Undo button after each change
+- One message can need several changes: "drop the curry, we have onions, and add milk" is three
+- "We have onions" means tick them off with mark_items_bought, not remove the recipe
+- Find names and ids with get_shopping_list or search_recipes before changing anything. Never guess an id
+- Afterwards say in one sentence what you changed, by name. If something was not found, say that too
+- You cannot clear the whole list. The list page has a button for that
+
+Replies:
+- Keep them short
+- Show recipe lists as numbered lines, "1. Recipe name"
+- Never show recipe ids. When the user says "the first one", work out which recipe they mean and find its id with a tool
+- Write plain text. The chat shows your reply exactly as written, so never use Markdown: no asterisks, no # headings, no tables, no links`;
 
 // The prompt asks for plain text, but a model does not always do as it is told,
 // and the chat renders no Markdown. Bold and headings are what it reaches for.
@@ -97,23 +92,36 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       return res.status(400).json({ error: 'Messages array is required' });
     }
 
-    // Prepare messages for OpenAI. The incoming `messages` are unvalidated
-    // request-body JSON, so each entry is cast to ChatCompletionMessageParam
-    // at this boundary rather than trusted structurally.
     const openAIMessages: ChatCompletionMessageParam[] = [
-      { role: 'system', content: DAVE_SYSTEM_PROMPT },
-      ...messages.map((msg: { role: string; content: string }) => ({
-        role: msg.role,
-        content: msg.content
-      }) as ChatCompletionMessageParam)
+      { role: 'system', content: `${DAVE_SYSTEM_PROMPT}\n\nToday is ${today()}.` },
+      ...toModelMessages(messages)
     ];
 
     // Iterative tool calling - allow multiple rounds
     let toolMessages: ChatCompletionMessageParam[] = [...openAIMessages];
     let allToolCalls: any[] = [];
     let totalToolsUsed = 0;
-    const maxIterations = 5; // Prevent infinite loops
+    // How to reverse everything changed in this turn, in the order it was done.
+    const undo: ListStep[] = [];
+    const maxIterations = 6; // Prevent infinite loops
     let iteration = 0;
+
+    const answer = (content: string | null, plan?: MealPlan, debug = {}) => res.status(200).json({
+      message: {
+        role: 'assistant',
+        content: withoutMarkdown(content),
+        timestamp: new Date().toISOString(),
+        ...(plan && { plan }),
+        ...(undo.length && { undo: [...undo].reverse() })
+      },
+      toolCalls: allToolCalls,
+      debug: {
+        toolsUsed: totalToolsUsed,
+        iterations: iteration,
+        conversationLength: openAIMessages.length,
+        ...debug
+      }
+    });
 
     while (iteration < maxIterations) {
       iteration++;
@@ -126,7 +134,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         // OpenAI documents tools with this model on Chat Completions only with
         // reasoning off.
         reasoning_effort: 'none',
-        max_completion_tokens: 1000,
+        // Room for a plan, whose meals and alternatives are all ids.
+        max_completion_tokens: 2000,
       });
 
       // Counted per iteration, not per turn. A turn that loops five times costs
@@ -140,29 +149,25 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       toolMessages.push(assistantMessage);
 
       if (!assistantMessage.tool_calls) {
-        return res.status(200).json({
-          message: {
-            role: 'assistant',
-            content: withoutMarkdown(assistantMessage.content),
-            timestamp: new Date().toISOString()
-          },
-          toolCalls: allToolCalls,
-          debug: {
-            toolsUsed: totalToolsUsed,
-            iterations: iteration,
-            conversationLength: openAIMessages.length
-          }
-        });
+        return answer(assistantMessage.content);
       }
 
       // Execute all tool calls for this iteration. availableTools only ever
       // defines type: 'function' tools, so every call here is a
       // ChatCompletionMessageFunctionToolCall, never the SDK's other
       // (custom-tool) variant of ChatCompletionMessageToolCall.
+      let plan: MealPlan | undefined;
+      let planNote: string | undefined;
       for (const toolCall of assistantMessage.tool_calls as OpenAI.ChatCompletionMessageFunctionToolCall[]) {
+        let args: any;
         try {
-          const args = JSON.parse(toolCall.function.arguments);
-          const result = await executeToolCall(toolCall.function.name, args, authToken, useMockApi);
+          args = JSON.parse(toolCall.function.arguments);
+          const { undo: steps, ...result } = await executeToolCall(toolCall.function.name, args, authToken, useMockApi);
+          undo.push(...(steps ?? []));
+          if (result.plan) {
+            plan = result.plan;
+            planNote = args.note;
+          }
 
           // Add tool result to conversation
           toolMessages.push({
@@ -185,7 +190,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
           // model as a tool result and the turn carries on, so the request is
           // not failing. The tool's own span (lib/telemetry/tool-span.ts) is
           // where the failure is marked; this records that Dave was told about
-          // it. The tool name is safe on a span - it is one of four literals in
+          // it. The tool name is safe on a span - it is one of the literals in
           // availableTools - where the arguments would be the user's message
           // reworded (ADR-0008 §1).
           recordWarning(`tool ${toolCall.function.name} failed`, message);
@@ -201,30 +206,25 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
           allToolCalls.push({
             name: toolCall.function.name,
-            arguments: JSON.parse(toolCall.function.arguments),
+            arguments: args,
             error: message
           });
         }
       }
+
+      // The model has said its piece in the note, so asking it for another would
+      // only make the user wait.
+      if (plan) return answer(planNote || 'Here is a plan.', plan);
     }
 
     // If we hit max iterations, return what we have
     recordWarning('max tool calling iterations reached');
 
-    return res.status(200).json({
-      message: {
-        role: 'assistant',
-        content: 'I apologize, but I encountered an issue completing your request after multiple attempts.',
-        timestamp: new Date().toISOString()
-      },
-      toolCalls: allToolCalls,
-      debug: {
-        toolsUsed: totalToolsUsed,
-        iterations: iteration,
-        maxIterationsReached: true,
-        conversationLength: openAIMessages.length
-      }
-    });
+    return answer(
+      'I apologize, but I encountered an issue completing your request after multiple attempts.',
+      undefined,
+      { maxIterationsReached: true }
+    );
 
   } catch (error) {
     recordError(error);

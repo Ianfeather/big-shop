@@ -67,88 +67,47 @@ func LogShoppingListClearEvent(ctx context.Context, caller *common.Caller, db *s
 	return nil
 }
 
-// GetRecentRecipeUsage returns recently used recipes for meal planning
-// Groups by date to avoid counting bulk shopping list updates as multiple uses
-func GetRecentRecipeUsage(ctx context.Context, caller *common.Caller, daysBack int, limit int, db *sql.DB) ([]int, error) {
-	accountID, err := caller.AccountID()
-	if err != nil {
-		return nil, fmt.Errorf("could not get account ID: %w", err)
-	}
+// sameUseDays is how soon after an event another for the same Recipe is still the
+// same use of it.
+//
+// A Recipe added, taken off and added again is being used once. It also makes
+// sense of the events written before 25 December 2026, when every Recipe on the
+// list was logged again each time the list changed.
+const sameUseDays = 3
 
-	query := `
-		SELECT recipe_id, MAX(created_at) as last_used
-		FROM (
-			SELECT recipe_id, DATE(created_at) as use_date, MAX(created_at) as created_at
-			FROM shopping_list_event
-			WHERE account_id = ?
-			  AND event_type = 'add_recipe'
-			  AND recipe_id IS NOT NULL
-			  AND created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)
-			GROUP BY recipe_id, DATE(created_at)
-		) daily_usage
-		GROUP BY recipe_id
-		ORDER BY last_used DESC
-		LIMIT ?
-	`
-
-	rows, err := db.QueryContext(ctx, query, accountID, daysBack, limit)
-	if err != nil {
-		return nil, fmt.Errorf("could not query recent usage: %w", err)
-	}
-	defer rows.Close()
-
-	var recentRecipeIDs []int
-	for rows.Next() {
-		var recipeID int
-		var lastUsed string // We don't need the date, just the ID
-		if err := rows.Scan(&recipeID, &lastUsed); err != nil {
-			return nil, fmt.Errorf("could not scan recipe usage: %w", err)
-		}
-		recentRecipeIDs = append(recentRecipeIDs, recipeID)
-	}
-
-	return recentRecipeIDs, nil
+// recipeUse is how often a Recipe has been put on the Shopping List.
+type recipeUse struct {
+	timesAdded int
+	daysSince  int
 }
 
-// GetFavoriteRecipes returns most frequently used recipes
-// Groups by date to avoid counting bulk shopping list updates as multiple uses
-func GetFavoriteRecipes(ctx context.Context, caller *common.Caller, limit int, db *sql.DB) ([]int, error) {
-	accountID, err := caller.AccountID()
-	if err != nil {
-		return nil, fmt.Errorf("could not get account ID: %w", err)
-	}
-
-	query := `
-		SELECT recipe_id, COUNT(*) as usage_count
+// getRecipeUses returns the history of every Recipe the Account has ever put on
+// its Shopping List, by Recipe id.
+func getRecipeUses(ctx context.Context, accountID int, db *sql.DB) (map[int]recipeUse, error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT recipe_id, COUNT(*), DATEDIFF(NOW(), MAX(created_at))
 		FROM (
-			SELECT recipe_id, DATE(created_at) as use_date
+			SELECT recipe_id, created_at,
+			       LAG(created_at) OVER (PARTITION BY recipe_id ORDER BY created_at, id) AS previous
 			FROM shopping_list_event
-			WHERE account_id = ?
-			  AND event_type = 'add_recipe'
-			  AND recipe_id IS NOT NULL
-			GROUP BY recipe_id, DATE(created_at)
-		) daily_usage
+			WHERE account_id = ? AND event_type = 'add_recipe' AND recipe_id IS NOT NULL
+		) event
+		WHERE previous IS NULL OR DATEDIFF(created_at, previous) > ?
 		GROUP BY recipe_id
-		HAVING usage_count > 1
-		ORDER BY usage_count DESC
-		LIMIT ?
-	`
-
-	rows, err := db.QueryContext(ctx, query, accountID, limit)
+	`, accountID, sameUseDays)
 	if err != nil {
-		return nil, fmt.Errorf("could not query favorites: %w", err)
+		return nil, fmt.Errorf("querying recipe uses: %w", err)
 	}
 	defer rows.Close()
 
-	var favoriteRecipeIDs []int
+	uses := map[int]recipeUse{}
 	for rows.Next() {
-		var recipeID int
-		var usageCount int
-		if err := rows.Scan(&recipeID, &usageCount); err != nil {
-			return nil, fmt.Errorf("could not scan favorite recipes: %w", err)
+		var id int
+		var use recipeUse
+		if err := rows.Scan(&id, &use.timesAdded, &use.daysSince); err != nil {
+			return nil, fmt.Errorf("scanning recipe use: %w", err)
 		}
-		favoriteRecipeIDs = append(favoriteRecipeIDs, recipeID)
+		uses[id] = use
 	}
-
-	return favoriteRecipeIDs, nil
+	return uses, rows.Err()
 }

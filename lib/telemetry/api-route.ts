@@ -32,7 +32,8 @@ export type Route =
   | '/api/parse-recipe-text'
   | '/api/parse-method-url'
   | '/api/recipe-image'
-  | '/api/dave/chat';
+  | '/api/dave/chat'
+  | '/api/dave/apply';
 
 // Wraps a Next.js API route handler in a span, and flushes before returning.
 //

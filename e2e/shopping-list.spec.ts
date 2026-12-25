@@ -106,6 +106,40 @@ test.describe('shopping list', () => {
     await clearShoppingList(request);
   });
 
+  // Only the model is stubbed: "Add to list" and "Undo" go through the real tools
+  // and API.
+  test('a plan Dave proposes can be swapped, added to the list and undone', async ({ page, request }) => {
+    const option = (id: number, name: string) => ({ id: String(id), name, serves: 2 });
+    await page.route('**/api/dave/chat', (route) => route.fulfill({ json: { message: {
+      role: 'assistant',
+      content: 'Two dinners.',
+      plan: { meals: [
+        { day: 'Fri', chosen: 0, options: [option(soloRecipeId, soloRecipeName), option(recipeId, recipeName)] },
+        { day: 'Sat', people: 6, chosen: 0, options: [option(keepAliveRecipeId, keepAliveRecipeName)] },
+      ] },
+    } } }));
+    await page.goto('/list');
+    await page.getByRole('button', { name: 'Chat with Dave' }).click();
+    await page.getByRole('textbox', { name: 'Message Dave' }).fill('Plan two dinners');
+    await page.keyboard.press('Enter');
+
+    const plan = page.getByRole('region', { name: 'Meal plan' });
+    await expect(plan.getByRole('listitem')).toHaveText([/Fri.*Solo Recipe.*for 2/, /Sat.*Keep-alive.*for 6/]);
+    await plan.getByRole('button', { name: `Swap ${soloRecipeName}` }).click();
+    await expect(plan.getByText(recipeName)).toBeVisible();
+
+    const onList = async () => (await (await request.get(`${API_HOST}/shopping-list`)).json()).people;
+    expect(await onList()).toEqual({});
+    await plan.getByRole('button', { name: 'Add to list' }).click();
+    await expect(plan.getByText('On your shopping list')).toBeVisible();
+    expect(await onList()).toEqual({ [recipeId]: 2, [keepAliveRecipeId]: 6 });
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText("I've undone that.")).toBeVisible();
+    expect(await onList()).toEqual({});
+    await expect(plan.getByRole('button', { name: 'Add to list' })).toBeEnabled();
+  });
+
   test('add a recipe to the shopping list', async ({ page }) => {
     await page.goto('/list');
     // The recipe checkbox is deliberately `pointer-events: none` (visually

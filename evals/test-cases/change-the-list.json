@@ -1,0 +1,38 @@
+{
+  "name": "change_the_list",
+  "description": "One sentence that needs several changes to the shopping list",
+  "conversation": [
+    {
+      "role": "user",
+      "content": "Add the Greek salad for four. We've got olive oil, and we need milk"
+    }
+  ],
+  "assertions": [
+    {
+      "type": "tool_called",
+      "toolName": "create_shopping_list",
+      "description": "Should add the salad"
+    },
+    {
+      "type": "tool_called",
+      "toolName": "mark_items_bought",
+      "description": "Should tick off the olive oil"
+    },
+    {
+      "type": "tool_called",
+      "toolName": "add_extra_items",
+      "description": "Should add milk"
+    },
+    {
+      "type": "api_state",
+      "endpoint": "GET /shopping-list",
+      "description": "The list should hold the salad and the milk",
+      "expectedState": {
+        "recipes": [
+          "4"
+        ],
+        "extras.milk": "exists"
+      }
+    }
+  ]
+}

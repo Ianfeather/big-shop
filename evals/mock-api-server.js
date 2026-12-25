@@ -99,6 +99,19 @@ app.get('/recipes', (req, res) => {
   res.json(MOCK_RECIPES);
 });
 
+// GET /recipes/overview - Every recipe with its ingredients and history
+const DAYS_SINCE_ADDED = { "1": 5, "2": 20, "3": 45 };
+app.get('/recipes/overview', (req, res) => {
+  console.log('📊 Mock API: Getting recipe overviews');
+  res.json(MOCK_RECIPES.map(({ id, name, tags, servings, ingredients }) => ({
+    id, name, tags,
+    serves: servings,
+    ingredients: ingredients.map(ingredient => ingredient.name),
+    timesAdded: id in DAYS_SINCE_ADDED ? 3 : 0,
+    ...(id in DAYS_SINCE_ADDED && { daysSinceAdded: DAYS_SINCE_ADDED[id] })
+  })));
+});
+
 // GET /recipe/:id - Get specific recipe
 app.get('/recipe/:id', (req, res) => {
   console.log(`📋 Mock API: Getting recipe ${req.params.id}`);
@@ -182,13 +195,28 @@ app.delete('/shopping-list/clear', (req, res) => {
   res.json(mockShoppingList);
 });
 
-// GET /shopping-list/history - Get shopping list history for meal planning
-app.get('/shopping-list/history', (req, res) => {
-  console.log('📊 Mock API: Getting shopping list history');
-  res.json({
-    recent_recipes: [1, 3, 2],
-    favorite_recipes: [1, 3]
-  });
+// PATCH /shopping-list/people - Set how many people a recipe is for
+app.patch('/shopping-list/people', (req, res) => {
+  mockShoppingList.people = { ...mockShoppingList.people, [req.body.recipeId]: req.body.people };
+  res.json(mockShoppingList);
+});
+
+// PATCH /shopping-list/buy - Tick or untick an item
+app.patch('/shopping-list/buy', (req, res) => {
+  for (const items of [mockShoppingList.ingredients, mockShoppingList.extras]) {
+    if (items[req.body.name]) items[req.body.name].isBought = req.body.isBought;
+  }
+  res.json({ status: 'ok' });
+});
+
+// POST /shopping-list/extra and /extra/remove - Items that belong to no recipe
+app.post('/shopping-list/extra', (req, res) => {
+  mockShoppingList.extras[req.body.name] = { amounts: [], isBought: false };
+  res.json({ status: 'ok' });
+});
+app.post('/shopping-list/extra/remove', (req, res) => {
+  delete mockShoppingList.extras[req.body.name];
+  res.json({ status: 'ok' });
 });
 
 // Health check
@@ -204,7 +232,7 @@ const server = app.listen(PORT, () => {
   console.log('  GET  /recipe/:id - Specific recipe');
   console.log('  GET  /shopping-list - Current shopping list');
   console.log('  POST /shopping-list - Create shopping list');
-  console.log('  GET  /shopping-list/history - Shopping history');
+  console.log('  GET  /recipes/overview - Recipes with ingredients and history');
   console.log('  GET  /health - Health check');
 });
 

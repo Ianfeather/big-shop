@@ -531,13 +531,24 @@ func GenerateShoppingList(ctx context.Context, recipeIDs []string, caller *commo
 		ids = append(ids, id)
 	}
 
-	if err := replaceIngredientItems(ctx, ids, nil, caller, catalogs, db); err != nil {
+	previous, err := replaceIngredientItems(ctx, ids, nil, caller, catalogs, db)
+	if err != nil {
 		return nil, err
+	}
+
+	// Only the Recipes new to the list. The whole set arrives every time, so
+	// logging all of it would count a Recipe as used again whenever another one
+	// was ticked.
+	added := make([]int, 0, len(ids))
+	for _, id := range ids {
+		if _, was := previous.People[strconv.Itoa(id)]; !was {
+			added = append(added, id)
+		}
 	}
 
 	// Log shopping list history for meal planning intelligence, best-effort - a
 	// logging failure shouldn't fail the whole generate operation.
-	if logErr := LogShoppingListEvent(ctx, caller, "add_recipe", ids, db); logErr != nil {
+	if logErr := LogShoppingListEvent(ctx, caller, "add_recipe", added, db); logErr != nil {
 		telemetry.RecordWarning(ctx, "log shopping list history", logErr)
 	}
 
@@ -552,8 +563,8 @@ var ErrRecipeNotOnList = errors.New("recipe is not on the shopping list")
 // being shopped for, and recomputes every Ingredient Item to match - all of them,
 // because an Ingredient this Recipe shares with another is one combined Item.
 //
-// It writes no Shopping List Event. Cooking for one more is not using the Recipe
-// again, and an event on a second day would make it a Favorite Recipe.
+// It writes no Shopping List Event: cooking for one more is not using the Recipe
+// again.
 func SetRecipePeople(ctx context.Context, recipeID, people int, caller *common.Caller, catalogs *Catalogs, db *sql.DB) (*common.ShoppingList, error) {
 	stored, err := GetStoredList(ctx, caller, db)
 	if err != nil {
@@ -572,19 +583,19 @@ func SetRecipePeople(ctx context.Context, recipeID, people int, caller *common.C
 		return nil, ErrRecipeNotOnList
 	}
 
-	if err := replaceIngredientItems(ctx, ids, map[int]int{recipeID: people}, caller, catalogs, db); err != nil {
+	if _, err := replaceIngredientItems(ctx, ids, map[int]int{recipeID: people}, caller, catalogs, db); err != nil {
 		return nil, err
 	}
 	return GetShoppingList(ctx, caller, catalogs, db)
 }
 
 // replaceIngredientItems discards every Ingredient Item and writes the ones the
-// given Recipes come to.
+// given Recipes come to. It returns the list as it was before.
 //
 // Each Recipe is scaled to the number of people in `people` if it is there, to
 // the number it is already on the list for if not, and otherwise - it is new to
 // the list - to as many as it Serves, which leaves its quantities as written.
-func replaceIngredientItems(ctx context.Context, ids []int, people map[int]int, caller *common.Caller, catalogs *Catalogs, db *sql.DB) error {
+func replaceIngredientItems(ctx context.Context, ids []int, people map[int]int, caller *common.Caller, catalogs *Catalogs, db *sql.DB) (*StoredList, error) {
 	// Three reads that have nothing to say to each other: the Recipes being put
 	// on the list, what is on it now, and the global catalogs. Run together, the
 	// depth of this part of the request is the slowest one rather than the sum
@@ -622,7 +633,7 @@ func replaceIngredientItems(ctx context.Context, ids []int, people map[int]int, 
 		return err
 	})
 	if err := g.Wait(); err != nil {
-		return err
+		return nil, err
 	}
 
 	for i, recipe := range recipes {
@@ -654,22 +665,22 @@ func replaceIngredientItems(ctx context.Context, ids []int, people map[int]int, 
 	// wide at exactly the moment a connection is scarcest.
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer tx.Rollback()
 
 	if err := RemoveIngredientListItems(ctx, caller, tx); err != nil {
-		return err
+		return nil, err
 	}
 	if err := addListRecipes(ctx, caller, recipes, tx); err != nil {
-		return err
+		return nil, err
 	}
 	if len(combinedIngredients) > 0 {
 		if err := AddIngredientListItems(ctx, caller, combinedIngredients, tx); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return tx.Commit()
+	return previous, tx.Commit()
 }
 
 // GetShoppingList returns the full shopping list for a user.
@@ -1017,4 +1028,15 @@ func BuyListItem(ctx context.Context, caller *common.Caller, name string, isBoug
 		return err
 	}
 	return nil
+}
+
+// RemoveExtraListItem takes an Extra Item off the list. Removing one that is not
+// there is not an error.
+func RemoveExtraListItem(ctx context.Context, caller *common.Caller, name string, db *sql.DB) error {
+	accountID, err := caller.AccountID()
+	if err != nil {
+		return err
+	}
+	_, err = db.ExecContext(ctx, "DELETE FROM list WHERE type = 'extra' AND name = ? AND account_id = ?", name, accountID)
+	return err
 }

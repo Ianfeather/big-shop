@@ -102,7 +102,8 @@ For authenticated endpoints, copy the `Authorization` header from browser dev to
 | `/api/parse-recipe-url` | `parse-recipe-url.js` | Fetches a recipe URL, reduces the page to the recipe (`lib/recipe-import/url.js`: a YouTube video's title and description, else schema.org JSON-LD where present, else the page's visible text) and makes one LLM call to extract name/ingredients/method/vegetarian-ness — works against any recipe site, replacing the older per-site DOM-selector-plus-regex scrapers (formerly `pages/api/third-parties/*`, now deleted). 422s rather than returning a recipe with no ingredients |
 | `/api/parse-recipe-text` | `parse-recipe-text.js` | LLM-parses freeform multiline ingredient text (Manual Entry's bulk paste box) into structured ingredient lines |
 | `/api/parse-method-url` | `parse-method-url.ts` | Method Import from a link: same page reduction as `/api/parse-recipe-url`, but one LLM call for the method alone (`extractMethod`), no canonical-name lookup, and it accepts a page with no ingredient list. 422s rather than returning an empty method. Unlike the routes above it requires a valid token |
-| `/api/dave/chat` | `dave/chat.js` | `gpt-5.6-terra` chat with tool calling (search/get/create shopping list). Requires a valid token |
+| `/api/dave/chat` | `dave/chat.js` | `gpt-5.6-terra` chat with tool calling (find Recipes, propose a Meal Plan, change the Shopping List). Requires a valid token |
+| `/api/dave/apply` | `dave/apply.ts` | Runs Dave's list-changing tools for a button in his panel (Add to list, Undo), without the model. Requires a valid token |
 
 The recipe image extraction uses Netlify Blobs to store async job results; the frontend polls every 2 seconds until complete.
 
@@ -130,7 +131,7 @@ Two consequences worth knowing before writing a migration:
 | `ingredient_department` | Ingredient ↔ department join |
 | `list` | Shopping list items (account_id, name, quantity, unit, is_bought, department) |
 | `list_recipe` | The Recipes on each Account's Shopping List and the number of people each is being shopped for. `list` cannot say either: its rows are combined, and name only the first Recipe that contributed |
-| `shopping_list_event` | Append-only log of shopping-list changes (add_recipe, remove_recipe, add_item, remove_item, clear_list) — powers Dave's recent/favorite recipe suggestions |
+| `shopping_list_event` | Append-only log of shopping-list changes (only add_recipe and clear_list are written) — how often and how recently each Recipe was used, which Dave plans from |
 | `account` | Shared account aggregate |
 | `account_user` | User ↔ account join (user_id is Auth0 string ID) |
 | `invite` | Email invitations with expiring tokens |
@@ -150,7 +151,7 @@ Components are organized by feature with index files:
 - `components/shopping-list/`: ShoppingList display + Recipes selector sub-components
 - `components/identity/`: Auth0 login/logout/create account buttons
 - `components/dave-panel/`: Dave, the AI meal planner, in a panel the header opens over any signed-in page. `DaveProvider` is mounted in `_app.tsx` *inside* `InnerApp`, so the conversation survives a change of page, and `useDave().turns` tells `pages/list.tsx` to re-read a list Dave may have changed. `/dave` redirects to it (`next.config.js`)
-- `components/dave-chat/`: The messages and input inside that panel
+- `components/dave-chat/`: The messages and input inside that panel, with a `components/meal-plan/` card under a message that proposes one
 - `components/invite/`: Invite card for account sharing flow
 - `components/consent-banner/`: The cookie banner, plus the `ConsentProvider`/`useCookieSettings()` pair that lets any page re-open it. Mounted in `_app.tsx` **outside `InnerApp`**, because `InnerApp` renders nothing until Auth0 resolves and the question is only ever asked on a logged-out page
 - `components/consent-sync/`: Renders nothing. Carries a browser consent decision to `POST /consent` once there is an account to attach it to, and adopts the server's when that one is newer. Mounted *inside* `InnerApp`, being the half that needs auth

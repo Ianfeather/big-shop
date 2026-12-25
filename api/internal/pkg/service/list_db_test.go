@@ -207,40 +207,60 @@ func TestShoppingListsAreSeparate(t *testing.T) {
 
 // Both count days rather than rows, so regenerating a list all afternoon is one
 // use.
-func TestRecipeHistoryCountsDays(t *testing.T) {
+
+// The client sends the whole set of Recipes each time, so logging what it sends
+// would count every Recipe on the list as used again whenever another is ticked.
+func TestOnlyARecipeNewToTheListIsAUse(t *testing.T) {
 	db, ctx := dbtest.New(t), context.Background()
 	caller := seedCaller(db)
-	busy := mustAddRecipe(t, db, caller, common.Recipe{Name: "Busy Day"})
-	regular := mustAddRecipe(t, db, caller, common.Recipe{Name: "Regular"})
-	old := mustAddRecipe(t, db, caller, common.Recipe{Name: "Old"})
-	add := func(recipe, daysAgo int) {
-		dbtest.Exec(t, db, `INSERT INTO shopping_list_event (account_id, event_type, recipe_id, created_at)
-			VALUES (?, 'add_recipe', ?, DATE_SUB(NOW(), INTERVAL ? DAY))`, dbtest.SeedAccountID, recipe, daysAgo)
-	}
-	add(busy, 1)
-	add(busy, 1)
-	add(busy, 1)
-	add(regular, 2)
-	add(regular, 9)
-	add(old, 50)
-	add(old, 60)
-	add(old, 70)
-	if err := LogShoppingListClearEvent(ctx, caller, db); err != nil {
-		t.Fatalf("LogShoppingListClearEvent() error = %v", err)
+	first := mustAddRecipe(t, db, caller, common.Recipe{Name: "First"})
+	second := mustAddRecipe(t, db, caller, common.Recipe{Name: "Second"})
+	generate := func(ids ...int) {
+		t.Helper()
+		var recipeIDs []string
+		for _, id := range ids {
+			recipeIDs = append(recipeIDs, strconv.Itoa(id))
+		}
+		if _, err := GenerateShoppingList(ctx, recipeIDs, caller, nil, db); err != nil {
+			t.Fatalf("GenerateShoppingList() error = %v", err)
+		}
 	}
 
-	recent, err := GetRecentRecipeUsage(ctx, caller, 30, 10, db)
-	if err != nil {
-		t.Fatalf("GetRecentRecipeUsage() error = %v", err)
+	generate(first)
+	generate(first, second)
+	generate(second)
+	wantCount(t, db, 1, "shopping_list_event", "recipe_id = ?", first)
+	wantCount(t, db, 1, "shopping_list_event", "recipe_id = ?", second)
+
+	generate(first, second)
+	wantCount(t, db, 2, "shopping_list_event", "recipe_id = ?", first)
+	wantCount(t, db, 1, "shopping_list_event", "recipe_id = ?", second)
+}
+
+func TestRemovingAnExtraItem(t *testing.T) {
+	db, ctx := dbtest.New(t), context.Background()
+	caller := seedCaller(db)
+	celery := mustAddRecipe(t, db, caller, common.Recipe{
+		Name: "Celery Soup", Ingredients: []common.Ingredient{ingredient("Celery", "200", "gram")},
+	})
+	if _, err := GenerateShoppingList(ctx, []string{strconv.Itoa(celery)}, caller, nil, db); err != nil {
+		t.Fatalf("GenerateShoppingList() error = %v", err)
 	}
-	if want := []int{busy, regular}; !slices.Equal(recent, want) {
-		t.Errorf("recent = %v, want %v", recent, want)
+	other := callerFor(db, dbtest.AddPerson(t, db, "someone-else").UserID)
+	for _, extra := range []struct {
+		caller *common.Caller
+		name   string
+	}{{caller, "Celery"}, {caller, "Milk"}, {other, "Celery"}} {
+		if err := AddExtraListItem(ctx, extra.caller, extra.name, false, db); err != nil {
+			t.Fatalf("AddExtraListItem() error = %v", err)
+		}
 	}
-	favorites, err := GetFavoriteRecipes(ctx, caller, 10, db)
-	if err != nil {
-		t.Fatalf("GetFavoriteRecipes() error = %v", err)
+
+	if err := RemoveExtraListItem(ctx, caller, "Celery", db); err != nil {
+		t.Fatalf("RemoveExtraListItem() error = %v", err)
 	}
-	if want := []int{old, regular}; !slices.Equal(favorites, want) {
-		t.Errorf("favorites = %v, want %v", favorites, want)
-	}
+	wantCount(t, db, 1, "list", "name = 'Celery' AND type = 'ingredient'")
+	wantCount(t, db, 1, "list", "name = 'Milk'")
+	// The one left is the other Account's.
+	wantCount(t, db, 1, "list", "name = 'Celery' AND type = 'extra'")
 }

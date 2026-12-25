@@ -229,9 +229,7 @@ class DaveEvals {
    * Assert that a tool was NOT called
    */
   async assertToolNotCalled(assertion, response) {
-    const toolName = assertion.toolName;
-    // TODO: Implement proper tool call tracking
-    return true; // Placeholder
+    return !(response.toolCalls || []).some(tc => tc.name === assertion.toolName);
   }
 
   /**

@@ -40,11 +40,11 @@ type ListItemInput struct {
 	Body ListItem
 }
 
-// ShoppingListHistoryOutput is the response body for shopping list history.
-type ShoppingListHistoryOutput struct {
+// RemoveExtraInput names the Extra Item to take off the list. In the body rather
+// than the path, because telemetry records URLs.
+type RemoveExtraInput struct {
 	Body struct {
-		RecentRecipes   []int `json:"recent_recipes"`
-		FavoriteRecipes []int `json:"favorite_recipes"`
+		Name string `json:"name" minLength:"1"`
 	}
 }
 
@@ -101,6 +101,13 @@ func (a *App) addExtraListItem(ctx context.Context, input *ListItemInput) (*Stat
 	return &StatusOutput{Body: common.SimpleResponse{Status: "ok"}}, nil
 }
 
+func (a *App) removeExtraListItem(ctx context.Context, input *RemoveExtraInput) (*StatusOutput, error) {
+	if err := service.RemoveExtraListItem(ctx, callerFrom(ctx), input.Body.Name, a.db); err != nil {
+		return nil, fail(ctx, huma.Error500InternalServerError("Cannot remove list item"), err)
+	}
+	return &StatusOutput{Body: common.SimpleResponse{Status: "ok"}}, nil
+}
+
 // buyListItem ticks or un-ticks one item and says nothing more than whether that
 // worked.
 //
@@ -148,25 +155,6 @@ func (a *App) clearList(ctx context.Context, _ *struct{}) (*ShoppingListOutput, 
 	return &ShoppingListOutput{Body: common.ShoppingList{}}, nil
 }
 
-func (a *App) getShoppingListHistory(ctx context.Context, _ *struct{}) (*ShoppingListHistoryOutput, error) {
-	caller := callerFrom(ctx)
-
-	recentRecipes, err := service.GetRecentRecipeUsage(ctx, caller, 30, 10, a.db)
-	if err != nil {
-		return nil, fail(ctx, huma.Error500InternalServerError("Error getting recent recipes"), err)
-	}
-
-	favoriteRecipes, err := service.GetFavoriteRecipes(ctx, caller, 10, a.db)
-	if err != nil {
-		return nil, fail(ctx, huma.Error500InternalServerError("Error getting favorite recipes"), err)
-	}
-
-	resp := &ShoppingListHistoryOutput{}
-	resp.Body.RecentRecipes = recentRecipes
-	resp.Body.FavoriteRecipes = favoriteRecipes
-	return resp, nil
-}
-
 func (a *App) registerListRoutes(api huma.API) {
 	register(api, huma.Operation{
 		OperationID: "get-shopping-list",
@@ -211,19 +199,18 @@ func (a *App) registerListRoutes(api huma.API) {
 	}, a.addExtraListItem)
 
 	register(api, huma.Operation{
+		OperationID: "remove-extra-list-item",
+		Method:      http.MethodPost,
+		Path:        "/shopping-list/extra/remove",
+		Summary:     "Remove an extra (non-recipe) item from the shopping list",
+		Tags:        []string{"Shopping List"},
+	}, a.removeExtraListItem)
+
+	register(api, huma.Operation{
 		OperationID: "clear-shopping-list",
 		Method:      http.MethodDelete,
 		Path:        "/shopping-list/clear",
 		Summary:     "Clear the shopping list",
 		Tags:        []string{"Shopping List"},
 	}, a.clearList)
-
-	register(api, huma.Operation{
-		OperationID: "get-shopping-list-history",
-		Method:      http.MethodGet,
-		Path:        "/shopping-list/history",
-		Summary:     "Get shopping list history",
-		Description: "Returns recently-used and favorite Recipe IDs, used for meal planning suggestions.",
-		Tags:        []string{"Shopping List"},
-	}, a.getShoppingListHistory)
 }

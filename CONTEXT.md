@@ -144,11 +144,13 @@ The terms below exist to support Dave and are newer / less battle-tested than th
 The conversational meal-planning assistant (`gpt-5.6-terra`, tool-calling). Only ever searches and acts within the calling User's own Account — never the Global Catalog or other Accounts' Recipes.
 
 **Shopping List Event**:
-An append-only log entry recording something that happened to the Shopping List (a Recipe added, an Extra Item added/removed, the list cleared) — the raw material Dave uses to infer Recent Recipe / Favorite Recipe. Not a snapshot of list contents at a point in time.
-_Avoid_: Shopping List History (as a table/entity name — there is no such table; "history" is the informal name for the feature built on Shopping List Event, used in the `/shopping-list/history` endpoint)
+An append-only log entry recording something that happened to the Shopping List (a Recipe added, the list cleared) — the raw material for a Recipe's Uses. Not a snapshot of list contents at a point in time. A Recipe is logged when it joins the list, not each time the list is regenerated with it still there; before 25 December 2026 it was both.
+_Avoid_: Shopping List History (there is no such table)
 
-**Recent Recipe**:
-A Recipe added to the Shopping List within a recent trailing window of time, surfaced to Dave for meal-planning suggestions.
+**Use** (of a Recipe):
+Putting a Recipe on the Shopping List. The closest thing Big Shop knows to cooking it. Shopping List Events for one Recipe within three days of each other are one Use. Dave plans from how many Uses each Recipe has had and how long ago the last one was.
 
-**Favorite Recipe**:
-A Recipe added to the Shopping List on more than one distinct calendar day (not just counted more than once — regenerating the list twice in one day only counts as one usage). Distinguishes genuine repeat cooking from bulk list-regeneration noise.
+**Meal Plan**:
+Several Recipes Dave proposes together, each with a few alternatives to swap in, and a day or a number of people where the User gave one. It lives in the conversation only: nothing reaches the Shopping List until the User adds it, and the days are forgotten then.
+_Avoid_: Menu, Schedule
+

@@ -1,5 +1,7 @@
 import { KeyboardEvent, useState, useRef, useEffect } from 'react';
 import Button from '@components/button';
+import MealPlanCard from '@components/meal-plan';
+import type { ListStep, MealPlan } from '../../lib/dave/types';
 import styles from './index.module.css';
 
 export interface DaveMessage {
@@ -7,15 +9,23 @@ export interface DaveMessage {
   role: 'user' | 'assistant';
   content: string;
   timestamp: string | Date;
+  plan?: MealPlan;
+  // The changes that would put the Shopping List back as it was before this.
+  undo?: ListStep[];
+  // The message whose plan this one put on the Shopping List.
+  addedPlan?: number;
 }
 
 interface DaveChatProps {
   messages: DaveMessage[];
   onSendMessage: (message: string) => void;
+  onSwapMeal: (message: DaveMessage, meal: number) => void;
+  onAddPlan: (message: DaveMessage) => void;
+  onUndo: (message: DaveMessage) => void;
   isLoading: boolean;
 }
 
-const DaveChat = ({ messages, onSendMessage, isLoading }: DaveChatProps) => {
+const DaveChat = ({ messages, onSendMessage, onSwapMeal, onAddPlan, onUndo, isLoading }: DaveChatProps) => {
   const [input, setInput] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -24,9 +34,16 @@ const DaveChat = ({ messages, onSendMessage, isLoading }: DaveChatProps) => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
+  // On a new message, not on every change to one: swapping a meal in a plan
+  // should not move the page from under the finger.
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+  }, [messages.length]);
+
+  // Only the newest plan can still be changed, and only the newest change undone:
+  // an older one may have been built on since.
+  const latestPlan = messages.findLast(message => message.plan)?.id;
+  const latestChange = messages.findLast(message => message.undo)?.id;
 
   const handleSubmit = (e: { preventDefault: () => void }) => {
     e.preventDefault();
@@ -73,6 +90,19 @@ const DaveChat = ({ messages, onSendMessage, isLoading }: DaveChatProps) => {
             <div className={styles.messageContent}>
               {message.content}
             </div>
+            {message.plan && (
+              <MealPlanCard
+                plan={message.plan}
+                disabled={isLoading}
+                {...(message.id === latestPlan && {
+                  onSwap: (meal: number) => onSwapMeal(message, meal),
+                  onAdd: () => onAddPlan(message)
+                })}
+              />
+            )}
+            {message.id === latestChange && (
+              <Button className={styles.undo} type="button" disabled={isLoading} onClick={() => onUndo(message)}>Undo</Button>
+            )}
           </div>
         ))}
         {isLoading && (

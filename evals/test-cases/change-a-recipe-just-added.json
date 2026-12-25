@@ -1,0 +1,21 @@
+{
+  "name": "change_a_recipe_just_added",
+  "description": "A follow-up about something Dave has just added, whose tool calls he can no longer see",
+  "conversation": [
+    {
+      "role": "user",
+      "content": "Add the Greek salad to my list"
+    },
+    {
+      "role": "user",
+      "content": "Actually make that six people"
+    }
+  ],
+  "assertions": [
+    {
+      "type": "tool_called",
+      "toolName": "set_recipe_people",
+      "description": "Should change the number of people rather than say it cannot"
+    }
+  ]
+}

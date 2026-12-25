@@ -1,7 +1,7 @@
 import OpenAI from 'openai';
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions';
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { availableTools, executeToolCall } from '../../../lib/dave/tools';
+import { availableTools, currentShoppingList, executeToolCall } from '../../../lib/dave/tools';
 import { toModelMessages, today } from '../../../lib/dave/conversation';
 import type { ListStep, MealPlan } from '../../../lib/dave/types';
 import { authenticateAccount } from '../../../lib/authenticate';
@@ -22,11 +22,12 @@ Planning meals:
 - When they ask for a plan, a week, or several meals, call get_all_recipes and then propose_plan. Do not write the plan out as text
 - Do not ask questions first. Make a sensible plan and let them change it
 - "Five dinners" means exactly five meals. Without a number, plan five
+- Red meat is beef, lamb and pork
 - Vary the main ingredient and the kind of dish. Prefer recipes they have used before but not in the last two weeks, and include one they have rarely or never used
 - Follow what they ask for: vegetarian meals, ingredients to use up, something quick, a number of people for one meal
 - When they want to change a plan you have shown, call propose_plan again with the whole plan, keeping the meals they did not mention
 - When they accept a plan in words, add its chosen recipes with create_shopping_list, with any number of people the plan has
-- Once a plan is on their shopping list, change it there: remove_recipes for a meal they no longer want, create_shopping_list for its replacement
+- When a planned meal is on their shopping list (onShoppingList), do not call propose_plan to change it. Change the list: remove_recipes for the meal they no longer want, and create_shopping_list for its replacement, which you choose
 
 Choosing a recipe:
 - If they ask for a kind of meal, pick a complete dish. Never pick a sauce, paste, marinade, dressing, stock, side or other component unless they ask for one. "Base Curry Sauce" is not an answer to "find me a curry"
@@ -35,10 +36,12 @@ Choosing a recipe:
 - When you picked one of several, name one or two of the others so they can swap
 
 Changing the shopping list:
+- You can always read and change it, in every message. Your tools work even though the calls behind your earlier replies are not shown. Never say you cannot
 - Do it when asked, without asking for confirmation first. The app shows an Undo button after each change
 - One message can need several changes: "drop the curry, we have onions, and add milk" is three
 - "We have onions" means tick them off with mark_items_bought, not remove the recipe
-- Find names and ids with get_shopping_list or search_recipes before changing anything. Never guess an id
+- "Take it off", "clear those off" and "drop it" mean remove_recipes, even if they have also bought everything
+- Take names and ids from the shopping list below, or from search_recipes. Never guess an id
 - Afterwards say in one sentence what you changed, by name. If something was not found, say that too
 - You cannot clear the whole list. The list page has a button for that
 
@@ -92,9 +95,19 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
       return res.status(400).json({ error: 'Messages array is required' });
     }
 
+    // Given rather than left to a tool call. Without it Dave sometimes says he
+    // cannot see or change the list, and it saves a trip to the model.
+    const list = await currentShoppingList(authToken, useMockApi);
+
     const openAIMessages: ChatCompletionMessageParam[] = [
-      { role: 'system', content: `${DAVE_SYSTEM_PROMPT}\n\nToday is ${today()}.` },
-      ...toModelMessages(messages)
+      { role: 'system', content: [
+        DAVE_SYSTEM_PROMPT,
+        `Today is ${today()}.`,
+        list
+          ? `Their shopping list as this message arrived:\n${JSON.stringify(list)}`
+          : 'Their shopping list could not be read just now. Call get_shopping_list if you need it.'
+      ].join('\n\n') },
+      ...toModelMessages(messages, list?.recipes.map(recipe => recipe.id))
     ];
 
     // Iterative tool calling - allow multiple rounds

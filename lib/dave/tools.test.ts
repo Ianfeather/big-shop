@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { availableTools, changesList, executeToolCall, toolApiHost } from './tools';
+import { availableTools, changesList, currentShoppingList, executeToolCall, toolApiHost } from './tools';
 import type { ListStep } from './types';
 
 function jsonResponse(body: any, ok = true) {
@@ -173,6 +173,14 @@ it('get_shopping_list names what is on it', async () => {
     ingredients: [{ name: 'Beans', amount: '2 tin', bought: true }],
     extraItems: [{ name: 'Milk', bought: false }]
   });
+});
+
+it('currentShoppingList is undefined, not an error, when the list cannot be read', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  api.people = { 2: 6 };
+  expect((await currentShoppingList('token', true))?.recipes).toEqual([{ id: '2', name: 'Veggie Chilli', people: 6 }]);
+  api.failing = ['GET /shopping-list'];
+  expect(await currentShoppingList('token', true)).toBeUndefined();
 });
 
 describe('changing the shopping list', () => {

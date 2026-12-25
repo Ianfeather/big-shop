@@ -584,9 +584,15 @@ while every container was a short-lived Lambda and is not now.
 | `SetMaxOpenConns` | 20 | A TiDB Cloud Starter cluster allows **400 concurrent connections** across everything that connects to it (5,000 only with a spending limit set, which this project has not). One always-on machine taking 20 leaves 95% for the console, the SQL editor and `sync-from-prod.sh` |
 | `SetMaxIdleConns` | 8 | Above the fan-out of the widest request (`POST /shopping-list` runs four reads concurrently, more when the catalogs are cold), so concurrency does not churn connections. A TLS MySQL connection costs ~5.0 round trips to establish |
 | `SetConnMaxLifetime` | 5 min | TiDB Serverless is reached through a gateway that can drop an idle connection without the client noticing; a capped lifetime bounds how long such a connection can sit in the pool |
+| `warmConns` | 3 | The same three-connection fan-out. The lifetime closes idle connections too, so without this a quiet five minutes empties the pool and the next request waits for the handshakes |
 
 `ConnMaxIdleTime` is deliberately left unset — holding a warm connection through a quiet
 period is the point.
+
+`internal/pkg/dbwarm` keeps those three open, in `serve` mode only. Once a second it counts
+the pool, which sends nothing, and opens replacements for whatever has expired. It does not
+ping, and it does not extend the lifetime. It stands aside while any connection is in use,
+and backs off to one attempt a minute while the database is down.
 
 `db.Stats()` is exported as OTel metrics via `otelsql.RegisterDBStatsMetrics`, so those
 numbers can be checked rather than assumed: `OpenConnections` approaching 20, or a

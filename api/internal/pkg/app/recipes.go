@@ -48,6 +48,19 @@ func (a *App) getRecipes(ctx context.Context, _ *struct{}) (*RecipesOutput, erro
 	return &RecipesOutput{Body: summaries}, nil
 }
 
+// RecipeOverviewsOutput is every Recipe with what planning a week needs.
+type RecipeOverviewsOutput struct {
+	Body []service.RecipeOverview
+}
+
+func (a *App) getRecipeOverviews(ctx context.Context, _ *struct{}) (*RecipeOverviewsOutput, error) {
+	overviews, err := service.GetRecipeOverviews(ctx, callerFrom(ctx), a.db)
+	if err != nil {
+		return nil, fail(ctx, huma.Error500InternalServerError("Failed to get recipe overviews"), err)
+	}
+	return &RecipeOverviewsOutput{Body: overviews}, nil
+}
+
 // SimilarRecipesInput is a search, and the Recipes it may be answered from.
 type SimilarRecipesInput struct {
 	Body struct {
@@ -109,6 +122,15 @@ func (a *App) registerRecipesRoutes(api huma.API) {
 		Description: "Returns a lightweight (name/id/tags only) list of every Recipe belonging to the current user's Account.",
 		Tags:        []string{"Recipes"},
 	}, a.getRecipes)
+
+	register(api, huma.Operation{
+		OperationID: "list-recipe-overviews",
+		Method:      http.MethodGet,
+		Path:        "/recipes/overview",
+		Summary:     "List recipes with their ingredients and history",
+		Description: "Every Recipe belonging to the current user's Account, with the names of its Ingredients and how often it has been put on the Shopping List. For planning meals.",
+		Tags:        []string{"Recipes"},
+	}, a.getRecipeOverviews)
 
 	register(api, huma.Operation{
 		OperationID: "similar-recipes",

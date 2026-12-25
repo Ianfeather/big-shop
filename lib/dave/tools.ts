@@ -146,6 +146,20 @@ async function getShoppingList(_: unknown, api: Api) {
   };
 }
 
+/**
+ * The Shopping List as it stands, for the start of a turn. Undefined if it could
+ * not be read: Dave can still answer, and has get_shopping_list to try again.
+ */
+export async function currentShoppingList(authToken: string, useMockApi = false) {
+  try {
+    const { recipes, ingredients, extraItems } = await getShoppingList({}, apiFor(authToken, useMockApi));
+    return { recipes, ingredients, extraItems };
+  } catch (error) {
+    recordWarning('reading the shopping list for Dave failed', safeErrorMessage(error));
+    return undefined;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Changing the Shopping List
 //
@@ -351,7 +365,7 @@ export const availableTools: OpenAI.ChatCompletionTool[] = [
             recipeId: { type: 'string' },
             day: { type: 'string', description: 'Such as "Mon". Only if the user plans by day or named one.' },
             people: { ...peopleCount, description: 'Only if the user said how many. Otherwise it is what the recipe serves.' },
-            alternativeIds: { type: 'array', items: { type: 'string' }, description: 'Two or three other recipes that would suit this meal, for the swap button. None may be used elsewhere in the plan.' }
+            alternativeIds: { type: 'array', items: { type: 'string' }, description: 'Two or three other recipes that would suit this meal, for the swap button. None may be used elsewhere in the plan. What they asked for applies to these too, and so does avoiding what they used lately.' }
           },
           required: ['recipeId', 'alternativeIds']
         }

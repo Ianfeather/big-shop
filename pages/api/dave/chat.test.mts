@@ -14,16 +14,17 @@ vi.mock('openai', () => ({
 
 vi.mock('../../../lib/dave/tools', async () => {
   const actual = await vi.importActual('../../../lib/dave/tools');
-  return { ...actual, executeToolCall: vi.fn() };
+  return { ...actual, currentShoppingList: vi.fn(), executeToolCall: vi.fn() };
 });
 
 vi.mock('../../../lib/authenticate', () => ({ authenticateAccount: vi.fn() }));
 
 import handler from './chat';
 import { authenticateAccount } from '../../../lib/authenticate';
-import { executeToolCall } from '../../../lib/dave/tools';
+import { currentShoppingList, executeToolCall } from '../../../lib/dave/tools';
 
 const mockedExecuteToolCall = executeToolCall as unknown as Mock;
+const mockedList = currentShoppingList as unknown as Mock;
 const mockedAuthenticate = authenticateAccount as unknown as Mock;
 
 function mockReq(overrides: Partial<NextApiRequest>): NextApiRequest {
@@ -50,6 +51,7 @@ beforeEach(() => {
   mockCreate.mockReset();
   mockedExecuteToolCall.mockReset();
   mockedAuthenticate.mockReset();
+  mockedList.mockReset();
   mockedAuthenticate.mockResolvedValue({ ok: true, account: { id: 1 } });
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -199,20 +201,48 @@ describe('dave chat handler', () => {
     expect(JSON.stringify(mockCreate.mock.calls.at(-1)![0].messages)).not.toContain('undo');
   });
 
-  it('shows the model an earlier plan as it stands now', async () => {
+  const plan = { meals: [
+    { day: 'Sat', people: 6, chosen: 1, options: [{ id: '1', name: 'Fish Pie', serves: 4 }, { id: '7', name: 'Lamb Hotpot', serves: 2 }] },
+    { chosen: 0, options: [{ id: '3', name: 'Daal', serves: 4 }] }
+  ] };
+  const list = { recipes: [{ id: '7', name: 'Lamb Hotpot', people: 6 }], ingredients: [], extraItems: [{ name: 'milk', bought: false }] };
+  const sentToModel = () => mockCreate.mock.calls[0][0].messages;
+
+  // The user said "add those", then dropped the daal: nothing marks the plan as
+  // added, and only one of its meals is still on the list.
+  it('shows the model an earlier plan as it stands now, and which meals are on the list', async () => {
     mockCreate.mockResolvedValueOnce(assistantMessage({ content: 'ok' }));
-    const plan = { added: true, meals: [
-      { day: 'Sat', people: 6, chosen: 1, options: [{ id: '1', name: 'Fish Pie', serves: 4 }, { id: '7', name: 'Lamb Hotpot', serves: 2 }] }
-    ] };
+    mockedList.mockResolvedValue(list);
 
-    await ask([{ role: 'assistant', content: 'One dinner.', plan }, { role: 'user', content: 'drop that' }]);
+    await ask([{ role: 'assistant', content: 'Two dinners.', plan }, { role: 'user', content: 'drop that' }]);
 
-    const [, madeIt, result, said] = mockCreate.mock.calls[0][0].messages;
+    const [, madeIt, result, said] = sentToModel();
     expect(madeIt.tool_calls[0].id).toBe(result.tool_call_id);
-    expect(JSON.parse(result.content)).toEqual({
-      planAsItStandsNow: [{ day: 'Sat', recipeId: '7', name: 'Lamb Hotpot', people: 6 }], addedToShoppingList: true
-    });
-    expect(said).toEqual({ role: 'assistant', content: 'One dinner.' });
+    expect(JSON.parse(result.content)).toEqual({ planAsItStandsNow: [
+      { day: 'Sat', recipeId: '7', name: 'Lamb Hotpot', people: 6, onShoppingList: true },
+      { recipeId: '3', name: 'Daal', people: 4, onShoppingList: false }
+    ] });
+    expect(said).toEqual({ role: 'assistant', content: 'Two dinners.' });
+  });
+
+  it('gives the model the shopping list with every message', async () => {
+    mockCreate.mockResolvedValueOnce(assistantMessage({ content: 'ok' }));
+    mockedList.mockResolvedValue(list);
+
+    await ask([{ role: 'user', content: 'make that six' }]);
+
+    expect(currentShoppingList).toHaveBeenCalledWith('token-123', false);
+    expect(sentToModel()[0].content).toContain(JSON.stringify(list));
+  });
+
+  it('still answers when the shopping list cannot be read', async () => {
+    mockCreate.mockResolvedValueOnce(assistantMessage({ content: 'ok' }));
+
+    const { message } = await ask([{ role: 'assistant', content: 'Two dinners.', plan: { ...plan, added: true } }, { role: 'user', content: 'thanks' }]);
+
+    expect(message.content).toBe('ok');
+    expect(sentToModel()[0].content).toContain('Call get_shopping_list if you need it');
+    expect(JSON.parse(sentToModel()[2].content).planAsItStandsNow.map((meal: any) => meal.onShoppingList)).toEqual([true, true]);
   });
 
   it('records a failed tool call but continues the conversation', async () => {

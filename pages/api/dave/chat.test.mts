@@ -133,6 +133,18 @@ describe('dave chat handler', () => {
     expect(executeToolCall).not.toHaveBeenCalled();
   });
 
+  it('removes Markdown the chat would show as literal characters', async () => {
+    mockCreate.mockResolvedValueOnce(assistantMessage({
+      content: '## Curries\n1. **Prawn Balti**\n2. **Thai Green Curry** (2 * 400g tins)'
+    }));
+    const res = mockRes();
+
+    await handler(mockReq({ method: 'POST', body: { messages: [{ role: 'user', content: 'curries?' }] } }), res);
+
+    const [payload] = (res.json as unknown as Mock).mock.calls[0];
+    expect(payload.message.content).toBe('Curries\n1. Prawn Balti\n2. Thai Green Curry (2 * 400g tins)');
+  });
+
   it('executes a tool call and returns the follow-up assistant message', async () => {
     mockCreate
       .mockResolvedValueOnce(assistantMessage({

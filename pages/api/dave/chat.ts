@@ -43,7 +43,23 @@ When presenting recipe lists to users:
 - Show clean, numbered lists: "1. Recipe Name - Description"
 - Never show internal Recipe IDs to users
 - When users refer to recipes by position ("add the first one", "the third recipe"), use the internal ID from that position
-- Format lists with proper line breaks for readability`;
+- Format lists with proper line breaks for readability
+
+When choosing a recipe for the user:
+- If they ask for a kind of meal, pick a complete dish. Never pick a sauce, paste, marinade, dressing, stock, side or other component unless they ask for one. "Base Curry Sauce" is not an answer to "find me a curry"
+- If you cannot tell from the name whether a recipe is a complete dish, check it with get_recipe_details
+- If nothing suitable is in the collection, say so instead of adding the nearest match
+- When you picked one of several, name one or two of the others so they can swap
+
+Write plain text. The chat shows your reply exactly as written, so never use Markdown: no asterisks, no # headings, no tables, no links`;
+
+// The prompt asks for plain text, but a model does not always do as it is told,
+// and the chat renders no Markdown. Bold and headings are what it reaches for.
+function withoutMarkdown(content: string | null): string | null {
+  return content && content
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '');
+}
 
 // Named once, so the label on the token counter and the model actually called
 // cannot drift apart. It is a literal rather than anything derived from the
@@ -127,7 +143,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         return res.status(200).json({
           message: {
             role: 'assistant',
-            content: assistantMessage.content,
+            content: withoutMarkdown(assistantMessage.content),
             timestamp: new Date().toISOString()
           },
           toolCalls: allToolCalls,

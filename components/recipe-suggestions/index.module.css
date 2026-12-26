@@ -25,6 +25,10 @@
   overflow-wrap: anywhere;
 }
 
+.recipe a {
+  color: var(--spot);
+}
+
 .site {
   display: block;
   font-size: var(--text-sm);

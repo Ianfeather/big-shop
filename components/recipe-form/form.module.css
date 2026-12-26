@@ -98,6 +98,22 @@
   text-transform: capitalize;
 }
 
+/* No room for a name beside its fields, so it goes above them. */
+@container (max-width: 320px) {
+  .ingredientGroup {
+    grid-template-columns: 62px minmax(0, 1fr) 34px;
+  }
+
+  .ingredientGroup > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .name {
+    min-height: 0;
+    margin-top: var(--space-2);
+  }
+}
+
 .ingredientGroup input {
   padding-inline: var(--space-2);
 }

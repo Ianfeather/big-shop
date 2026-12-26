@@ -147,6 +147,7 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
           <div className={styles.inputGroup}>
             <input
               id="method-import-url"
+              aria-invalid={!!error}
               placeholder="https://"
               autoComplete="off"
               type="text"

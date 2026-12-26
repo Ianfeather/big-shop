@@ -60,3 +60,10 @@
 .tabs:not(:has(.active)) .tab:hover {
   border-color: var(--ink);
 }
+
+/* Three labels don't fit on one line on the narrowest phones. */
+@media (max-width: 359px) {
+  .tab {
+    white-space: normal;
+  }
+}

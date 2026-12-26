@@ -2,7 +2,7 @@
 
 import type OpenAI from 'openai';
 import type { ListIngredient, Recipe, RecipeOverview, RecipeSummary, ShoppingList, SimilarMatch } from '../../types/models';
-import type { ListStep, MealPlan, PlannedMeal } from './types';
+import type { ListStep, MealPlan, PlannedMeal, RecipeSuggestion } from './types';
 import { serverApiHost } from '../api-host';
 import { withTraceHeaders } from '../telemetry/propagate';
 import { toolSpan } from '../telemetry/tool-span';
@@ -47,6 +47,8 @@ export interface ToolResult {
   undo?: ListStep[];
   // Set by propose_plan, for the panel to draw.
   plan?: MealPlan;
+  // Set by find_new_recipes, for the panel to draw.
+  suggestions?: RecipeSuggestion[];
   [key: string]: unknown;
 }
 
@@ -325,6 +327,29 @@ async function proposePlan({ meals }: { meals: ProposedMeal[] }, api: Api) {
 }
 
 // ---------------------------------------------------------------------------
+// Finding new Recipes
+// ---------------------------------------------------------------------------
+
+// Enough to show a household's taste.
+const MAX_TASTE_RECIPES = 150;
+
+async function findNew({ request, alreadySuggested = [] }: { request: string; alreadySuggested?: string[] }, api: Api) {
+  if (!request?.trim()) throw new Error('request is required');
+  const recipes = (await api<RecipeOverview[] | null>('GET', '/recipes/overview')) ?? [];
+  const theirRecipes = recipes
+    .toSorted((a, b) => b.timesAdded - a.timesAdded)
+    .slice(0, MAX_TASTE_RECIPES)
+    .map(recipe => recipe.name);
+
+  // Loaded when used, because it needs an OpenAI key and /api/dave/apply, which
+  // also imports this file, does not.
+  const { findNewRecipes } = await import('./new-recipes');
+  const { suggestions, searches } = await findNewRecipes({ request, theirRecipes, alreadySuggested });
+  if (!suggestions.length) throw new Error('No recipes were found that the app could import');
+  return { success: true, message: 'The user can see these, each with an Import button.', suggestions, searches };
+}
+
+// ---------------------------------------------------------------------------
 // Definitions
 // ---------------------------------------------------------------------------
 
@@ -371,6 +396,12 @@ export const availableTools: OpenAI.ChatCompletionTool[] = [
         }
       }
     }, ['note', 'meals']),
+  tool('find_new_recipes',
+    'Search the web for recipes the user does not have yet, and show a few as a card with a link and an Import button for each. It already knows what they cook. Use it only when they want something new or from the internet, or say yes to your offer to look online. It is slow and costs money, so call it once per message, with everything they want in one request. Your turn ends once the card is shown.', {
+      note: { type: 'string', description: 'One short sentence shown above the card. You have not seen the results, so do not name any or say how many. If they mentioned an allergy, tell them to check each recipe.' },
+      request: { type: 'string', description: 'What to look for, with every limit they gave, such as "a quick vegetarian curry, no nuts". About the food only, nothing personal.' },
+      alreadySuggested: { type: 'array', items: { type: 'string' }, description: 'Names of recipes you have already suggested from the web in this conversation.' }
+    }, ['note', 'request']),
   tool('create_shopping_list',
     'Add recipes to the shopping list, keeping what is already on it. Use it whenever the user wants recipes added, however casually they say so.', {
       recipeIds,
@@ -405,7 +436,8 @@ const readTools: Record<string, ReadTool> = {
   get_all_recipes: getAllRecipes,
   get_recipe_details: getRecipeDetails,
   get_shopping_list: getShoppingList,
-  propose_plan: proposePlan
+  propose_plan: proposePlan,
+  find_new_recipes: findNew
 };
 
 const writeTools: Record<string, WriteTool> = {

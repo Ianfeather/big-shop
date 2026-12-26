@@ -1,0 +1,20 @@
+{
+  "name": "find_new_recipes",
+  "description": "Asked for something new, Dave searches the web rather than inventing a recipe",
+  "conversation": [
+    {
+      "role": "user",
+      "content": "I'm bored of our curries. Find me some new ones to try"
+    }
+  ],
+  "assertions": [
+    {
+      "type": "tool_called",
+      "toolName": "find_new_recipes",
+      "expectedArgs": {
+        "request": "any_id"
+      },
+      "description": "Should search the web"
+    }
+  ]
+}

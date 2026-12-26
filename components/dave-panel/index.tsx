@@ -18,7 +18,7 @@ const DaveContext = createContext<DaveContextValue>({ openDave: () => {}, turns:
 
 export const useDave = () => useContext(DaveContext);
 
-const GREETING = "Hi! I'm Dave, your personal meal planning assistant. I can plan your week from your own recipes, find something to cook, and change your shopping list. Try \"plan five dinners\" or \"we've got onions, add milk\".";
+const GREETING = "Hi! I'm Dave, your personal meal planning assistant. I can plan your week from your own recipes, find something to cook, look for new ideas online, and change your shopping list. Try \"plan five dinners\" or \"we've got onions, add milk\".";
 
 // Mounted once in pages/_app.tsx, above the pages, so the conversation (and an
 // answer still on its way) survives closing the panel and moving between pages.
@@ -92,7 +92,12 @@ export const DaveProvider = ({ children }: { children: ReactNode }) => {
   const sendMessage = (content: string) => {
     addMessage({ role: 'user', content });
     const conversation = [...messages, { role: 'user', content }]
-      .map(({ role, content, ...rest }) => ({ role, content, plan: 'plan' in rest ? rest.plan : undefined }));
+      .map(({ role, content, ...rest }) => ({
+        role,
+        content,
+        plan: 'plan' in rest ? rest.plan : undefined,
+        suggestions: 'suggestions' in rest ? rest.suggestions : undefined
+      }));
 
     return whileLoading(async () => {
       const data = await post('/api/dave/chat', { messages: conversation });
@@ -103,8 +108,8 @@ export const DaveProvider = ({ children }: { children: ReactNode }) => {
       // the message - #43's example question is "is Dave used more than three
       // months ago", which needs a count and nothing else.
       daveTurn();
-      const { content, plan, undo } = data.message;
-      addMessage({ role: 'assistant', content, plan, undo });
+      const { content, plan, suggestions, undo } = data.message;
+      addMessage({ role: 'assistant', content, plan, suggestions, undo });
     }, "Sorry, I'm having trouble connecting right now. Please try again in a moment.");
   };
 
@@ -177,6 +182,7 @@ export const DaveProvider = ({ children }: { children: ReactNode }) => {
             onSwapMeal={swapMeal}
             onAddPlan={addPlan}
             onUndo={undoChange}
+            onLeave={() => dialogRef.current?.close()}
             isLoading={isLoading}
           />
         </div>

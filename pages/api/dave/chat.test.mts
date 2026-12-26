@@ -201,6 +201,45 @@ describe('dave chat handler', () => {
     expect(JSON.stringify(mockCreate.mock.calls.at(-1)![0].messages)).not.toContain('undo');
   });
 
+  const suggestions = [{ name: 'Keralan Fish Curry', url: 'https://food.example/keralan', site: 'food.example', why: 'Like your balti.' }];
+
+  it('ends the turn on recipes from the web, and searches only once for a message', async () => {
+    mockCreate.mockResolvedValueOnce(assistantMessage({ tool_calls: [
+      { ...call('find_new_recipes', { note: 'Some new curries.', request: 'curry' }), id: 'a' },
+      { ...call('find_new_recipes', { note: 'And puddings.', request: 'pudding' }), id: 'b' }
+    ] }));
+    mockedExecuteToolCall.mockResolvedValue({ success: true, suggestions });
+
+    const { message } = await ask([{ role: 'user', content: 'something new?' }]);
+
+    expect(message).toMatchObject({ content: 'Some new curries.', suggestions });
+    expect(mockedExecuteToolCall).toHaveBeenCalledTimes(1);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets Dave explain when a web search finds nothing', async () => {
+    mockCreate
+      .mockResolvedValueOnce(assistantMessage({ tool_calls: [call('find_new_recipes', { note: 'Here.', request: 'curry' })] }))
+      .mockResolvedValueOnce(assistantMessage({ content: 'I could not find any.' }));
+    mockedExecuteToolCall.mockResolvedValueOnce({ success: false, error: 'none' });
+
+    const { message } = await ask([{ role: 'user', content: 'something new?' }]);
+
+    expect(message.content).toBe('I could not find any.');
+    expect(message).not.toHaveProperty('suggestions');
+  });
+
+  it('shows the model which recipes it suggested earlier', async () => {
+    mockCreate.mockResolvedValueOnce(assistantMessage({ content: 'ok' }));
+
+    await ask([{ role: 'assistant', content: 'Some new curries.', suggestions }, { role: 'user', content: 'others?' }]);
+
+    const [, madeIt, result, said] = sentToModel();
+    expect(madeIt.tool_calls[0]).toMatchObject({ id: result.tool_call_id, function: { name: 'find_new_recipes' } });
+    expect(JSON.parse(result.content)).toEqual({ suggestedFromTheWeb: [{ name: 'Keralan Fish Curry', site: 'food.example' }] });
+    expect(said).toEqual({ role: 'assistant', content: 'Some new curries.' });
+  });
+
   const plan = { meals: [
     { day: 'Sat', people: 6, chosen: 1, options: [{ id: '1', name: 'Fish Pie', serves: 4 }, { id: '7', name: 'Lamb Hotpot', serves: 2 }] },
     { chosen: 0, options: [{ id: '3', name: 'Daal', serves: 4 }] }

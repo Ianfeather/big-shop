@@ -177,6 +177,23 @@ const NewRecipe = () => {
     }
   };
 
+  // A link to import a particular recipe (/recipes/new?url=...), which is what
+  // Import on one of Dave's suggestions is. His panel opens over this page too, so
+  // unlike ?source= this can arrive when the page is already showing.
+  const requestedUrl = router.isReady && typeof router.query.url === 'string' ? router.query.url : null;
+  useEffect(() => {
+    if (!requestedUrl) return;
+    // On a timer because React mounts a page twice in development, and a request
+    // started by the first mount would never be seen to finish by the second.
+    const timer = setTimeout(() => {
+      setActiveTab('url');
+      setUrlValue(requestedUrl);
+      fetchFromUrl(requestedUrl);
+      router.replace('/recipes/new', undefined, { shallow: true });
+    });
+    return () => clearTimeout(timer);
+  }, [requestedUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <Layout pageTitle={title}>
       <MainContent>

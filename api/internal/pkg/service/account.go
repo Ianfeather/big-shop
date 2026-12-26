@@ -321,12 +321,11 @@ func deleteAccountTx(ctx context.Context, tx execer, userID string, accountID in
 		if _, err := tx.ExecContext(ctx, "DELETE FROM list WHERE account_id = ?;", accountID); err != nil {
 			return fmt.Errorf("deleting the account's extra items: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM shopping_list_event WHERE account_id = ?;", accountID); err != nil {
-			return fmt.Errorf("deleting the account's shopping list history: %w", err)
-		}
-
 		if _, err := tx.ExecContext(ctx, "DELETE FROM regular_item WHERE account_id = ?;", accountID); err != nil {
 			return fmt.Errorf("deleting the account's regular items: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM shopping_list_event WHERE account_id = ?;", accountID); err != nil {
+			return fmt.Errorf("deleting the account's shopping list history: %w", err)
 		}
 
 		// Invites this Account sent. Only in the sole-member case: a shared

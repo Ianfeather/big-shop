@@ -554,7 +554,6 @@ func (a *App) GetRouter(base string) (*negroni.Negroni, huma.API, error) {
 	a.registerIngredientsRoutes(api)
 	a.registerRecipeRoutes(api)
 	a.registerListRoutes(api)
-	a.registerRegularItemRoutes(api)
 	a.registerUnitsRoutes(api)
 	a.registerTagsRoutes(api)
 	a.registerAccountRoutes(api)
@@ -562,6 +561,7 @@ func (a *App) GetRouter(base string) (*negroni.Negroni, huma.API, error) {
 	a.registerConsentRoutes(api)
 	a.registerInviteRoutes(api)
 	a.registerLinkRoutes(api)
+	a.registerRegularItemRoutes(api)
 
 	c := cors.New(cors.Options{
 		AllowedMethods:  []string{"GET", "POST", "PUT", "PATCH", "DELETE"},

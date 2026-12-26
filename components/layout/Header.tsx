@@ -1,9 +1,11 @@
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import styles from './header.module.css'
+import roundButton from '../round-button/index.module.css';
 import useAuth0 from '@hooks/use-auth';
 import UserMenu from '@components/user-menu';
 import { useDave } from '@components/dave-panel';
+import { ChatIcon } from '@components/svg';
 
 export default function Header() {
   const router = useRouter();
@@ -37,15 +39,19 @@ export default function Header() {
                   Shopping List
                 </Link>
                 <Link href="/recipes" className={getClassName("/recipes")}>
-                  <span className={styles.wide}>Your</span>{' '}Recipes
+                  Your Recipes
                 </Link>
-                <Link href="/kitchen" className={getClassName("/kitchen")}>
-                  <span className={styles.wide}>Your</span>{' '}Kitchen
-                </Link>
-                <button type="button" aria-haspopup="dialog" onClick={openDave}>
-                  <span className={styles.wide}>Chat with</span>{' '}Dave
-                </button>
               </nav>
+              <button
+                type="button"
+                className={roundButton.button}
+                aria-haspopup="dialog"
+                aria-label="Chat with Dave"
+                title="Chat with Dave"
+                onClick={openDave}
+              >
+                <ChatIcon className={roundButton.icon} />
+              </button>
               <UserMenu />
             </>
           )

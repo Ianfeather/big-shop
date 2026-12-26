@@ -11,7 +11,7 @@ A user keeps a list of the food they have at home, typed in or read from photos.
 
 ## How to get to it (user POV)
 
-- "Your Kitchen" in the navigation ("Kitchen" on a phone): `/kitchen`.
+- The account menu, then "Your Kitchen": `/kitchen`.
 
 ## Driving it with drive.cjs
 

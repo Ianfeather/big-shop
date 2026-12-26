@@ -65,19 +65,14 @@
   align-items: center;
   gap: var(--space-3);
   /* Below 640px the nav drops onto its own full-width row under the logo
-     rather than squeezing three links and the account button onto one line. */
+     rather than squeezing the links and the round buttons onto one line. */
   order: 3;
   width: 100%;
   justify-content: center;
   padding-bottom: var(--space-1);
 }
 
-.nav a,
-.nav button {
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
+.nav a {
   color: var(--ink-soft);
   text-decoration: none;
   font-size: var(--text-sm);
@@ -87,20 +82,8 @@
   transition: color 0.15s ease, border-color 0.15s ease;
 }
 
-.nav a:hover,
-.nav button:hover {
+.nav a:hover {
   color: var(--ink);
-}
-
-/* Four links only fit on a phone without these words. They are hidden from the
-   eye alone, so a screen reader says the same name at every width. */
-.wide {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 a.activeLink {
@@ -115,13 +98,5 @@ a.activeLink {
     padding-bottom: 0;
     gap: var(--space-4);
     margin-right: var(--space-3);
-  }
-
-  .wide {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
   }
 }

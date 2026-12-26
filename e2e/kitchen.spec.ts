@@ -25,6 +25,14 @@ test.beforeEach(async ({ request }) => {
   for (const { id } of await inventory(request)) await request.delete(`${API_HOST}/inventory/${id}`);
 });
 
+test('the account menu leads to it', async ({ page }) => {
+  await page.goto('/recipes');
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('link', { name: 'Your Kitchen' }).click();
+  await expect(page).toHaveURL('/kitchen');
+  await expect(page.getByRole('heading', { name: 'Your Kitchen' })).toBeVisible();
+});
+
 test('typing items in, changing one, removing one and undoing it', async ({ page, request }) => {
   await page.goto('/kitchen');
   await expect(page.getByText('Nothing here yet')).toBeVisible();

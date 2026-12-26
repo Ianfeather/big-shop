@@ -30,7 +30,7 @@ const AddItem = () => {
   return (
     <form className={styles.add} aria-label="Add an item" onSubmit={submit}>
       <Fields named item={item} onChange={setItem} nameRef={name} />
-      <Button type="submit" style="primary" disabled={add.isPending}>
+      <Button type="submit" style="primary" outline={false} disabled={add.isPending}>
         Add
         {add.isPending && <Spinner />}
       </Button>

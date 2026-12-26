@@ -298,9 +298,10 @@ const List = () => {
           <div className={styles.accountModule}>
             <h3 className={styles.moduleHeading}>Invite someone to share your account.</h3>
             <p>Sharing an account with someone means you will have access to the same recipes and shopping list. </p>
+            <label htmlFor="invite-email" className={styles.label}>Email address</label>
             <div className={styles.inviteForm}>
-              <input className={styles.input} type="text" value={invitee} onChange={(e) => setInvitee(e.target.value)} />
-              <Button style="primary" onClick={handleInvite} disabled={inviteMutation.isPending}>Invite</Button>
+              <input id="invite-email" type="email" autoComplete="off" value={invitee} onChange={(e) => setInvitee(e.target.value)} />
+              <Button style="primary" outline={false} onClick={handleInvite} disabled={inviteMutation.isPending}>Invite</Button>
             </div>
             { successMessage && (
               <h3>{successMessage}</h3>

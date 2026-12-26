@@ -27,7 +27,7 @@
 }
 
 .add button {
-  height: 42px;
+  flex: 1 1 100%;
 }
 
 /* The name takes a row of its own until there is room beside it. */
@@ -44,32 +44,18 @@
 
 .fields label {
   display: block;
-  margin-bottom: var(--space-1);
+  margin-bottom: 6px;
   font-size: var(--text-sm);
   font-weight: 600;
 }
 
-.fields input,
-.fields select {
-  width: 100%;
-  height: 42px;
-  padding: var(--space-2);
-  border: 1px solid var(--color-primary-border);
-  border-radius: var(--radius-sm);
-  background: var(--card);
-  color: var(--ink);
+.fields input {
+  padding-inline: 12px;
 }
 
-/* A select centres its own text, and padding clips it. */
 .fields select {
-  padding: 0 var(--space-1);
-}
-
-.fields input:focus,
-.fields select:focus {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: var(--shadow-focus);
+  padding-left: 12px;
+  padding-right: 28px;
 }
 
 @media (min-width: 800px) {
@@ -80,6 +66,10 @@
 
   .add .nameField {
     grid-column: auto;
+  }
+
+  .add button {
+    flex: none;
   }
 }
 
@@ -188,8 +178,9 @@ span.itemName {
 .editing {
   margin: var(--space-2) 0 var(--space-3);
   padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--paper-deep);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--card);
 }
 
 .editing .itemName {

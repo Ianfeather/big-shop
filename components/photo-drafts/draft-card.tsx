@@ -173,7 +173,7 @@ const DraftCard = ({ draft, previous, asksToJoin, dispatch, onEdit, onSaved }: D
       {error && <Message status="error" message="That didn’t save" details={error.message} />}
 
       <div className={styles.actions}>
-        <Button type="button" style={fillsMethod ? undefined : 'primary'} disabled={saving || !name.trim()} onClick={() => create.mutate()}>
+        <Button type="button" style={fillsMethod ? undefined : 'primary'} outline={fillsMethod} disabled={saving || !name.trim()} onClick={() => create.mutate()}>
           {existingLoaded ? 'Save as a new recipe' : 'Save recipe'}
           {create.isPending && <Spinner />}
         </Button>

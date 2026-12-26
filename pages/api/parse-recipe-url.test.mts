@@ -5,6 +5,9 @@ vi.mock('../../lib/recipe-import/extract', () => ({
   extractRecipe: vi.fn()
 }));
 
+vi.mock('../../lib/authenticate', () => ({ authenticateAccount: vi.fn() }));
+
+import { authenticateAccount } from '../../lib/authenticate';
 import { extractRecipe } from '../../lib/recipe-import/extract';
 import handler from './parse-recipe-url';
 
@@ -22,6 +25,7 @@ function mockRes(): NextApiResponse {
 }
 
 beforeEach(() => {
+  vi.mocked(authenticateAccount).mockResolvedValue({ ok: true, account: { id: 1 } });
   mockedExtractRecipe.mockReset();
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.stubGlobal('fetch', vi.fn());
@@ -37,6 +41,27 @@ describe('parse-recipe-url handler', () => {
     await handler(mockReq({ method: 'GET', body: {} }), res);
 
     expect(res.status).toHaveBeenCalledWith(405);
+  });
+
+  // Each call spends OpenAI credit.
+  it('refuses a caller it cannot authenticate, before doing any work', async () => {
+    vi.mocked(authenticateAccount).mockResolvedValue({ ok: false, status: 401, error: 'Authentication required' });
+    const res = mockRes();
+    await handler(mockReq({ method: 'POST', body: { url: 'https://example.com/recipe' } }), res);
+
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(extractRecipe).not.toHaveBeenCalled();
+  });
+
+  it('says so when it runs out of time', async () => {
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(AbortSignal.abort());
+    (fetch as unknown as Mock).mockRejectedValue(new Error('Request was aborted.'));
+    const res = mockRes();
+    await handler(mockReq({ method: 'POST', body: { url: 'https://example.com/recipe' } }), res);
+
+    expect(res.status).toHaveBeenCalledWith(504);
+    expect(res.json).toHaveBeenCalledWith({ error: 'This took too long to read. Please try again.' });
   });
 
   it('requires a url', async () => {
@@ -68,7 +93,7 @@ describe('parse-recipe-url handler', () => {
 
     await handler(mockReq({ method: 'POST', body: { url: 'https://example.com/recipe' } }), res);
 
-    expect(fetch).toHaveBeenCalledWith('https://example.com/recipe');
+    expect(fetch).toHaveBeenCalledWith('https://example.com/recipe', { signal: expect.any(AbortSignal) });
     const [{ input }] = mockedExtractRecipe.mock.calls[0];
     expect(input.type).toBe('text');
     expect(input.text).not.toContain('<script>');

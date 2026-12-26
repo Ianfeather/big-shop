@@ -207,6 +207,21 @@ describe('Form', () => {
     expect(screen.getByLabelText('Ingredients')).toHaveValue('');
   });
 
+  it('adds the ingredients once when Parse ingredients is pressed twice', async () => {
+    let finish = (_result: unknown) => {};
+    mockedNextApiPost.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    await renderForm();
+
+    await userEvent.type(screen.getByLabelText('Ingredients'), '2 eggs');
+    await userEvent.dblClick(screen.getByText('Parse ingredients'));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Parse ingredients/ })).toBeDisabled());
+    await userEvent.click(screen.getByText('Parse ingredients'));
+    expect(mockedNextApiPost).toHaveBeenCalledTimes(1);
+
+    finish({ ingredients: [{ name: 'egg', quantity: '2', unit: '' }] });
+    await waitFor(() => expect(screen.getAllByText('egg')).toHaveLength(1));
+  });
+
   // Rules the client out of the "pasted six lines, got three" report: whatever
   // the route returns is appended in full, and a repeat parse adds to the list
   // rather than replacing it. The ingredients that went missing were never in

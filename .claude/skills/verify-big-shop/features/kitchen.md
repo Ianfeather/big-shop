@@ -21,8 +21,8 @@ Preconditions: the kitchen is empty; "Nothing here yet" is shown.
   and click `Add`. The item appears under its place.
 - **Edit.** `Edit rice`, change the amount or place, `Save`.
 - **Remove.** `Remove rice`, then `Undo`.
-- **Photo.** Replace the model's answer: `page.route('**/api/recipe-image', ...)`
-  with `{ items: [{ name, quantity, unit, location, unsure }] }`. Set a file on
+- **Photo.** Replace the model's answer, as `e2e/photos.ts` does, with
+  `{ items: [{ name, quantity, unit, location, unsure }] }`. Set a file on
   `input[type=file]`. The region `Found in your photos` lists the items, and
   `Add N items` saves them.
 - **Proof.** Reload, or `api.get('inventory')`.

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { createRecipe, deleteRecipeById, deleteRecipeByName } from './api';
 import { API_HOST } from './env';
+import { answerPhotoReads } from './photos';
 
 // Recipe Import, with the LLM stubbed out at the Next.js API route.
 //
@@ -52,7 +53,7 @@ function parsedRecipe(name: string, ingredientName: string) {
   };
 }
 
-// As /api/recipe-image returns it.
+// As /api/recipe-image/result returns it.
 const photographed = (name: string, ingredientName: string) => ({ ...parsedRecipe(name, ingredientName), doubts: [] });
 
 // Captures the body of the save request the page makes, so a test can assert
@@ -136,9 +137,7 @@ test.describe('recipe import', () => {
     const ingredientName = novel('photo');
     const recipeName = `E2E Photo Import ${runId}`;
 
-    await page.route('**/api/recipe-image', (route) =>
-      route.fulfill({ json: { recipes: [photographed(recipeName, ingredientName)] } })
-    );
+    await answerPhotoReads(page, () => ({ recipes: [photographed(recipeName, ingredientName)] }));
 
     const payloads = captureSavePayload(page);
 
@@ -175,9 +174,10 @@ test.describe('recipe import', () => {
     await page.getByRole('button', { name: 'Enter Manually' }).click();
     await page.getByLabel('Recipe Name').fill(recipeName);
     await page.getByPlaceholder('2 tbsp olive oil').fill(`2 ${ingredientName}`);
-    await page.getByRole('button', { name: 'Parse ingredients' }).click();
+    // Pressed twice, which used to add everything twice.
+    await page.getByRole('button', { name: 'Parse ingredients' }).dblclick();
 
-    await expect(page.getByText(ingredientName)).toBeVisible();
+    await expect(page.getByText(ingredientName)).toHaveCount(1);
 
     await page.getByRole('button', { name: 'Save Recipe' }).click();
     await expect(page).toHaveURL(/\/recipes\/\d+$/);
@@ -241,7 +241,7 @@ test.describe('method import', () => {
     const recipeName = `E2E Method Photo ${runId}`;
     const id = await createRecipe(request, methodlessRecipe(recipeName));
 
-    await page.route('**/api/recipe-image', (route) => route.fulfill({ json: { method: importedMethod } }));
+    await answerPhotoReads(page, () => ({ method: importedMethod }));
 
     await page.goto(`/recipes/${id}/edit?add=method`);
     await page.getByRole('button', { name: 'From a photo' }).click();
@@ -290,9 +290,9 @@ test.describe('a stack of photos', () => {
   const onion = { name: 'onion', quantity: '1', unit: '' };
 
   const answerPhotos = async (page: Page, answers: unknown[]) => {
-    await page.route('**/api/recipe-image', (route) => {
+    await answerPhotoReads(page, () => {
       const recipes = answers.shift();
-      return recipes ? route.fulfill({ json: { recipes } }) : route.fulfill({ status: 500, json: { error: 'Failed to process recipe image' } });
+      return recipes && { recipes };
     });
     await page.goto('/recipes/new?source=camera');
   };
@@ -369,7 +369,7 @@ test.describe('a stack of photos', () => {
     const answers: unknown[] = [];
     await answerPhotos(page, answers);
     await choosePhotos(page, 1);
-    await expect(page.getByText('Failed to process recipe image')).toBeVisible();
+    await expect(page.getByText('This photo could not be read. Please try again.')).toBeVisible();
 
     answers.push([{ name: 'Dal', tags: [], method: '', ingredients: [onion], doubts: [] }]);
     await page.getByRole('button', { name: 'Try again' }).click();

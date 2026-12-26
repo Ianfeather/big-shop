@@ -76,7 +76,7 @@ payload for this reason, not on the rendered list.
 
 **Import is tested without a model call.** Playwright intercepts
 `/api/parse-recipe-url`, `/api/parse-recipe-text` and `/api/recipe-image` (and its
-polling request) and returns canned JSON. Keep all three Sources covered: Manual
+polling request, in `e2e/photos.ts`) and returns canned JSON. Keep all three Sources covered: Manual
 Entry goes through `appendIngredients`, while URL and Photo set `initialRecipe`.
 
 ### Its stack

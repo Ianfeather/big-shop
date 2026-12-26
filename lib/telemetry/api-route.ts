@@ -32,6 +32,7 @@ export type Route =
   | '/api/parse-recipe-text'
   | '/api/parse-method-url'
   | '/api/recipe-image'
+  | '/api/recipe-image/result'
   | '/api/dave/chat'
   | '/api/dave/apply'
   | '/api/dave/search';

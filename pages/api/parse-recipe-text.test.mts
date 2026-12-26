@@ -9,6 +9,9 @@ vi.mock('../../lib/recipe-import/known-names', () => ({
   fetchKnownNames: vi.fn()
 }));
 
+vi.mock('../../lib/authenticate', () => ({ authenticateAccount: vi.fn() }));
+
+import { authenticateAccount } from '../../lib/authenticate';
 import { extractRecipe } from '../../lib/recipe-import/extract';
 import { fetchKnownNames } from '../../lib/recipe-import/known-names';
 import handler from './parse-recipe-text';
@@ -28,6 +31,7 @@ function mockRes(): NextApiResponse {
 }
 
 beforeEach(() => {
+  vi.mocked(authenticateAccount).mockResolvedValue({ ok: true, account: { id: 1 } });
   mockedExtractRecipe.mockReset();
   mockedFetchKnownNames.mockReset();
   mockedFetchKnownNames.mockResolvedValue({ knownIngredients: ['egg'], knownUnits: ['gram'] });
@@ -41,6 +45,26 @@ describe('parse-recipe-text handler', () => {
 
     expect(res.status).toHaveBeenCalledWith(405);
     expect(res.json).toHaveBeenCalledWith({ error: 'Method not allowed' });
+  });
+
+  // Each call spends OpenAI credit.
+  it('refuses a caller it cannot authenticate, before doing any work', async () => {
+    vi.mocked(authenticateAccount).mockResolvedValue({ ok: false, status: 401, error: 'Authentication required' });
+    const res = mockRes();
+    await handler(mockReq({ method: 'POST', body: { text: '2 eggs' } }), res);
+
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(extractRecipe).not.toHaveBeenCalled();
+  });
+
+  it('says so when it runs out of time', async () => {
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(AbortSignal.abort());
+    mockedExtractRecipe.mockRejectedValue(new Error('Request was aborted.'));
+    const res = mockRes();
+    await handler(mockReq({ method: 'POST', body: { text: '2 eggs' } }), res);
+
+    expect(res.status).toHaveBeenCalledWith(504);
+    expect(res.json).toHaveBeenCalledWith({ error: 'This took too long to read. Please try again.' });
   });
 
   it('requires non-blank text', async () => {
@@ -76,7 +100,8 @@ describe('parse-recipe-text handler', () => {
       // pantry noise (lib/recipe-import/extract.test.ts).
       input: { type: 'text', source: 'ingredient-list', text: '2 eggs' },
       knownIngredients: ['egg'],
-      knownUnits: ['gram']
+      knownUnits: ['gram'],
+      signal: expect.any(AbortSignal)
     });
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({ ingredients: [{ name: 'egg', quantity: '2', unit: '' }] });

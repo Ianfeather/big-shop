@@ -18,13 +18,13 @@ test.describe('the onboarding welcome’s Archive CTA', () => {
   test('?source=camera lands straight on Photo Import, not the tab picker', async ({ page }) => {
     await page.goto('/recipes/new?source=camera');
 
-    await expect(page.getByRole('button', { name: 'Take or upload a photo' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Take or choose photos' })).toBeVisible();
   });
 
   test('visiting /recipes/new with no source still defaults to the URL tab', async ({ page }) => {
     await page.goto('/recipes/new');
 
     await expect(page.getByLabel('Recipe URL')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Take or upload a photo' })).not.toBeVisible();
+    await expect(page.getByRole('button', { name: 'Take or choose photos' })).not.toBeVisible();
   });
 });

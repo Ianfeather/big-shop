@@ -139,7 +139,7 @@ const deviceStorage = [
   },
   {
     what: 'An unfinished recipe',
-    detail: 'If you start adding a recipe and navigate away, the draft is held so you do not lose it. Cleared once it is used.',
+    detail: 'If you start adding a recipe and navigate away, the draft is held so you do not lose it, along with any photos it was read from. Cleared once it is used.',
   },
   {
     what: 'An error-reporting session id',

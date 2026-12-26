@@ -32,6 +32,19 @@ export interface ExtractedRecipe {
   tags: string[];
 }
 
+// An ingredient whose printed amount was hard to read. `ingredient` is its index
+// in `ingredients`; `readings` is empty when it could not be read at all.
+export interface Doubt {
+  ingredient: number;
+  readings: string[];
+}
+
+// Any of name, ingredients and method can be empty: a photo may show only part of
+// a recipe.
+export interface PhotographedRecipe extends ExtractedRecipe {
+  doubts: Doubt[];
+}
+
 export interface ExtractedMethod {
   method: string;
 }
@@ -41,6 +54,12 @@ export function extractRecipe(args: {
   knownIngredients?: string[];
   knownUnits?: string[];
 }): Promise<ExtractedRecipe>;
+
+export function extractRecipesFromPhoto(args: {
+  input: ExtractInput;
+  knownIngredients?: string[];
+  knownUnits?: string[];
+}): Promise<PhotographedRecipe[]>;
 
 // Method Import (see extract.js). No knownIngredients/knownUnits: it returns
 // prose, so there is no name or unit for a canonical list to reconcile.

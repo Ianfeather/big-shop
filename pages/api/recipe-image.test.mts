@@ -1,15 +1,11 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { describe, it, expect, vi, beforeEach, afterEach, Mock } from 'vitest';
 
-vi.mock('@netlify/blobs', () => ({
-  getStore: vi.fn()
-}));
-
 // Imported transitively by the route, and constructs an OpenAI client at module
 // load - which needs a key that no test should have. Both extractors are
 // stubbed; the upload tests below assert on which of the two a request picked.
 vi.mock('../../lib/recipe-import/extract', () => ({
-  extractRecipe: vi.fn(),
+  extractRecipesFromPhoto: vi.fn(),
   extractMethod: vi.fn()
 }));
 
@@ -31,16 +27,13 @@ vi.mock('fs/promises', () => ({
   default: { readFile: vi.fn(async () => Buffer.from('image-bytes')), unlink: vi.fn(async () => {}) }
 }));
 
-import { getStore } from '@netlify/blobs';
-import { extractRecipe, extractMethod } from '../../lib/recipe-import/extract';
+import { extractRecipesFromPhoto, extractMethod } from '../../lib/recipe-import/extract';
 import handler from './recipe-image';
 
-const mockedGetStore = getStore as unknown as Mock;
-const mockedExtractRecipe = extractRecipe as unknown as Mock;
+const mockedExtractRecipes = extractRecipesFromPhoto as unknown as Mock;
 const mockedExtractMethod = extractMethod as unknown as Mock;
 
-// One job, owned by account 7.
-const job = { id: 'job-1', accountId: 7, status: 'completed', result: { name: 'Omelette' }, error: null };
+const omelette = { name: 'Omelette', ingredients: [], method: '', tags: [], doubts: [] };
 
 function mockReq(overrides: Partial<NextApiRequest>): NextApiRequest {
   return { headers: {}, query: {}, ...overrides } as NextApiRequest;
@@ -60,8 +53,6 @@ const stubAccountApi = (account: { id: number } | null) =>
     account ? { ok: true, json: async () => account } : { ok: false, status: 401, json: async () => ({}) }
   ));
 
-const storeGet = vi.fn();
-
 beforeEach(() => {
   // This route authenticates through lib/authenticate.ts, which reads
   // API_HOST_INTERNAL server-side. NEXT_PUBLIC_API_HOST is stubbed relative
@@ -69,15 +60,10 @@ beforeEach(() => {
   // browser variable fails here rather than passing via the fallback.
   vi.stubEnv('API_HOST_INTERNAL', 'http://api.test');
   vi.stubEnv('NEXT_PUBLIC_API_HOST', '/api/bigshop');
-  vi.stubEnv('NETLIFY_BLOB_STORE_TOKEN', 'token');
-  vi.stubEnv('NETLIFY_SITE_ID', 'site');
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  storeGet.mockReset();
-  storeGet.mockResolvedValue(JSON.stringify(job));
-  mockedGetStore.mockReturnValue({ get: storeGet, set: vi.fn() });
   parseFields = {};
-  mockedExtractRecipe.mockReset();
-  mockedExtractRecipe.mockResolvedValue({ name: 'Omelette', ingredients: [], method: '', tags: [] });
+  mockedExtractRecipes.mockReset();
+  mockedExtractRecipes.mockResolvedValue([omelette]);
   mockedExtractMethod.mockReset();
   mockedExtractMethod.mockResolvedValue({ method: '1. Beat the eggs' });
 });
@@ -86,70 +72,6 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-});
-
-describe('recipe-image job status (GET)', () => {
-  it('rejects an unauthenticated caller without touching the job store', async () => {
-    stubAccountApi({ id: 7 });
-    const res = mockRes();
-
-    await handler(mockReq({ method: 'GET', query: { jobId: 'job-1' } }), res);
-
-    expect(res.status).toHaveBeenCalledWith(401);
-    expect(storeGet).not.toHaveBeenCalled();
-  });
-
-  it('rejects a caller whose token the API refuses', async () => {
-    stubAccountApi(null);
-    const res = mockRes();
-
-    await handler(mockReq({ method: 'GET', headers: { authorization: 'Bearer forged' }, query: { jobId: 'job-1' } }), res);
-
-    expect(res.status).toHaveBeenCalledWith(401);
-    expect(storeGet).not.toHaveBeenCalled();
-  });
-
-  // The job holds the entire contents of somebody's photographed recipe, and
-  // the blob store is shared by every Account.
-  it('does not hand a job to another Account, even with the right job id', async () => {
-    stubAccountApi({ id: 9 });
-    const res = mockRes();
-
-    await handler(mockReq({ method: 'GET', headers: { authorization: 'Bearer good' }, query: { jobId: 'job-1' } }), res);
-
-    expect(res.status).toHaveBeenCalledWith(404);
-    expect(res.json).toHaveBeenCalledWith({ error: 'Job not found' });
-  });
-
-  // Written before jobs carried an owner, so there is nothing to match on.
-  it('does not hand over a job with no accountId', async () => {
-    storeGet.mockResolvedValue(JSON.stringify({ id: 'job-1', status: 'completed', result: {} }));
-    stubAccountApi({ id: 7 });
-    const res = mockRes();
-
-    await handler(mockReq({ method: 'GET', headers: { authorization: 'Bearer good' }, query: { jobId: 'job-1' } }), res);
-
-    expect(res.status).toHaveBeenCalledWith(404);
-  });
-
-  it('returns the job to the Account that created it', async () => {
-    stubAccountApi({ id: 7 });
-    const res = mockRes();
-
-    await handler(mockReq({ method: 'GET', headers: { authorization: 'Bearer good' }, query: { jobId: 'job-1' } }), res);
-
-    expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith(job);
-  });
-
-  it('still requires a job id', async () => {
-    stubAccountApi({ id: 7 });
-    const res = mockRes();
-
-    await handler(mockReq({ method: 'GET', headers: { authorization: 'Bearer good' }, query: {} }), res);
-
-    expect(res.status).toHaveBeenCalledWith(400);
-  });
 });
 
 describe('recipe-image upload (POST)', () => {
@@ -186,8 +108,8 @@ describe('recipe-image upload (POST)', () => {
 
     await handler(mockReq({ method: 'POST', headers: { authorization: 'Bearer good' } }), res);
 
-    expect(res.status).toHaveBeenCalledWith(202);
-    expect(mockedExtractRecipe).toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith({ recipes: [omelette] });
     expect(mockedExtractMethod).not.toHaveBeenCalled();
   });
 
@@ -198,9 +120,9 @@ describe('recipe-image upload (POST)', () => {
 
     await handler(mockReq({ method: 'POST', headers: { authorization: 'Bearer good' } }), res);
 
-    expect(res.status).toHaveBeenCalledWith(202);
-    expect(mockedExtractMethod).toHaveBeenCalled();
-    expect(mockedExtractRecipe).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith({ method: '1. Beat the eggs' });
+    expect(mockedExtractRecipes).not.toHaveBeenCalled();
   });
 
   // The canonical Ingredient/Unit lists cost two calls to the Go API and a good
@@ -215,5 +137,25 @@ describe('recipe-image upload (POST)', () => {
 
     const paths = (fetch as unknown as Mock).mock.calls.map(([url]) => String(url));
     expect(paths).toEqual(['http://api.test/account']);
+  });
+
+  it('leaves out a recipe with nothing in it', async () => {
+    stubAccountApi({ id: 7 });
+    mockedExtractRecipes.mockResolvedValue([{ ...omelette, name: '' }]);
+    const res = mockRes();
+
+    await handler(mockReq({ method: 'POST', headers: { authorization: 'Bearer good' } }), res);
+
+    expect(res.json).toHaveBeenCalledWith({ recipes: [] });
+  });
+
+  it('answers 500 when the photo cannot be read', async () => {
+    stubAccountApi({ id: 7 });
+    mockedExtractRecipes.mockRejectedValue(new Error('model unavailable'));
+    const res = mockRes();
+
+    await handler(mockReq({ method: 'POST', headers: { authorization: 'Bearer good' } }), res);
+
+    expect(res.status).toHaveBeenCalledWith(500);
   });
 });

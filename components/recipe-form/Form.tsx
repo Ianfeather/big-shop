@@ -58,6 +58,8 @@ interface FormProps {
   // create. Ignored in edit mode - an edit is not an import, and counting it as
   // one would make the "how do recipes get in" numbers meaningless.
   importSource?: RecipeSource;
+  // What to do once a new Recipe is saved, in place of going to its page.
+  onCreated?: (recipe: { id: number; name: string }) => void;
   // Which part of the form the cook came here to fill in, from the pencil beside
   // an empty section on the Recipe page (?add=method). The form is two columns
   // of fields on a desktop and a long scroll on a phone, so "we opened the edit
@@ -86,7 +88,7 @@ function normalizeInitialRecipe(initialRecipe: Partial<RecipeModel>, bareRecipe:
   };
 }
 
-export default function Form({initialRecipe = {}, mode = 'new', focusSection, importSource = 'manual'}: FormProps) {
+export default function Form({initialRecipe = {}, mode = 'new', focusSection, importSource = 'manual', onCreated}: FormProps) {
   const bareRecipe: FormRecipe = { name: '', remoteUrl: '', notes: '', method: '', ingredients: [], tags: [], serves: DEFAULT_SERVES};
 
   let useInitialRecipe = Object.keys(initialRecipe).length > 0;
@@ -161,6 +163,10 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
         const source = importSource === 'manual' && pastedText.current ? 'text' : importSource;
         recipeImported(source);
         // Nothing has cached the new Recipe yet - there is no entry to invalidate.
+        if (onCreated && result) {
+          onCreated({ id: result.id, name: recipe.name });
+          return;
+        }
         router.push(`/recipes/${result?.id}?stored=new`);
       }
     }

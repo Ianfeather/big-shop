@@ -15,7 +15,7 @@ import { API_HOST } from './env';
 // exactly this path and no test caught either. The important one: the catalog
 // metadata the extractor proposes for a brand-new ingredient (its Base Unit,
 // Display Unit and Unit Sizes) was silently dropped by URL and Photo import,
-// because those reach the form through `initialRecipe` while the paste box
+// because those reached the form through `initialRecipe` while the paste box
 // goes through `appendIngredients`. Pure plumbing, spread across three files
 // and two languages, with every individual piece correct.
 //
@@ -51,6 +51,9 @@ function parsedRecipe(name: string, ingredientName: string) {
     ],
   };
 }
+
+// As /api/recipe-image returns it.
+const photographed = (name: string, ingredientName: string) => ({ ...parsedRecipe(name, ingredientName), doubts: [] });
 
 // Captures the body of the save request the page makes, so a test can assert
 // what actually left the browser.
@@ -133,32 +136,23 @@ test.describe('recipe import', () => {
     const ingredientName = novel('photo');
     const recipeName = `E2E Photo Import ${runId}`;
 
-    // Photo Import is asynchronous: the upload returns a job id, and the page
-    // polls until the job settles. Both halves need stubbing.
-    // Matched on pathname, not a glob: the polling request carries ?jobId=…,
-    // which a '**/api/recipe-image' glob does not match - so the real route ran
-    // and failed on a missing Netlify Blobs token.
-    await page.route((url) => url.pathname === '/api/recipe-image', (route) =>
-      route.request().method() === 'POST'
-        ? route.fulfill({ json: { jobId: `e2e-job-${runId}` } })
-        : route.fulfill({ json: { status: 'completed', result: parsedRecipe(recipeName, ingredientName) } })
+    await page.route('**/api/recipe-image', (route) =>
+      route.fulfill({ json: { recipes: [photographed(recipeName, ingredientName)] } })
     );
 
     const payloads = captureSavePayload(page);
 
     await page.goto('/recipes/new');
-    await page.getByRole('button', { name: 'Import from Camera' }).click();
+    await page.getByRole('button', { name: 'Import from Photos' }).click();
     // Any real file will do - the route is stubbed, so nothing ever reads it.
     // A path rather than an inline buffer because the e2e tsconfig has no
     // @types/node, so `Buffer` is not in scope here.
     await page.setInputFiles('input[type="file"]', 'specs/evidence/sidebar-alignment/after.png');
 
-    await expect(page.getByLabel('Recipe Name')).toHaveValue(recipeName, { timeout: 15_000 });
-    await expect(page.getByLabel('Serves')).toHaveValue('5');
-    await expect(page.getByText(ingredientName)).toBeVisible();
-
-    await page.getByRole('button', { name: 'Save Recipe' }).click();
-    await expect(page).toHaveURL(/\/recipes\/\d+$/);
+    const draft = page.getByRole('article', { name: recipeName });
+    await expect(draft.getByText(ingredientName)).toBeVisible();
+    await draft.getByRole('button', { name: 'Save recipe' }).click();
+    await expect(page.getByRole('status')).toContainText(`Saved ${recipeName}`);
 
     expectClassificationInPayload(payloads, ingredientName);
     expect(payloads.at(-1).serves).toBe(5);
@@ -247,13 +241,7 @@ test.describe('method import', () => {
     const recipeName = `E2E Method Photo ${runId}`;
     const id = await createRecipe(request, methodlessRecipe(recipeName));
 
-    // Asynchronous like whole-recipe Photo Import, and on the same route -
-    // matched on pathname so the polling request's ?jobId= is caught too.
-    await page.route((url) => url.pathname === '/api/recipe-image', (route) =>
-      route.request().method() === 'POST'
-        ? route.fulfill({ json: { jobId: `e2e-method-job-${runId}` } })
-        : route.fulfill({ json: { status: 'completed', result: { method: importedMethod } } })
-    );
+    await page.route('**/api/recipe-image', (route) => route.fulfill({ json: { method: importedMethod } }));
 
     await page.goto(`/recipes/${id}/edit?add=method`);
     await page.getByRole('button', { name: 'From a photo' }).click();
@@ -291,5 +279,101 @@ test.describe('method import', () => {
     await expect(page.getByLabel('Method', { exact: true })).toHaveValue(importedMethod);
 
     await deleteRecipeById(request, id);
+  });
+});
+
+// Several cookbook photos at once: what a cook does between choosing them and
+// having Recipes. The photos are told apart by the order they are asked about,
+// which is the order they were chosen in.
+test.describe('a stack of photos', () => {
+  const PHOTO = 'specs/evidence/sidebar-alignment/after.png';
+  const onion = { name: 'onion', quantity: '1', unit: '' };
+
+  const answerPhotos = async (page: Page, answers: unknown[]) => {
+    await page.route('**/api/recipe-image', (route) => {
+      const recipes = answers.shift();
+      return recipes ? route.fulfill({ json: { recipes } }) : route.fulfill({ status: 500, json: { error: 'Failed to process recipe image' } });
+    });
+    await page.goto('/recipes/new?source=camera');
+  };
+  const choosePhotos = (page: Page, count: number) =>
+    page.setInputFiles('input[type="file"]', Array.from({ length: count }, () => PHOTO));
+
+  test('joins two pages of one recipe, asks about an unclear amount, and keeps the batch through a reload', async ({ page, request }) => {
+    const recipeName = `E2E Two Pages ${runId}`;
+    await answerPhotos(page, [
+      [{ name: recipeName, tags: [], method: '1. Fry the onion.', ingredients: [onion, { name: 'chilli', quantity: '1', unit: '' }], doubts: [{ ingredient: 1, readings: ['1', '7'] }] }],
+      [{ name: '', tags: [], method: '1. Simmer for an hour.', ingredients: [], doubts: [] }],
+    ]);
+    const payloads = captureSavePayload(page);
+    await choosePhotos(page, 1);
+    const draft = page.getByRole('article', { name: recipeName });
+    await expect(draft).toBeVisible();
+    await choosePhotos(page, 1);
+
+    await page.getByRole('button', { name: 'Yes, join them' }).click();
+    await draft.getByRole('button', { name: '7', exact: true }).click();
+    await expect(draft.getByText('7 chilli')).toBeVisible();
+
+    // Long enough for the batch to be written.
+    await page.waitForTimeout(1000);
+    await page.goto('/recipes/new?source=camera');
+    await expect(page.getByRole('article')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /^Enlarge photo/ })).toHaveCount(2);
+
+    await draft.getByRole('button', { name: 'Save recipe' }).click();
+    await expect(page.getByRole('status')).toContainText(`Saved ${recipeName}`);
+    await expect(page.getByRole('article')).toHaveCount(0);
+
+    expect(payloads.at(-1)).toMatchObject({ method: '1. Fry the onion.\n2. Simmer for an hour.', serves: 2 });
+    expect(payloads.at(-1).ingredients[1].quantity).toBe('7');
+    await deleteRecipeByName(request, recipeName);
+  });
+
+  test('adds only the method to a recipe that has none', async ({ page, request }) => {
+    const recipeName = `E2E Missing Method ${runId}`;
+    const id = await createRecipe(request, { name: recipeName, method: '', ingredients: [{ name: 'flour', quantity: '200', unit: 'gram' }] });
+    await answerPhotos(page, [[{ name: recipeName.toUpperCase(), tags: [], method: '1. Bake for 30 minutes.', ingredients: [onion], doubts: [] }]]);
+    await choosePhotos(page, 1);
+
+    await page.getByRole('button', { name: 'Add this method to it' }).click();
+    await page.getByRole('link', { name: recipeName }).last().click();
+
+    await expect(page).toHaveURL(new RegExp(`/recipes/${id}$`));
+    await expect(page.getByText('Bake for 30 minutes.')).toBeVisible();
+    const saved = await (await request.get(`${API_HOST}/recipe/${id}`)).json();
+    expect(saved.ingredients.map(({ name }: { name: string }) => name.toLowerCase())).toEqual(['flour']);
+    await deleteRecipeById(request, id);
+  });
+
+  test('edits one recipe in the form and comes back to the rest', async ({ page, request }) => {
+    const first = `E2E Edited ${runId}`;
+    const second = `E2E Waiting ${runId}`;
+    await answerPhotos(page, [[
+      { name: first, tags: [], method: '', ingredients: [onion], doubts: [] },
+      { name: second, tags: [], method: '', ingredients: [onion], doubts: [] },
+    ]]);
+    await choosePhotos(page, 1);
+
+    await page.getByRole('article', { name: first }).getByRole('button', { name: 'Edit' }).click();
+    await expect(page.getByLabel('Recipe Name')).toHaveValue(first);
+    await page.getByLabel('Recipe Name').fill(`${first} again`);
+    await page.getByRole('button', { name: 'Save Recipe' }).click();
+
+    await expect(page.getByRole('status')).toContainText(`Saved ${first} again`);
+    await expect(page.getByRole('article', { name: second })).toBeVisible();
+    await deleteRecipeByName(request, `${first} again`);
+  });
+
+  test('a photo that fails can be tried again', async ({ page }) => {
+    const answers: unknown[] = [];
+    await answerPhotos(page, answers);
+    await choosePhotos(page, 1);
+    await expect(page.getByText('Failed to process recipe image')).toBeVisible();
+
+    answers.push([{ name: 'Dal', tags: [], method: '', ingredients: [onion], doubts: [] }]);
+    await page.getByRole('button', { name: 'Try again' }).click();
+
+    await expect(page.getByRole('article', { name: 'Dal' })).toBeVisible();
   });
 });

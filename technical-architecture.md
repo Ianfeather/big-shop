@@ -98,14 +98,14 @@ For authenticated endpoints, copy the `Authorization` header from browser dev to
 
 | Route | File | Purpose |
 |-------|------|---------|
-| `/api/recipe-image` | `recipe-image.mjs` | GPT-4 Vision: photo → structured recipe JSON (async, polled). A `mode=method` form field switches it to Method Import — same upload, auth, job and polling, but only the method is read out of the photo, and the canonical Ingredient/Unit lookup is skipped |
+| `/api/recipe-image` | `recipe-image.ts` | One photo → every recipe in it, each with `doubts`: the amounts that were hard to read. Answers in the request, with one model attempt of up to 50 seconds, because Netlify allows 60. A `mode=method` form field switches it to Method Import — same upload and auth, but only the method is read out of the photo, and the canonical Ingredient/Unit lookup is skipped |
 | `/api/parse-recipe-url` | `parse-recipe-url.js` | Fetches a recipe URL, reduces the page to the recipe (`lib/recipe-import/url.js`: a YouTube video's title and description, else schema.org JSON-LD where present, else the page's visible text) and makes one LLM call to extract name/ingredients/method/vegetarian-ness — works against any recipe site, replacing the older per-site DOM-selector-plus-regex scrapers (formerly `pages/api/third-parties/*`, now deleted). 422s rather than returning a recipe with no ingredients |
 | `/api/parse-recipe-text` | `parse-recipe-text.js` | LLM-parses freeform multiline ingredient text (Manual Entry's bulk paste box) into structured ingredient lines |
 | `/api/parse-method-url` | `parse-method-url.ts` | Method Import from a link: same page reduction as `/api/parse-recipe-url`, but one LLM call for the method alone (`extractMethod`), no canonical-name lookup, and it accepts a page with no ingredient list. 422s rather than returning an empty method. Unlike the routes above it requires a valid token |
 | `/api/dave/chat` | `dave/chat.js` | `gpt-5.6-terra` chat with tool calling (find Recipes, propose a Meal Plan, change the Shopping List). Reads the Shopping List first and gives it to the model with every message. Requires a valid token |
 | `/api/dave/apply` | `dave/apply.ts` | Runs Dave's list-changing tools for a button in his panel (Add to list, Undo), without the model. Requires a valid token |
 
-The recipe image extraction uses Netlify Blobs to store async job results; the frontend polls every 2 seconds until complete.
+The New Recipe page sends each photo separately, three at a time (`hooks/use-photo-drafts.ts`), and keeps the photos and unsaved drafts in IndexedDB (`lib/photo-drafts-store.ts`).
 
 ## Database Schema
 
@@ -146,6 +146,7 @@ Components are organized by feature with index files:
 - `components/layout/`: Page layout, header, Grid/Sidebar/MainContent wrappers
 - `components/recipe/`: Individual recipe display and editing
 - `components/recipe-form/`: Full recipe editor (ingredients, tags, image upload)
+- `components/photo-drafts/`: Photo Import's unsaved Recipes, each beside its photo (see CONTEXT.md's Recipe Draft)
 - `components/method-import/`: Fills an existing Recipe's Method from a link or a photo, rendered inside the recipe editor in edit mode only (see CONTEXT.md's Method Import)
 - `components/recipe-list/`: Browsable/searchable list of user recipes
 - `components/shopping-list/`: ShoppingList display + Recipes selector sub-components
@@ -231,7 +232,9 @@ and the coupling breaks the moment a mutation stops navigating.
 | Mutation | Invalidates | Why |
 |----------|-------------|-----|
 | Save Recipe (`components/recipe-form/Form.tsx`) | `['recipes']`, `['units']`, plus `['recipe', id]` when editing | Summary list carries name/tags; a save upserts every Unit its ingredients reference (`insertUnits`), so it can create one the cached list lacks |
-| Delete Recipe (same file) | `['recipes']`; **removes** `['recipe', id]` | Removed rather than invalidated — refetching a deleted Recipe would 404. Removing is safe with an observer still mounted: it keeps rendering its last value rather than refetching |
+| Save a photographed Recipe (`components/photo-drafts/draft-card.tsx`) | `['recipes']`, `['units']` | As above |
+| Add a photographed Method to a saved Recipe (same file) | `['recipe', id]` | Only the Method changes |
+| Delete Recipe (`Form.tsx`) | `['recipes']`; **removes** `['recipe', id]` | Removed rather than invalidated — refetching a deleted Recipe would 404. Removing is safe with an observer still mounted: it keeps rendering its last value rather than refetching |
 | Accept invite (`pages/account.tsx`) | *everything* (`invalidateQueries()`) | Accepting moves the user into a different Account, so every cached query describes the Account they just left |
 | Reject invite (same file) | `['invites']` | The invite is deleted server-side |
 | Send invite (same file) | nothing | `GET /invites` returns invites addressed to *this* user; sending one creates a row for someone else |
@@ -241,9 +244,6 @@ and the coupling breaks the moment a mutation stops navigating.
 
 `['tags']` is never invalidated: `GET /tags` reads the `tag` table, a fixed list
 the app never inserts into. Saving a Recipe only writes `recipe_tag` join rows.
-
-`['recipe-image-job', jobId]` is polled per job until it settles, never shared
-between call sites and never invalidated.
 
 ### Why the Shopping List is not in the cache
 

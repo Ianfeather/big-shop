@@ -89,14 +89,20 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
     setOffered(null);
   };
 
-  const { importPhoto, importing } = usePhotoImport<{ method?: string }>({
-    mode: 'method',
-    onStart: reset,
-    onInvalidFile: () => setError('Please choose an image file (JPEG, PNG, etc).'),
-    onUploadError: (err) => setError(err instanceof Error ? err.message : 'Could not upload that photo. Please try again.'),
-    onFailed: (job) => setError(job.error || 'Could not read a method from that photo. Try again, or type it in below.'),
-    onCompleted: (job) => deliver(job.result?.method || '')
-  });
+  const { readPhoto, reading } = usePhotoImport<{ method: string }>('method');
+
+  const importPhoto = async (file: File) => {
+    reset();
+    if (!file.type.startsWith('image/')) {
+      setError('Please choose an image file (JPEG, PNG, etc).');
+      return;
+    }
+    try {
+      deliver((await readPhoto(file)).method);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not read a method from that photo. Try again, or type it in below.');
+    }
+  };
 
   const fetchFromUrl = async (rawUrl: string) => {
     const trimmed = (rawUrl || '').trim();
@@ -120,7 +126,7 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
     }
   };
 
-  const working = parseUrlMutation.isPending || importing;
+  const working = parseUrlMutation.isPending || reading;
 
   return (
     <div className={styles.panel}>
@@ -164,7 +170,7 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
 
       { source === 'photo' && (
         <div className={styles.sourceSection}>
-          <PhotoButton label="Photograph the method" onPhoto={importPhoto} importing={importing} disabled={working} />
+          <PhotoButton label="Photograph the method" capture onPhotos={([photo]) => importPhoto(photo)} importing={reading} disabled={working} />
           <p className={styles.hint}>Fit the whole set of instructions in the frame - the ingredient list can be left out.</p>
         </div>
       )}

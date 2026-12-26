@@ -119,9 +119,13 @@ _Avoid_: Scraping (see URL Import — the old per-site scraper approach this rep
 
 **Import Source** — URL Import, Photo Import, Manual Entry:
 - **URL Import**: user supplies a recipe's web address; the server fetches the page, reduces it to the recipe (a YouTube video's title and description; otherwise the page's schema.org JSON-LD where the site publishes one, or failing that its visible text), and makes one LLM call to extract name/ingredients/method/vegetarian-ness. Works against any recipe site (`pages/api/parse-recipe-url.js`) — this fully replaced the older approach of a hand-written DOM-selector-plus-regex scraper per named site (Simply Recipes, BBC Good Food, etc., formerly under `pages/api/third-parties/`, now deleted). An import that finds no ingredients fails visibly rather than opening an empty Recipe form.
-- **Photo Import**: user uploads a photo of a recipe; GPT-4 Vision extracts it as a Processing Job, since the extraction call runs too long for a synchronous Lambda response.
+- **Photo Import**: user chooses one or more photos of recipes. Each photo is read on its own, may hold several recipes or part of one, and becomes one or more Recipe Drafts.
 - **Manual Entry**: user fills fields directly — but can still paste freeform multiline ingredient text into a bulk box that gets LLM-parsed into structured Ingredient Lines, rather than typing one row per ingredient.
-_Avoid_: Camera (UI label for Photo Import's tab; "Photo Import" is the canonical term)
+_Avoid_: Camera (Photo Import also takes saved photos)
+
+**Recipe Draft**:
+A Recipe read from one or more photos and not saved yet, shown beside its photo to be checked. Kept in the browser until it is saved or discarded, so it belongs to one User on one device and not to the Account. It may ask up to three things: which of several readings of an amount is right, whether two photos are one recipe, and whether a page is the missing Method of a Recipe the Account already has. A name match only offers to fill that Method; it never changes a Method that is there.
+_Avoid_: Processing Job (removed), Import
 
 The bulk box is an **explicit enumeration**, and the extractor is told so (`source: 'ingredient-list'`, `lib/recipe-import/paste.js`): every non-blank line comes back as an Ingredient Line, and none of it is a title or a method. URL and Photo Import are the opposite — a whole page or photo to find the recipe inside — so they alone get the rules for picking a title and method out of surrounding noise. Applying those to the bulk box loses lines the cook deliberately typed: a first line reading "Jerk marinade: 120ml" gets taken as the dish's name, and the route keeps only `ingredients`, so it vanishes with nothing shown.
 

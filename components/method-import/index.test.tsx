@@ -10,7 +10,6 @@ vi.mock('@hooks/use-auth', () => ({ default: vi.fn() }));
 // useMutation/useQuery/useAuth machinery still runs.
 vi.mock('../../lib/api-client', () => ({
   nextApiPost: vi.fn(),
-  nextApiGet: vi.fn(),
   nextApiPostFormData: vi.fn()
 }));
 
@@ -21,18 +20,16 @@ vi.mock('../../lib/resize-image', () => ({
 }));
 
 import useAuth from '@hooks/use-auth';
-import { nextApiPost, nextApiGet, nextApiPostFormData } from '../../lib/api-client';
+import { nextApiPost, nextApiPostFormData } from '../../lib/api-client';
 import MethodImport from './index';
 
 const mockedUseAuth = useAuth as unknown as Mock;
 const mockedNextApiPost = nextApiPost as unknown as Mock;
-const mockedNextApiGet = nextApiGet as unknown as Mock;
 const mockedNextApiPostFormData = nextApiPostFormData as unknown as Mock;
 
 beforeEach(() => {
   mockedUseAuth.mockReturnValue({ getAccessTokenSilently: vi.fn(async () => 'test-token') });
   mockedNextApiPost.mockReset();
-  mockedNextApiGet.mockReset();
   mockedNextApiPostFormData.mockReset();
 });
 
@@ -139,9 +136,8 @@ describe('MethodImport', () => {
 
   // mode=method is the only thing separating this from a whole-recipe photo
   // import on the shared /api/recipe-image route.
-  it('uploads a photo as a method-only import and applies what the job returns', async () => {
-    mockedNextApiPostFormData.mockResolvedValue({ jobId: 'job-1' });
-    mockedNextApiGet.mockResolvedValue({ status: 'completed', result: { method: '1. From the book' } });
+  it('uploads a photo as a method-only import and applies what comes back', async () => {
+    mockedNextApiPostFormData.mockResolvedValue({ method: '1. From the book' });
     const { onMethod, fileInput } = renderImport();
 
     await userEvent.click(screen.getByText('From a photo'));
@@ -154,9 +150,8 @@ describe('MethodImport', () => {
     expect(formData.get('image')).toBeTruthy();
   });
 
-  it('reports a photo job that fails', async () => {
-    mockedNextApiPostFormData.mockResolvedValue({ jobId: 'job-1' });
-    mockedNextApiGet.mockResolvedValue({ status: 'failed', error: 'The photo was too blurry to read.' });
+  it('reports a photo that cannot be read', async () => {
+    mockedNextApiPostFormData.mockRejectedValue(new Error('The photo was too blurry to read.'));
     const { onMethod, fileInput } = renderImport();
 
     await userEvent.click(screen.getByText('From a photo'));

@@ -107,7 +107,8 @@ func auth0BaseURL() string {
 // exactly this reason.
 func EraseSendGridRecipient(ctx context.Context, email string) (called bool, err error) {
 	key := os.Getenv("SENDGRID_API_KEY")
-	if key == "" {
+	// A User with no address was never mailed, so there is nothing to erase.
+	if key == "" || email == "" {
 		return false, nil
 	}
 

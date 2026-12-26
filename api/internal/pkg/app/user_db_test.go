@@ -81,6 +81,83 @@ func TestAcceptingAnInviteMovesThePersonToTheAccount(t *testing.T) {
 	}
 }
 
+// Leaving an Account by accepting an invite elsewhere keeps the membership row,
+// disabled, so the way back finds it still there.
+func TestBeingInvitedBackToAnAccountYouLeft(t *testing.T) {
+	api := newTestAPI(t)
+	mover := dbtest.AddPerson(t, api.db, "mover")
+	friend := dbtest.AddPerson(t, api.db, "friend")
+
+	for _, step := range []struct {
+		inviter dbtest.Person
+		account int
+	}{
+		{friend, friend.AccountID},
+		{dbtest.Person{UserID: dbtest.SeedUserID, Email: "dev@localhost"}, dbtest.SeedAccountID},
+		{friend, friend.AccountID},
+	} {
+		api.signIn(t, step.inviter.UserID, step.inviter.Email)
+		mustRequest[struct{}](t, api, http.MethodPost, "/invite", map[string]string{"email": mover.Email})
+		token := dbtest.Value[string](t, api.db, "SELECT token FROM invite")
+
+		api.signIn(t, mover.UserID, mover.Email)
+		mustRequest[struct{}](t, api, http.MethodPost, "/invite/accept", map[string]string{"token": token})
+		if account := mustRequest[common.Account](t, api, http.MethodGet, "/account", nil); account.ID != step.account {
+			t.Fatalf("in account %d, want %d", account.ID, step.account)
+		}
+	}
+	if n := dbtest.Value[int](t, api.db, "SELECT COUNT(*) FROM account_user WHERE user_id = ? AND enabled", mover.UserID); n != 1 {
+		t.Errorf("%d active memberships, want 1", n)
+	}
+}
+
+func TestAcceptingAnInviteToYourOwnAccountChangesNothing(t *testing.T) {
+	api := newTestAPI(t)
+	mustRequest[struct{}](t, api, http.MethodPost, "/invite", map[string]string{"email": "dev@localhost"})
+	token := dbtest.Value[string](t, api.db, "SELECT token FROM invite")
+
+	mustRequest[struct{}](t, api, http.MethodPost, "/invite/accept", map[string]string{"token": token})
+
+	if account := mustRequest[common.Account](t, api, http.MethodGet, "/account", nil); account.ID != dbtest.SeedAccountID {
+		t.Errorf("in account %d, want %d", account.ID, dbtest.SeedAccountID)
+	}
+	if invites := mustRequest[[]common.Invite](t, api, http.MethodGet, "/invites", nil); len(invites) != 0 {
+		t.Errorf("the invite is still outstanding: %v", invites)
+	}
+}
+
+func TestAPersonWithNoEmailCanUseTheApp(t *testing.T) {
+	api := newTestAPI(t)
+	person := dbtest.AddPerson(t, api.db, "no-email")
+	dbtest.Exec(t, api.db, "UPDATE user SET email = NULL WHERE id = ?", person.UserID)
+	api.signIn(t, person.UserID, person.Email)
+
+	for _, method := range []string{http.MethodPost, http.MethodGet} {
+		var body any
+		if method == http.MethodPost {
+			body = map[string]string{"name": "Nobody"}
+		}
+		if user := mustRequest[common.User](t, api, method, "/user", body); user.ID != person.UserID || user.Email != "" {
+			t.Errorf("%s /user = %+v", method, user)
+		}
+	}
+}
+
+func TestNobodyCanBeAddedToAnAccountWithoutAnInvite(t *testing.T) {
+	api := newTestAPI(t)
+	members := func() int {
+		return dbtest.Value[int](t, api.db, "SELECT COUNT(*) FROM account_user WHERE account_id = ?", dbtest.SeedAccountID)
+	}
+	before := members()
+
+	if rec := api.request(t, http.MethodPost, "/account/add", map[string]string{"email": "a@example.com"}); rec.Code < 400 {
+		t.Errorf("POST /account/add = %d", rec.Code)
+	}
+	if after := members(); after != before {
+		t.Errorf("the account has %d members, want %d", after, before)
+	}
+}
+
 func TestDeletingAnAccountLocksThePersonOut(t *testing.T) {
 	api := newTestAPI(t)
 	person := dbtest.AddPerson(t, api.db, "leaver")

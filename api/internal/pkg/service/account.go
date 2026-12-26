@@ -146,6 +146,9 @@ func GetAccount(ctx context.Context, db *sql.DB, caller *common.Caller) (a *comm
 		}
 		users = append(users, user)
 	}
+	if err := results.Err(); err != nil {
+		return nil, fmt.Errorf("reading the account's users: %w", err)
+	}
 	account := &common.Account{
 		ID:    accountID,
 		Users: users,
@@ -153,31 +156,14 @@ func GetAccount(ctx context.Context, db *sql.DB, caller *common.Caller) (a *comm
 	return account, nil
 }
 
-func AddUserToAccount(ctx context.Context, db *sql.DB, accountID int, user common.User) error {
-	// TODO: if the user doesn't exist in our user table we need to add them first
-	// Exec, not Query: these are writes, and Query returns an *sql.Rows that
-	// nothing closed - holding the connection until the garbage collector got
-	// to it. The first one's error was also being discarded entirely.
-	// This is the second path that can create a `user` row, and it writes no
-	// timezone. Combined with AddUser's insert-only rule - the zone is written
-	// on INSERT and never on UPDATE - a row born here can never acquire one:
-	// the next POST /user finds an existing row and takes the UPDATE branch,
-	// which does not touch the column. Such a user falls back to Europe/London
-	// for the onboarding sequence, which is the designed behaviour for an
-	// unknown zone rather than a failure.
-	//
-	// Not live today: both callers resolve an existing user first, so this
-	// INSERT is effectively a no-op guard. Recorded because "captured at
-	// signup" is only true while AddUser remains the only path that really
-	// creates users, and that is not enforced anywhere.
-	userQuery := `INSERT INTO user (id, name) VALUES (?,?) ON DUPLICATE KEY UPDATE id=id;`
-	if _, err := db.ExecContext(ctx, userQuery, user.ID, user.Name); err != nil {
-		return fmt.Errorf("adding user: %w", err)
-	}
-
-	accountQuery := `INSERT INTO account_user (user_id, account_id) VALUES (?,?);`
-	_, err := db.ExecContext(ctx, accountQuery, user.ID, accountID)
-	if err != nil {
+// AddUserToAccount makes an existing User a member of an Account.
+//
+// Turns a disabled membership back on rather than inserting a second one:
+// leaving an Account by accepting an invite elsewhere keeps the row, so being
+// invited back finds it still there.
+func AddUserToAccount(ctx context.Context, db execer, accountID int, userID string) error {
+	query := `INSERT INTO account_user (user_id, account_id) VALUES (?, ?) ON DUPLICATE KEY UPDATE enabled = true;`
+	if _, err := db.ExecContext(ctx, query, userID, accountID); err != nil {
 		return fmt.Errorf("adding user to account: %w", err)
 	}
 	return nil

@@ -861,31 +861,6 @@ paths:
       summary: Get the current user's account
       tags:
         - Account
-  /account/add:
-    post:
-      operationId: add-user-to-account
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/User"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Account"
-          description: OK
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
-      summary: Add a user to the current account
-      tags:
-        - Account
   /account/remove:
     delete:
       operationId: remove-user-from-account

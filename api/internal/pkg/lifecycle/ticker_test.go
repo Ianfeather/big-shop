@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"recipes/internal/pkg/service/email"
@@ -267,4 +268,39 @@ func TestEnabled(t *testing.T) {
 			}
 		}
 	})
+}
+
+// stuckSender never answers the first send, as an unresponsive SendGrid would.
+type stuckSender struct{ fakeSender }
+
+func (s *stuckSender) SendLifecycle(ctx context.Context, to email.Recipient, subject, template string, data any) (bool, error) {
+	_, _ = s.fakeSender.SendLifecycle(ctx, to, subject, template, data)
+	if len(s.sent) == 1 {
+		// The hour stands in for forever: without it a send that had no limit
+		// would hang the test rather than fail it.
+		select {
+		case <-ctx.Done():
+			return false, ctx.Err()
+		case <-time.After(time.Hour):
+			return false, errors.New("gave up after an hour")
+		}
+	}
+	return true, nil
+}
+
+func TestASendThatNeverAnswersDoesNotHoldUpTheRest(t *testing.T) {
+	now := tickTime(t)
+	st := &fakeStore{load: []Candidate{londonCandidate(t, "u1"), londonCandidate(t, "u2")}}
+
+	synctest.Test(t, func(t *testing.T) {
+		started := time.Now()
+		run(context.Background(), st, &stuckSender{}, now)
+		if took := time.Since(started); took != sendTimeout {
+			t.Errorf("the tick took %s, want %s", took, sendTimeout)
+		}
+	})
+
+	if len(st.recorded) != 1 || st.recorded[0].userID != "u2" {
+		t.Errorf("recorded %+v, want only u2", st.recorded)
+	}
 }

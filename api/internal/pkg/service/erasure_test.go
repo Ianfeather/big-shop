@@ -39,6 +39,18 @@ func TestEraseSendGridRecipient(t *testing.T) {
 		}
 	})
 
+	t.Run("no address is a clean skip too", func(t *testing.T) {
+		clearAuth0Env(t)
+		t.Setenv("SENDGRID_API_KEY", "SG.a-key")
+		previous := sendGridBaseURL
+		sendGridBaseURL = "http://127.0.0.1:0"
+		t.Cleanup(func() { sendGridBaseURL = previous })
+
+		if called, err := EraseSendGridRecipient(context.Background(), ""); err != nil || called {
+			t.Errorf("EraseSendGridRecipient(\"\") = %v, %v; want false, nil", called, err)
+		}
+	})
+
 	t.Run("sends a DELETE naming the address, with the key", func(t *testing.T) {
 		clearAuth0Env(t)
 		t.Setenv("SENDGRID_API_KEY", "SG.a-key")

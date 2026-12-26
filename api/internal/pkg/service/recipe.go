@@ -12,8 +12,7 @@ import (
 	"fmt"
 )
 
-// execer is the minimal interface insertIngredients, insertUnits, insertParts, and
-// insertTags need - satisfied by both *sql.DB and *sql.Tx, so AddRecipe/EditRecipe can pass
+// execer is the minimal interface insertParts and insertTags need - satisfied by both *sql.DB and *sql.Tx, so AddRecipe/EditRecipe can pass
 // either a bare connection or an in-flight transaction through the same call sites.
 type execer interface {
 	ExecContext(ctx context.Context, query string, args ...interface{}) (sql.Result, error)
@@ -402,18 +401,12 @@ func AddRecipe(ctx context.Context, recipe common.Recipe, caller *common.Caller,
 		return 0, err
 	}
 
-	tx, err := db.BeginTx(ctx, nil)
+	var id int
+	err = inTx(ctx, db, func(tx *sql.Tx) (err error) {
+		id, err = insertRecipeTx(ctx, tx, recipe, accountID, featured, nil)
+		return err
+	})
 	if err != nil {
-		return 0, err
-	}
-	defer tx.Rollback()
-
-	id, err := insertRecipeTx(ctx, tx, recipe, accountID, featured, nil)
-	if err != nil {
-		return 0, err
-	}
-
-	if err = tx.Commit(); err != nil {
 		return 0, err
 	}
 	return id, nil
@@ -437,7 +430,12 @@ const defaultServes = 2
 // that committed without its provenance would be invisible to the
 // already-taken check, so the next click on the same email link would silently
 // make a second one - the exact duplicate the column exists to prevent.
-func insertRecipeTx(ctx context.Context, tx execer, recipe common.Recipe, accountID int, featured bool, featuredFrom *int) (int, error) {
+func insertRecipeTx(ctx context.Context, tx catalogDB, recipe common.Recipe, accountID int, featured bool, featuredFrom *int) (int, error) {
+	// First, because it is what another save can interrupt.
+	if err := addToCatalog(ctx, recipe.Ingredients, tx); err != nil {
+		return 0, err
+	}
+
 	query := "INSERT INTO recipe (name, slug, remote_url, notes, method, account_id, featured, featured_from, serves) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);"
 	serves := recipe.Serves
 	if serves == 0 {
@@ -454,13 +452,6 @@ func insertRecipeTx(ctx context.Context, tx execer, recipe common.Recipe, accoun
 	}
 	recipe.ID = int(id)
 
-	if err = insertIngredients(ctx, recipe, tx); err != nil {
-		return 0, err
-	}
-	if err = insertUnits(ctx, recipe, tx); err != nil {
-		return 0, err
-	}
-	classifyNewIngredients(ctx, recipe, tx)
 	if err = insertParts(ctx, recipe, tx); err != nil {
 		return 0, err
 	}
@@ -506,25 +497,21 @@ func EditRecipe(ctx context.Context, recipe common.Recipe, caller *common.Caller
 		return err
 	}
 
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("starting transaction: %w", err)
-	}
-	defer tx.Rollback()
+	return inTx(ctx, db, func(tx *sql.Tx) error {
+		return updateRecipeTx(ctx, tx, recipe, accountID, featured)
+	})
+}
 
+// updateRecipeTx is EditRecipe's writes, in a transaction the caller owns.
+func updateRecipeTx(ctx context.Context, tx catalogDB, recipe common.Recipe, accountID int, featured bool) error {
 	updateQuery := "UPDATE recipe SET name=?, remote_url=?, notes=?, method=?, featured=?, serves=COALESCE(NULLIF(?, 0), serves) WHERE id=? AND account_id=?"
 	if _, err := tx.ExecContext(ctx, updateQuery, recipe.Name, recipe.RemoteURL, recipe.Notes, recipe.Method, featured, recipe.Serves, recipe.ID, accountID); err != nil {
 		return fmt.Errorf("updating recipe %d: %w", recipe.ID, err)
 	}
 
-	if err := insertIngredients(ctx, recipe, tx); err != nil {
-		return fmt.Errorf("inserting ingredients: %w", err)
+	if err := addToCatalog(ctx, recipe.Ingredients, tx); err != nil {
+		return fmt.Errorf("adding to the catalog: %w", err)
 	}
-
-	if err := insertUnits(ctx, recipe, tx); err != nil {
-		return fmt.Errorf("inserting units: %w", err)
-	}
-	classifyNewIngredients(ctx, recipe, tx)
 
 	// Delete the existing relationships between recipe & ingredients
 	if _, err := tx.ExecContext(ctx, "DELETE FROM part WHERE recipe_id=?", recipe.ID); err != nil {
@@ -535,10 +522,16 @@ func EditRecipe(ctx context.Context, recipe common.Recipe, caller *common.Caller
 		return fmt.Errorf("inserting ingredient links: %w", err)
 	}
 
-	if err = insertTags(ctx, recipe, tx); err != nil {
+	// Here rather than in insertTags, because a new Recipe has none to clear, and
+	// MySQL locks the gap where they would be: two new tagged Recipes each held it
+	// and waited for the other.
+	if _, err := tx.ExecContext(ctx, "DELETE FROM recipe_tag WHERE recipe_id = ?;", recipe.ID); err != nil {
+		return fmt.Errorf("clearing recipe %d's tags: %w", recipe.ID, err)
+	}
+	if err := insertTags(ctx, recipe, tx); err != nil {
 		return fmt.Errorf("inserting tags: %w", err)
 	}
-	return tx.Commit()
+	return nil
 }
 
 // scope is a WHERE fragment and the arguments that fill it, carried together
@@ -571,7 +564,7 @@ func (s scope) withAccountID(accountID int) scope {
 //
 // **The caller must pass a transaction.** The parameter is `execer` rather than
 // `*sql.Tx` so that the tests can drive it without a database, matching what
-// insertIngredients/insertParts/insertTags in this file already do - but that
+// insertParts/insertTags in this file already do - but that
 // widening means *sql.DB satisfies it too, and a caller passing one gets five
 // unatomic statements and the half-deleted Recipe this function exists to
 // prevent. The type cannot enforce it; this comment is the enforcement.
@@ -700,78 +693,138 @@ func DeleteRecipe(ctx context.Context, recipe common.Recipe, caller *common.Call
 		return fmt.Errorf("resolving account: %w", err)
 	}
 
-	var id string
-	// Checking to see if this recipe exists for this user. A precondition, run
-	// before opening a transaction - the same shape EditRecipe uses and states
-	// in its own comment, so the two siblings agree: there is nothing to roll
-	// back if the answer is "not yours", and it keeps the transaction's life as
-	// short as the writes themselves.
-	if err := db.QueryRowContext(ctx, "SELECT id FROM recipe WHERE id=? AND account_id = ?;", recipe.ID, accountID).Scan(&id); err == sql.ErrNoRows {
-		// Returned unwrapped: it is a sentinel, and its identity is the whole
-		// message. Wrapping it would add "no results:" to an error that already
-		// says exactly that, and break any caller comparing against it.
-		return err
-	} else if err != nil {
-		return err
-	}
-
 	// One transaction, which this has always needed and never had: the cascade
 	// is five statements, and a failure part-way through used to leave a Recipe
 	// stripped of its parts, tags and list items but still present - readable,
 	// and empty.
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("starting transaction: %w", err)
-	}
-	defer tx.Rollback()
+	return inTx(ctx, db, func(tx *sql.Tx) error {
+		// Whether it exists and is theirs. FOR UPDATE because an edit locks the
+		// Recipe before its lines, and the cascade reaches it last: each used to
+		// hold what the other wanted.
+		//
+		// sql.ErrNoRows is returned unwrapped: it is a sentinel, and its identity
+		// is the whole message.
+		var id int
+		if err := tx.QueryRowContext(ctx,
+			"SELECT id FROM recipe WHERE id = ? AND account_id = ? FOR UPDATE;", recipe.ID, accountID).Scan(&id); err != nil {
+			return err
+		}
 
-	// Unwrapped deliberately: deleteRecipeData names the failing table in its
-	// own error, and wrapping again would only prefix a second "deleting…".
-	if err := deleteRecipeData(ctx, tx, accountID, []int{recipe.ID}); err != nil {
+		// Unwrapped deliberately: deleteRecipeData names the failing table in its
+		// own error, and wrapping again would only prefix a second "deleting…".
+		return deleteRecipeData(ctx, tx, accountID, []int{recipe.ID})
+	})
+}
+
+// catalogDB is what adding to the Global Catalog needs: a transaction, or the pool.
+type catalogDB interface {
+	execer
+	QueryContext(ctx context.Context, query string, args ...interface{}) (*sql.Rows, error)
+}
+
+// errCatalogMoved means another request created an Ingredient or Unit after this
+// transaction began. The transaction can't see that row, so looking up its id
+// finds nothing. A new transaction can: see isConflict.
+var errCatalogMoved = errors.New("another request added to the catalog at the same moment")
+
+// addToCatalog creates the Ingredients and Units these lines use and the Global
+// Catalog lacks, and records what was proposed for the new Ingredients.
+//
+// A blank Unit is one too ("no unit, just a count"). Without its row, the
+// Ingredient Line's unit_id would have nothing to point at.
+func addToCatalog(ctx context.Context, lines []common.Ingredient, db catalogDB) error {
+	ingredients := make([]string, len(lines))
+	units := make([]string, len(lines))
+	for i, line := range lines {
+		ingredients[i], units[i] = line.Name, line.Unit
+	}
+	if err := addNames(ctx, "ingredient", ingredients, db); err != nil {
 		return err
 	}
-
-	return tx.Commit()
+	if err := addNames(ctx, "unit", units, db); err != nil {
+		return err
+	}
+	classifyNewIngredients(ctx, common.Recipe{Ingredients: lines}, db)
+	return nil
 }
 
-func insertIngredients(ctx context.Context, recipe common.Recipe, db execer) error {
-	if len(recipe.Ingredients) == 0 {
+// addNames adds to table, which is `ingredient` or `unit`, the names it lacks.
+//
+// It asks first, rather than upserting every name, because an upsert locks the
+// rows already there, and every Account's saves need the same few Units.
+func addNames(ctx context.Context, table string, names []string, db catalogDB) error {
+	names = uniqueNames(names)
+	if len(names) == 0 {
 		return nil
 	}
-	placeholders := []string{}
-	placeholderValues := []interface{}{}
-	for _, ingredient := range recipe.Ingredients {
-		placeholders = append(placeholders, "(?)")
-		placeholderValues = append(placeholderValues, ingredient.Name)
+	known, err := knownNames(ctx, table, names, db)
+	if err != nil {
+		return fmt.Errorf("finding the %ss: %w", table, err)
 	}
-	query := fmt.Sprintf("INSERT INTO ingredient (name) VALUES %s ON DUPLICATE KEY UPDATE id=id;", strings.Join(placeholders, ","))
+	names = slices.DeleteFunc(names, func(name string) bool { return known[name] })
+	if len(names) == 0 {
+		return nil
+	}
 
-	if _, err := db.ExecContext(ctx, query, placeholderValues...); err != nil {
-		return fmt.Errorf("insert ingredients: %w", err)
+	// The no-op update is for a name another request adds before this statement
+	// gets there. It affects no row, which is how that is noticed.
+	result, err := db.ExecContext(ctx, fmt.Sprintf("INSERT INTO %s (name) VALUES %s ON DUPLICATE KEY UPDATE id=id;",
+		table, strings.TrimSuffix(strings.Repeat("(?),", len(names)), ",")), anys(names)...)
+	if err != nil {
+		return fmt.Errorf("insert %ss: %w", table, err)
+	}
+	added, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("insert %ss: %w", table, err)
+	}
+	if added < int64(len(names)) {
+		return fmt.Errorf("insert %ss: %w", table, errCatalogMoved)
 	}
 	return nil
 }
 
-// insertUnits upserts every unit referenced by the recipe's ingredients, including a blank
-// ("no unit, just a count") entry where needed, mirroring insertIngredients. Without this, a
-// unit that doesn't already exist (e.g. "bunch") leaves part.unit_id with nothing to reference,
-// which fails the recipe save outright since that column is NOT NULL.
-func insertUnits(ctx context.Context, recipe common.Recipe, db execer) error {
-	if len(recipe.Ingredients) == 0 {
-		return nil
+// knownNames returns which of names, as uniqueNames gives them, are in table.
+func knownNames(ctx context.Context, table string, names []string, db catalogDB) (map[string]bool, error) {
+	rows, err := db.QueryContext(ctx, fmt.Sprintf("SELECT name FROM %s WHERE name IN (%s);",
+		table, strings.TrimSuffix(strings.Repeat("?,", len(names)), ",")), anys(names)...)
+	if err != nil {
+		return nil, err
 	}
-	placeholders := []string{}
-	placeholderValues := []interface{}{}
-	for _, ingredient := range recipe.Ingredients {
-		placeholders = append(placeholders, "(?)")
-		placeholderValues = append(placeholderValues, ingredient.Unit)
-	}
-	query := fmt.Sprintf("INSERT INTO unit (name) VALUES %s ON DUPLICATE KEY UPDATE id=id;", strings.Join(placeholders, ","))
+	defer rows.Close()
 
-	if _, err := db.ExecContext(ctx, query, placeholderValues...); err != nil {
-		return fmt.Errorf("insert units: %w", err)
+	known := make(map[string]bool, len(names))
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		known[catalogKey(name)] = true
 	}
-	return nil
+	return known, rows.Err()
+}
+
+// uniqueNames is each name once, in order. MySQL refuses a statement that adds
+// one new name twice, and a fixed order keeps two requests from each waiting for
+// the other's.
+func uniqueNames(names []string) []string {
+	unique := make([]string, len(names))
+	for i, name := range names {
+		unique[i] = catalogKey(name)
+	}
+	slices.Sort(unique)
+	return slices.Compact(unique)
+}
+
+// catalogKey is a name as the catalog's unique keys compare it (utf8mb4_bin):
+// case counts and trailing spaces do not.
+func catalogKey(name string) string { return strings.TrimRight(name, " ") }
+
+func anys(values []string) []interface{} {
+	args := make([]interface{}, len(values))
+	for i, value := range values {
+		args[i] = value
+	}
+	return args
 }
 
 func insertParts(ctx context.Context, recipe common.Recipe, db execer) error {
@@ -794,12 +847,6 @@ func insertParts(ctx context.Context, recipe common.Recipe, db execer) error {
 }
 
 func insertTags(ctx context.Context, recipe common.Recipe, db execer) error {
-	removeQuery := "DELETE FROM recipe_tag WHERE recipe_id = ?;"
-	_, err := db.ExecContext(ctx, removeQuery, recipe.ID)
-	if err != nil {
-		return fmt.Errorf("remove tags: %w", err)
-	}
-
 	placeholders := []string{}
 	placeholderValues := []interface{}{}
 
@@ -812,7 +859,7 @@ func insertTags(ctx context.Context, recipe common.Recipe, db execer) error {
 		placeholders = append(placeholders, "(?,?)")
 		placeholderValues = append(placeholderValues, recipe.ID, tag)
 	}
-	_, err = db.ExecContext(ctx, fmt.Sprintf(addQuery, strings.Join(placeholders, ",")), placeholderValues...)
+	_, err := db.ExecContext(ctx, fmt.Sprintf(addQuery, strings.Join(placeholders, ",")), placeholderValues...)
 	if err != nil {
 		return fmt.Errorf("add tags: %w", err)
 	}
@@ -842,7 +889,7 @@ func insertTags(ctx context.Context, recipe common.Recipe, db execer) error {
 //
 // The ON DUPLICATE KEY no-op on Unit Sizes is kept as a second line of defence.
 //
-// Must run after insertUnits: a proposed Unit Size can reference a Unit this
+// Must run after the Units are added: a proposed Unit Size can reference a Unit this
 // same save is introducing, and the INSERT ... SELECT below matches nothing if
 // the Unit row doesn't exist yet.
 // Returns nothing, deliberately. The spec is explicit that "a classification
@@ -989,7 +1036,7 @@ func insertUnitSizes(ctx context.Context, db execer, sizes []unitSize) error {
 // unitAliases maps spellings Recipe Import might produce onto the canonical Unit
 // names the catalog uses. Resolves follow-ups.md #23.
 //
-// insertUnits upserts whatever string reaches it, and migration 019 classifies
+// addToCatalog adds whatever string reaches it, and migration 019 classifies
 // exactly six spellings - so an imported "ml" became a *Relative* Unit with no
 // factor, which never combines with "millilitre" on a Shopping List. Silently:
 // an unrecognised Unit is a legitimate state by design, so nothing looks wrong.
@@ -1027,7 +1074,7 @@ func canonicalUnit(name string) string {
 // withCanonicalUnits returns the Recipe with every Ingredient Line's Unit
 // resolved to its canonical spelling.
 //
-// Applied once, before any of the insert steps, rather than inside insertUnits:
+// Applied once, before any of the insert steps, rather than inside addToCatalog:
 // insertParts resolves a Unit by name too, so normalising in one place and not
 // the other would have them disagree and the part insert would find no Unit row.
 func withCanonicalUnits(recipe common.Recipe) common.Recipe {
@@ -1157,16 +1204,13 @@ func CopyFeaturedRecipe(ctx context.Context, slug string, caller *common.Caller,
 		return 0, false, fmt.Errorf("checking for an existing copy: %w", err)
 	}
 
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, false, err
-	}
-	defer tx.Rollback()
-
 	// featured false, and never source.Featured: the taker is not an admin, so a
 	// copy that arrived Featured would be a privilege they have no way to see,
 	// let alone revoke - and every copy of it would go on to publish itself.
-	copyID, err := insertRecipeTx(ctx, tx, *source, accountID, false, &source.ID)
+	err = inTx(ctx, db, func(tx *sql.Tx) (err error) {
+		id, err = insertRecipeTx(ctx, tx, *source, accountID, false, &source.ID)
+		return err
+	})
 	if err != nil {
 		// The check above is not atomic, so two requests arriving together can
 		// both find nothing and both try to insert. uniq_recipe_account_featured_from
@@ -1178,22 +1222,15 @@ func CopyFeaturedRecipe(ctx context.Context, slug string, caller *common.Caller,
 		// once - a phone and a laptop, or a client that retries - so this path
 		// is ordinary rather than exotic.
 		//
-		// Rolled back first, because findCopy asks the pool for a connection and
-		// this transaction is still holding one.
-		tx.Rollback()
+		// inTx has rolled back by now, which matters: findCopy asks the pool for
+		// a connection, and the transaction was holding one.
 		if existingID, lookupErr := findCopy(ctx, db, accountID, source.ID); lookupErr == nil {
 			return existingID, true, nil
 		}
 		return 0, false, err
 	}
 
-	if err = tx.Commit(); err != nil {
-		if existingID, lookupErr := findCopy(ctx, db, accountID, source.ID); lookupErr == nil {
-			return existingID, true, nil
-		}
-		return 0, false, err
-	}
-	return copyID, false, nil
+	return id, false, nil
 }
 
 // findCopy returns the caller's existing copy of a Featured Recipe, or

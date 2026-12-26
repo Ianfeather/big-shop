@@ -34,6 +34,4 @@ Preconditions: the seeded recipes are present.
 
 - The sidebar lists every Recipe as a labelled checkbox, so `getByLabel('Method')`
   can match a Recipe's name. Use `exact: true`.
-- Saving two tagged Recipes at the same moment can fail with a 500, a deadlock in
-  MySQL. Create fixtures one at a time.
 - Similar Recipes need `TYPESAFE_API_KEY`. Without it only name matches appear.

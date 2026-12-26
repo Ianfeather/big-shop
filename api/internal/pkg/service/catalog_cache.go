@@ -124,10 +124,9 @@ func (c *Catalogs) fresh() bool {
 // Invalidate drops the cached catalogs, so the next read reloads them.
 //
 // Called after a Recipe create or edit, which are the only writes to `unit` and
-// `ingredient` this process makes: insertUnits and insertIngredients upsert
-// every Unit and Ingredient a Recipe references, and classifyNewIngredients
-// then writes Base Units, Display Units, pantry flags and Unit Sizes. Delete is
-// deliberately not wired, for the same reason the edge purge is not: it removes
+// `ingredient` this process makes: addToCatalog adds every Unit and Ingredient a
+// Recipe references that they lack, then writes Base Units, Display Units, pantry
+// flags and Unit Sizes. Delete is deliberately not wired, for the same reason the edge purge is not: it removes
 // a Recipe's parts, never a Unit or an Ingredient.
 //
 // Nil-safe, matching Get.

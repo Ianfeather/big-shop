@@ -13,7 +13,7 @@ import (
 // reasoning as tagsCacheControl - global catalog, no account scoping, and the
 // same accepted consequence that `public` makes it readable unauthenticated -
 // but with a far shorter shared TTL, because unlike `tag` this catalog is Open:
-// saving a Recipe upserts every Unit its ingredients reference (insertUnits in
+// saving a Recipe upserts every Unit its ingredients reference (addToCatalog in
 // service/recipe.go), so an import can coin "bunch" at any moment.
 //
 // Five minutes is the *backstop*, not the intended freshness. The intended

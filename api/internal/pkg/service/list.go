@@ -663,24 +663,32 @@ func replaceIngredientItems(ctx context.Context, ids []int, people map[int]int, 
 	// would have it take a second connection while this one is held. Nothing
 	// here writes account_user, so it would still be correct - just needlessly
 	// wide at exactly the moment a connection is scarcest.
-	tx, err := db.BeginTx(ctx, nil)
+	accountID, err := caller.AccountID()
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-
-	if err := RemoveIngredientListItems(ctx, caller, tx); err != nil {
-		return nil, err
-	}
-	if err := addListRecipes(ctx, caller, recipes, tx); err != nil {
-		return nil, err
-	}
-	if len(combinedIngredients) > 0 {
-		if err := AddIngredientListItems(ctx, caller, combinedIngredients, tx); err != nil {
-			return nil, err
+	err = inTx(ctx, db, func(tx *sql.Tx) error {
+		// One at a time for an Account. Two at once on an empty list would each
+		// find nothing to remove, and leave every item there twice.
+		//
+		// The members' rows stand for the Account's own, which every other write
+		// needs through its foreign key. Locking that one here made TiDB stall for
+		// 20 seconds against LogShoppingListEvent.
+		if _, err := tx.ExecContext(ctx, "SELECT 1 FROM account_user WHERE account_id = ? FOR UPDATE;", accountID); err != nil {
+			return fmt.Errorf("locking the shopping list: %w", err)
 		}
-	}
-	return previous, tx.Commit()
+		if err := RemoveIngredientListItems(ctx, caller, tx); err != nil {
+			return err
+		}
+		if err := addListRecipes(ctx, caller, recipes, tx); err != nil {
+			return err
+		}
+		if len(combinedIngredients) > 0 {
+			return AddIngredientListItems(ctx, caller, combinedIngredients, tx)
+		}
+		return nil
+	})
+	return previous, err
 }
 
 // GetShoppingList returns the full shopping list for a user.
@@ -746,17 +754,14 @@ func RemoveAllListItems(ctx context.Context, caller *common.Caller, db *sql.DB) 
 	if err != nil {
 		return fmt.Errorf("delete ingredients: %w", err)
 	}
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("delete ingredients: %w", err)
-	}
-	defer tx.Rollback()
-	for _, table := range []string{"list", "list_recipe"} {
-		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE account_id = ?;", accountID); err != nil {
-			return fmt.Errorf("delete from %s: %w", table, err)
+	return inTx(ctx, db, func(tx *sql.Tx) error {
+		for _, table := range []string{"list", "list_recipe"} {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE account_id = ?;", accountID); err != nil {
+				return fmt.Errorf("delete from %s: %w", table, err)
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 // RemoveIngredientListItems removes all ingredient list items, and the record of

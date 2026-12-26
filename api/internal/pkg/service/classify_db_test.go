@@ -37,11 +37,13 @@ func TestClassificationMatchesOneStatementPerValue(t *testing.T) {
 	changed := 0
 	for n := range recipes {
 		recipe := randomProposals(random, n)
-		if err := insertUnits(ctx, recipe, db); err != nil {
-			t.Fatal(err)
-		}
-		if err := insertIngredients(ctx, recipe, db); err != nil {
-			t.Fatal(err)
+		for _, line := range recipe.Ingredients {
+			if err := addNames(ctx, "unit", []string{line.Unit}, db); err != nil {
+				t.Fatal(err)
+			}
+			if err := addNames(ctx, "ingredient", []string{line.Name}, db); err != nil {
+				t.Fatal(err)
+			}
 		}
 		before := catalogRows(t, db)
 

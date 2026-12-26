@@ -46,7 +46,7 @@ func (s ConsentSource) Valid() bool {
 // RecordConsent appends a decision. It never updates: see the migration.
 //
 // Takes the narrow `execer` rather than *sql.DB - the same interface
-// insertIngredients and friends use - so a test can assert the statement it
+// insertParts and friends use - so a test can assert the statement it
 // issues without a database. That is not a convenience here: "append-only" is
 // the property the whole table exists for, and until this was testable it was
 // guaranteed by nothing but the absence of an UPDATE.

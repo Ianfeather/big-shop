@@ -238,7 +238,7 @@ and the coupling breaks the moment a mutation stops navigating.
 
 | Mutation | Invalidates | Why |
 |----------|-------------|-----|
-| Save Recipe (`components/recipe-form/Form.tsx`) | `['recipes']`, `['units']`, plus `['recipe', id]` when editing | Summary list carries name/tags; a save upserts every Unit its ingredients reference (`insertUnits`), so it can create one the cached list lacks |
+| Save Recipe (`components/recipe-form/Form.tsx`) | `['recipes']`, `['units']`, plus `['recipe', id]` when editing | Summary list carries name/tags; a save upserts every Unit its ingredients reference (`addToCatalog`), so it can create one the cached list lacks |
 | Save a photographed Recipe (`components/photo-drafts/draft-card.tsx`) | `['recipes']`, `['units']` | As above |
 | Add, change or remove an Inventory Item (`hooks/use-inventory.ts`) | nothing refetched for `['inventory']`, which is set from the answer; adding also invalidates `['units']` and `['ingredients']` |
 | Add a photographed Method to a saved Recipe (same file) | `['recipe', id]` | Only the Method changes |

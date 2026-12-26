@@ -348,9 +348,9 @@ func (s *spyPurger) Purge(tag string) {
 	s.tags = append(s.tags, tag)
 }
 
-// A Recipe create or edit runs insertUnits and insertIngredients, either of
-// which can coin a row the cached /units or /ingredients response does not have
-// - so both writes purge both edge caches.
+// A Recipe create or edit runs addToCatalog, which can add a row that the cached
+// /units or /ingredients response does not have, so both writes purge both edge
+// caches.
 //
 // Exercised through purgeCatalogCaches rather than through addRecipe/editRecipe,
 // which cannot be reached without a database. The call sites are covered by

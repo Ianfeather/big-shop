@@ -162,6 +162,40 @@ describe('Form', () => {
     expect(screen.queryByText('egg')).not.toBeInTheDocument();
   });
 
+  it('deletes only the row clicked when two share a name', async () => {
+    await renderForm({
+      initialRecipe: {
+        ...editableRecipe,
+        ingredients: [
+          { name: 'onion', quantity: '1', unit: '' },
+          { name: 'onion', quantity: '50', unit: 'gram' }
+        ]
+      }
+    });
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'trash' })[0]);
+
+    expect(screen.getAllByText('onion')).toHaveLength(1);
+    expect(screen.getByLabelText('Quantity')).toHaveValue('50');
+  });
+
+  // On the edit page initialRecipe is the React Query cache entry itself, so
+  // writing to it shows an unsaved edit on the Recipe page after a cancel.
+  it('leaves the recipe it was given alone while a quantity or unit is edited', async () => {
+    const initialRecipe = {
+      ...editableRecipe,
+      ingredients: [{ name: 'egg', quantity: '2', unit: '' }]
+    };
+    await renderForm({ initialRecipe, mode: 'edit' });
+
+    await userEvent.type(screen.getByLabelText('Quantity'), '5');
+    await userEvent.selectOptions(screen.getByLabelText('Unit'), 'gram');
+
+    expect(screen.getByLabelText('Quantity')).toHaveValue('25');
+    expect(screen.getByLabelText('Unit')).toHaveValue('gram');
+    expect(initialRecipe.ingredients).toEqual([{ name: 'egg', quantity: '2', unit: '' }]);
+  });
+
   it('parses bulk-pasted ingredients and appends them to the list', async () => {
     mockedNextApiPost.mockResolvedValue({ ingredients: [{ name: 'egg', quantity: '2', unit: '' }] });
     await renderForm();

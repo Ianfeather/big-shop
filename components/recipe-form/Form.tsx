@@ -319,11 +319,10 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
   }
 
   function updateIngredient(i: number, key: 'quantity' | 'unit', value: string) {
-    let newIngredients = [...recipe.ingredients];
-    newIngredients[i][key] = value;
+    // A new object, not a write to the old one: that one can be the query cache's.
     setRecipe({
       ...recipe,
-      ingredients: newIngredients
+      ingredients: recipe.ingredients.map((ingredient, idx) => idx === i ? { ...ingredient, [key]: value } : ingredient)
     });
   }
 
@@ -337,11 +336,11 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
     deleteMutation.mutate();
   }
 
-  function deleteIngredient(e: MouseEvent, name: string) {
+  function deleteIngredient(e: MouseEvent, i: number) {
     e.preventDefault();
     setRecipe({
       ...recipe,
-      ingredients: recipe.ingredients.filter(ingredient => ingredient.name !== name)
+      ingredients: recipe.ingredients.filter((_, idx) => idx !== i)
     })
   }
 
@@ -464,7 +463,7 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
 
                         <div className={styles.deleteColumn}>
                           <label className={styles.srOnly}>Delete</label>
-                          <button className={styles.trash} aria-label="trash" id={String(i)} onClick={(e) => deleteIngredient(e, ingredient.name)}>×</button>
+                          <button className={styles.trash} aria-label="trash" id={String(i)} onClick={(e) => deleteIngredient(e, i)}>×</button>
                         </div>
 
                       </div>

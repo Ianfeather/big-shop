@@ -126,6 +126,13 @@ describe('RecipeList', () => {
     expect(screen.getByText("Shepherd's Pie").closest('li')!.className).not.toMatch(/checked/);
   });
 
+  it('tells assistive technology which recipes are selected', async () => {
+    await renderList({ selectedIds: { '3': true } });
+
+    expect(screen.getByRole('checkbox', { name: 'Veggie Curry' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: "Shepherd's Pie" })).not.toBeChecked();
+  });
+
   describe('Similar Recipes', () => {
     it('shows nothing extra when there are none', async () => {
       await renderList();

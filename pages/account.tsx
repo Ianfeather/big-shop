@@ -11,6 +11,7 @@ import Layout, { MainContent } from '@components/layout'
 import Toast from '@components/toast';
 import PageHeading from '@components/page-heading';
 import Button from '@components/button';
+import Message from '@components/message';
 import { useCookieSettings } from '@components/consent-banner';
 import AccountLinkButton from '@components/account-link';
 import { inviteSent } from '../lib/analytics/events';
@@ -30,6 +31,7 @@ const List = () => {
   let [highlightedToken, setHighlightedToken] = useState<string | null>(null);
   let [inviteMessage, setInviteMessage] = useState<string | null>(null);
   let [successMessage, setSuccessMessage] = useState<string | false>(false);
+  let [answerError, setAnswerError] = useState<string | false>(false);
   // Whether the delete confirmation is open. Deliberately a second, explicit
   // step rather than a window.confirm(): the whole point of the panel is the
   // sentence naming which of the two outcomes will happen, and a native dialog
@@ -153,12 +155,17 @@ const List = () => {
       return apiPost('/invite/accept', accessToken, { token });
     },
     onSuccess: () => {
+      setSuccessMessage('Great! You are now part of the same account and have a shared set of recipes.');
       // Accepting moves this user into a different Account entirely
       // (DisableUserAccount then AddUserToAccount, server-side). Every cached
       // query is account-scoped, so all of it now describes the Account they
       // just left - the Recipes above all. Invalidate the lot rather than
       // enumerate keys that would need revisiting every time one is added.
       queryClient.invalidateQueries();
+    },
+    onError: (_error, token) => {
+      restoreInvite(token);
+      setAnswerError('We could not accept that invite. Please try again.');
     }
   });
 
@@ -172,6 +179,10 @@ const List = () => {
     // next mount.
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.invites });
+    },
+    onError: (_error, token) => {
+      restoreInvite(token);
+      setAnswerError('We could not reject that invite. Please try again.');
     }
   });
 
@@ -183,32 +194,43 @@ const List = () => {
       const accessToken = await getAccessTokenSilently();
       return apiPost('/invite', accessToken, { email });
     },
-    // On success only, which matters more here than elsewhere: follow-ups.md #46
-    // records that POST /invite answers 400 whenever the email fails to send,
-    // and SENDGRID_API_KEY is set nowhere - so counting clicks would report a
-    // thriving sharing feature that has never once worked. The email address is
-    // of course not a parameter.
-    onSuccess: () => inviteSent()
+    // Counted on success only, so a click that sent nothing is not an invite.
+    // The email address is of course not a parameter.
+    onSuccess: (_result, email) => {
+      inviteSent();
+      setSuccessMessage(`An invite is on its way to ${email}`);
+      // Unless they have already started typing the next one.
+      setInvitee(current => current === email ? '' : current);
+    }
   });
 
-  // TODO: Error handling
+  // An invite leaves the page as soon as it is answered, and comes back if the
+  // answer did not get through.
+  function dismissInvite(token: string) {
+    setAnswerError(false);
+    setSuccessMessage(false);
+    setDismissedTokens(prev => [...prev, token]);
+  }
+
+  function restoreInvite(token: string) {
+    setDismissedTokens(prev => prev.filter(dismissed => dismissed !== token));
+  }
+
   function handleAccept(token: string) {
     // Next steps:
     // add user menu
+    dismissInvite(token);
     acceptMutation.mutate(token);
-    setDismissedTokens(prev => [...prev, token]);
-    setSuccessMessage('Great! You are now part of the same account and have a shared set of recipes.');
   }
 
   function handleReject(token: string) {
+    dismissInvite(token);
     rejectMutation.mutate(token);
-    setDismissedTokens(prev => [...prev, token]);
   }
 
   function handleInvite() {
+    setSuccessMessage(false);
     inviteMutation.mutate(invitee);
-    setSuccessMessage(`An invite is on its way to ${invitee}`);
-    setInvitee('');
   }
 
   if (deletedOutcome) {
@@ -261,6 +283,7 @@ const List = () => {
                       />
                     ))
                   }
+                  { answerError && <Message status="error" message={answerError} /> }
                 </>
             </div>
           )}
@@ -269,10 +292,13 @@ const List = () => {
             <p>Sharing an account with someone means you will have access to the same recipes and shopping list. </p>
             <div className={styles.inviteForm}>
               <input className={styles.input} type="text" value={invitee} onChange={(e) => setInvitee(e.target.value)} />
-              <Button style="primary" onClick={handleInvite}>Invite</Button>
+              <Button style="primary" onClick={handleInvite} disabled={inviteMutation.isPending}>Invite</Button>
             </div>
             { successMessage && (
               <h3>{successMessage}</h3>
+            )}
+            { inviteMutation.isError && (
+              <Message status="error" message="We could not send that invite. Please try again." />
             )}
           </div>
 

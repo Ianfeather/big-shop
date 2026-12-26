@@ -63,8 +63,11 @@ test.describe('shopping list', () => {
     const soloExtraName = `e2e solo extra ${runId}`;
     await page.goto('/list');
     await page.getByPlaceholder('beer, snacks...').fill(soloExtraName);
+    // The row appears before the request is answered, and a reload would cancel it.
+    const saved = page.waitForResponse((r) => r.url().endsWith('/shopping-list/extra') && r.ok());
     await page.getByRole('button', { name: 'Add' }).click();
     await expect(page.getByRole('checkbox', { name: soloExtraName })).toBeVisible();
+    await saved;
 
     await page.reload();
     await expect(page.getByRole('checkbox', { name: soloExtraName })).toBeVisible();

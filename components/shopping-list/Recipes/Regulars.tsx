@@ -24,7 +24,7 @@ const Regulars = ({ regulars, isOnList, onToggle, onAddAll, onRemove, failed }: 
   if (!regulars.length) return error || null;
 
   return (
-    <section aria-labelledby="regulars-heading">
+    <section aria-labelledby="regulars-heading" className={styles.regularsPanel}>
       <div className={styles.regularsHeader}>
         <SidebarHeading><span id="regulars-heading">Your regulars</span></SidebarHeading>
         <Button text type="button" aria-label={editing ? 'Done editing your regulars' : 'Edit your regulars'} onClick={() => setEditing(!editing)}>

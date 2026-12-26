@@ -1,0 +1,194 @@
+.note {
+  margin: var(--space-1) 0;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.unsure {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  font-size: var(--text-sm);
+}
+
+.photoImport {
+  margin-bottom: var(--space-5);
+}
+
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--rule);
+}
+
+/* The name takes a row of its own until there is room beside it. */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  flex: 1 1 100%;
+}
+
+.nameField {
+  grid-column: 1 / -1;
+}
+
+.fields label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.fields input,
+.fields select {
+  width: 100%;
+  height: 42px;
+  padding: var(--space-2);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--ink);
+}
+
+.fields input:focus,
+.fields select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-focus);
+}
+
+@media (min-width: 800px) {
+  .add .fields {
+    flex: 1;
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  }
+
+  .add .nameField {
+    grid-column: auto;
+  }
+}
+
+.thumbnails {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+
+.thumbnail {
+  max-width: 100%;
+}
+
+.thumbnail img {
+  max-height: 160px;
+}
+
+.thumbnail button[aria-label^='Shrink'] img {
+  max-height: none;
+}
+
+.found {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.places {
+  display: grid;
+  gap: var(--space-5);
+  margin-top: var(--space-4);
+}
+
+@media (min-width: 800px) {
+  .places {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: var(--space-5) var(--space-6);
+  }
+}
+
+.place {
+  margin: 0 0 var(--space-2);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--text-md);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--claret);
+}
+
+.items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+}
+
+.item button {
+  border-color: transparent;
+  color: var(--ink-soft);
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) 0;
+  cursor: pointer;
+}
+
+.itemName {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.itemName::first-letter {
+  text-transform: uppercase;
+}
+
+/* ::first-letter needs a box of its own to work on. */
+span.itemName {
+  display: inline-block;
+}
+
+.amount {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.editing {
+  margin: var(--space-2) 0 var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--paper-deep);
+}
+
+.editing .itemName {
+  margin-bottom: var(--space-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}

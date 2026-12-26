@@ -45,6 +45,17 @@ export interface PhotographedRecipe extends ExtractedRecipe {
   doubts: Doubt[];
 }
 
+// Shared with lib/inventory/extract.ts.
+export const SCHEMA: { properties: { newIngredients: Record<string, unknown> } };
+export const PHOTO_REQUEST: { timeout: number; maxRetries: number };
+export function ingredientNameRules(knownIngredients: string[]): string;
+export function newIngredientRules(knownIngredients: string[]): string;
+export function buildRequestInput(input: ExtractInput, instructions: string): string | import('openai/resources/responses/responses').ResponseInput;
+// Gives each ingredient its catalog name and any metadata proposed for it.
+export function toIngredients<T extends { name: string }>(
+  ingredients: T[], newIngredients: unknown[], knownIngredients: string[]
+): (T & Pick<ExtractedIngredient, 'baseUnit' | 'displayUnit' | 'unitSizes' | 'pantryStaple'>)[];
+
 export interface ExtractedMethod {
   method: string;
 }

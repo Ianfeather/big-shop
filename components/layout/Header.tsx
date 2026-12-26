@@ -37,10 +37,13 @@ export default function Header() {
                   Shopping List
                 </Link>
                 <Link href="/recipes" className={getClassName("/recipes")}>
-                  Your Recipes
+                  <span className={styles.wide}>Your</span>{' '}Recipes
+                </Link>
+                <Link href="/kitchen" className={getClassName("/kitchen")}>
+                  <span className={styles.wide}>Your</span>{' '}Kitchen
                 </Link>
                 <button type="button" aria-haspopup="dialog" onClick={openDave}>
-                  Chat with Dave
+                  <span className={styles.wide}>Chat with</span>{' '}Dave
                 </button>
               </nav>
               <UserMenu />

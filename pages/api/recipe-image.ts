@@ -3,6 +3,7 @@ import fs from 'fs/promises';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import type { PageConfig } from 'next';
 import { extractRecipesFromPhoto, extractMethod } from '../../lib/recipe-import/extract';
+import { extractInventory } from '../../lib/inventory/extract';
 import { imageToInput } from '../../lib/recipe-import/photo';
 import { fetchKnownNames } from '../../lib/recipe-import/known-names';
 import { authenticateAccount } from '../../lib/authenticate';
@@ -82,12 +83,12 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     // Validate the image
     validateImage(imageFile);
 
-    // formidable returns every field as an array. Anything other than 'method'
-    // - including the field being absent, which is every existing caller - is a
-    // whole-recipe import.
+    // formidable returns every field as an array. No mode is a whole-recipe
+    // import.
     const [mode] = fields.mode || [];
     const methodOnly = mode === 'method';
-    source = methodOnly ? 'method-photo' : 'photo';
+    if (methodOnly) source = 'method-photo';
+    if (mode === 'inventory') source = 'inventory-photo';
 
     const imageBuffer = await fs.readFile(imageFile.filepath);
     const input = imageToInput(imageBuffer.toString('base64'));
@@ -103,6 +104,12 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     }
 
     const { knownIngredients, knownUnits } = await fetchKnownNames();
+    if (mode === 'inventory') {
+      const items = await extractInventory({ input, knownIngredients, knownUnits });
+      recordImportOutcome(source, items.length ? 'success' : 'empty');
+      return res.status(200).json({ items });
+    }
+
     const recipes = (await extractRecipesFromPhoto({ input, knownIngredients, knownUnits }))
       .filter(({ name, ingredients, method }) => name || ingredients.length || method);
     recordImportOutcome(source, recipes.length ? 'success' : 'empty');
@@ -160,7 +167,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
     // Generic error
     return res.status(500).json({
-      error: 'Failed to process recipe image',
+      error: 'This photo could not be read',
       details: 'An unexpected error occurred. Please try again.'
     });
   }

@@ -24,6 +24,7 @@ export const queryKeys = {
     ['recipe', id === undefined ? undefined : String(id)] as const,
   tags: ['tags'] as const,
   units: ['units'] as const,
+  regulars: ['regulars'] as const,
   invites: ['invites'] as const,
   user: ['user'] as const,
   account: ['account'] as const

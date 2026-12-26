@@ -4,15 +4,17 @@ import { useMutation } from '@tanstack/react-query';
 import { ChangeEvent, useState, useEffect, useRef } from 'react';
 import Layout, { MainContent, Sidebar } from '@components/layout'
 import RecipeSidebar from '@components/shopping-list/Recipes';
+import Regulars from '@components/shopping-list/Recipes/Regulars';
 import ShoppingList from '@components/shopping-list/ShoppingList';
 import Welcome from '@components/onboarding-welcome';
 import useAuth0 from '@hooks/use-auth';
 import useRecipes from '@hooks/use-recipes';
+import useRegulars from '@hooks/use-regulars';
 import AccountLinkButton from '@components/account-link';
 import Button from '@components/button';
 import { useDave } from '@components/dave-panel';
 import { accountLinkOffer, ownRecipeCount, sampleRecipes, readPendingLink } from '../lib/account-link';
-import { hasListItems } from '../lib/shopping-list';
+import { findExtra, hasListItems } from '../lib/shopping-list';
 import { apiGet, apiPost, apiPatch, apiDelete } from '../lib/api-client';
 import type { ListIngredient } from '../types/models';
 import { shoppingListGenerated } from '../lib/analytics/events';
@@ -133,12 +135,37 @@ const List = () => {
     }
   });
 
+  // In order, so that a quick tick and untick of a Regular Item can't reach the
+  // API the other way round.
+  const extrasScope = { id: 'extra-items' };
+
   const addExtraMutation = useMutation({
+    scope: extrasScope,
     mutationFn: async (vars: { name: string; isBought: boolean }) => {
       const token = await getAccessTokenSilently();
       return apiPost('/shopping-list/extra', token, vars);
     }
   });
+
+  const removeExtraMutation = useMutation({
+    scope: extrasScope,
+    mutationFn: async (name: string) => {
+      const token = await getAccessTokenSilently();
+      return apiPost('/shopping-list/extra/remove', token, { name });
+    },
+    onError: () => getListState()
+  });
+
+  const addRegularsMutation = useMutation({
+    scope: extrasScope,
+    mutationFn: async () => {
+      const token = await getAccessTokenSilently();
+      return apiPost('/shopping-list/regulars', token);
+    },
+    onError: () => getListState()
+  });
+
+  const { regulars, addRegular, removeRegular, regularsFailed } = useRegulars();
 
   const setListState = ({ ingredients, extras, people = {} }: ShoppingListResult) => {
     setShoppingList(ingredients);
@@ -149,17 +176,22 @@ const List = () => {
   // Shows what a recompute answered, unless a later one has been asked for. A
   // failure falls back to reading the list, because the page may already be
   // showing a number of people the server refused.
+  //
+  // A recompute leaves Extra Items alone, so its copy of them is ignored: it was
+  // read before anything the User has added since, and would take that off again.
   async function recompute(request: () => Promise<ShoppingListResult>) {
     const id = ++latestRequestRef.current;
-    const show = (result: ShoppingListResult) => {
-      if (!cancelledRef.current && id === latestRequestRef.current) setListState(result);
-    };
     try {
-      show(await request());
+      const result = await request();
+      if (!cancelledRef.current && id === latestRequestRef.current) {
+        setShoppingList(result.ingredients);
+        setPeople(result.people ?? {});
+      }
     } catch (e) {
       console.error(e);
       try {
-        show(await fetchList());
+        const result = await fetchList();
+        if (!cancelledRef.current && id === latestRequestRef.current) setListState(result);
       } catch (e) {
         console.error(e);
       }
@@ -257,17 +289,36 @@ const List = () => {
     clearMutation.mutate();
   }
 
-  function addExtraItem(extraItem: string) {
-    if (!extraItem) { return; }
+  function showExtras(names: string[]) {
     // An Extra Item is a plain checklist entry with no meaningful amount (see
     // CONTEXT.md's Shopping List Item entry), so it carries no Amounts at all;
     // department/recipe_id remain placeholders, never rendered for an extra.
-    const newList = {
-      ...extras,
-      [extraItem]: { amounts: [], department: '', recipe_id: 0, isBought: false }
-    };
-    setExtras(newList);
+    setExtras(names.reduce((list, name) => findExtra(list, name) ? list : {
+      ...list,
+      [name]: { amounts: [], department: '', recipe_id: 0, isBought: false }
+    }, extras));
+  }
+
+  function addExtraItem(typed: string, regular = false) {
+    const extraItem = typed.trim();
+    if (!extraItem) { return; }
+    if (regular) { addRegular(extraItem); }
+    if (findExtra(extras, extraItem)) { return; }
+    showExtras([extraItem]);
     addExtraMutation.mutate({ name: extraItem, isBought: false });
+  }
+
+  function toggleRegular(name: string) {
+    const onList = findExtra(extras, name);
+    if (!onList) { return addExtraItem(name); }
+    const { [onList]: _removed, ...rest } = extras;
+    setExtras(rest);
+    removeExtraMutation.mutate(onList);
+  }
+
+  function addAllRegulars() {
+    showExtras(regulars.map(({ name }) => name));
+    addRegularsMutation.mutate();
   }
 
   // Both of these load data on mount / on recipe-selection change, and both
@@ -383,7 +434,9 @@ const List = () => {
           />
         </MainContent>
         <Sidebar name="Pick recipes">
-          <RecipeSidebar recipeList={recipeList} addExtraItem={addExtraItem} handleRecipeSelect={handleRecipeSelect} people={people} onPeopleChange={changePeople}/>
+          <RecipeSidebar recipeList={recipeList} addExtraItem={addExtraItem} handleRecipeSelect={handleRecipeSelect} people={people} onPeopleChange={changePeople} regulars={
+            <Regulars regulars={regulars} isOnList={(name) => !!findExtra(extras, name)} onToggle={toggleRegular} onAddAll={addAllRegulars} onRemove={removeRegular} failed={regularsFailed} />
+          }/>
         </Sidebar>
       </Tabs>
     </Layout>

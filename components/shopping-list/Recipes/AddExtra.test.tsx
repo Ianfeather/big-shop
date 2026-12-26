@@ -12,7 +12,7 @@ describe('AddExtra', () => {
     await userEvent.type(input, 'beer');
     await userEvent.click(screen.getByText('Add'));
 
-    expect(onAdd).toHaveBeenCalledWith('beer');
+    expect(onAdd).toHaveBeenCalledWith('beer', false);
     expect(input).toHaveValue('');
   });
 
@@ -23,7 +23,7 @@ describe('AddExtra', () => {
 
     await userEvent.type(input, 'crisps{Enter}');
 
-    expect(onAdd).toHaveBeenCalledWith('crisps');
+    expect(onAdd).toHaveBeenCalledWith('crisps', false);
     expect(input).toHaveValue('');
   });
 
@@ -35,5 +35,15 @@ describe('AddExtra', () => {
     await userEvent.type(input, 'crisps');
 
     expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  it('says when the item is a regular, and stays ticked for the next one', async () => {
+    const onAdd = vi.fn();
+    render(<AddExtra onAdd={onAdd} />);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'I buy this regularly' }));
+
+    await userEvent.type(screen.getByPlaceholderText('beer, snacks...'), 'cereal{Enter}bin bags{Enter}');
+
+    expect(onAdd.mock.calls).toEqual([['cereal', true], ['bin bags', true]]);
   });
 });

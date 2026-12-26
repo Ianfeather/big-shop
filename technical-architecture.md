@@ -131,6 +131,7 @@ Two consequences worth knowing before writing a migration:
 | `ingredient_department` | Ingredient ↔ department join |
 | `list` | Shopping list items (account_id, name, quantity, unit, is_bought, department) |
 | `list_recipe` | The Recipes on each Account's Shopping List and the number of people each is being shopped for. `list` cannot say either: its rows are combined, and name only the first Recipe that contributed |
+| `regular_item` | The non-recipe items each Account buys regularly, by name (see CONTEXT.md's Regular Item). Apart from `list` because clearing the list deletes its rows |
 | `shopping_list_event` | Append-only log of shopping-list changes (only add_recipe and clear_list are written) — how often and how recently each Recipe was used, which Dave plans from |
 | `account` | Shared account aggregate |
 | `account_user` | User ↔ account join (user_id is Auth0 string ID) |
@@ -191,6 +192,7 @@ full audit, the reasoning, and the commands to re-run it are in
 |------|---------|
 | `use-recipes.js` | Fetch all recipes for current user |
 | `use-recipe.js` | Fetch single recipe by ID |
+| `use-regulars.ts` | The Regular Items, and the mutations that add and remove one. Each is answered with all of them, which replaces the cached copy |
 | `use-viewport.js` | Track window width for responsive design |
 | `use-local-storage-flag.ts` | A boolean view preference kept on the device, read through `useSyncExternalStore` so SSR and the first client render agree |
 | `use-synced-flag.ts` | The same, but with the server as source of truth and localStorage as a cache that paints first |
@@ -234,6 +236,7 @@ and the coupling breaks the moment a mutation stops navigating.
 | Save Recipe (`components/recipe-form/Form.tsx`) | `['recipes']`, `['units']`, plus `['recipe', id]` when editing | Summary list carries name/tags; a save upserts every Unit its ingredients reference (`insertUnits`), so it can create one the cached list lacks |
 | Save a photographed Recipe (`components/photo-drafts/draft-card.tsx`) | `['recipes']`, `['units']` | As above |
 | Add a photographed Method to a saved Recipe (same file) | `['recipe', id]` | Only the Method changes |
+| Add or remove a Regular Item (`hooks/use-regulars.ts`) | nothing refetched; `['regulars']` is set from the answer | Every change answers with all of them |
 | Delete Recipe (`Form.tsx`) | `['recipes']`; **removes** `['recipe', id]` | Removed rather than invalidated — refetching a deleted Recipe would 404. Removing is safe with an observer still mounted: it keeps rendering its last value rather than refetching |
 | Accept invite (`pages/account.tsx`) | *everything* (`invalidateQueries()`) | Accepting moves the user into a different Account, so every cached query describes the Account they just left |
 | Reject invite (same file) | `['invites']` | The invite is deleted server-side |

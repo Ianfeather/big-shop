@@ -69,6 +69,13 @@ type Ingredient struct {
 	PantryStaple bool `json:"pantryStaple,omitempty"`
 }
 
+// RegularItem is something an Account buys again and again that is in no Recipe.
+// See CONTEXT.md.
+type RegularItem struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+}
+
 // Tag contains tag fields
 type Tag struct {
 	Name string `json:"name"`

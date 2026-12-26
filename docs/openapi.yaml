@@ -45,6 +45,23 @@ components:
         - id
         - alreadyHad
       type: object
+    AddRegularItemInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - /api/bigshop/schemas/AddRegularItemInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        name:
+          maxLength: 255
+          minLength: 1
+          type: string
+      required:
+        - name
+      type: object
     Amount:
       additionalProperties: false
       properties:
@@ -552,6 +569,18 @@ components:
         - id
         - tags
         - sample
+      type: object
+    RegularItem:
+      additionalProperties: false
+      properties:
+        id:
+          format: int64
+          type: integer
+        name:
+          type: string
+      required:
+        - id
+        - name
       type: object
     RemoveExtraInputBody:
       additionalProperties: false
@@ -1219,6 +1248,89 @@ paths:
       summary: Find Similar Recipes
       tags:
         - Recipes
+  /regulars:
+    get:
+      operationId: get-regular-items
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/RegularItem"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List the non-recipe items the account buys regularly
+      tags:
+        - Regular Items
+    post:
+      description: Does not put it on the shopping list. Saving one that is already there, in any case, changes nothing.
+      operationId: add-regular-item
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddRegularItemInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/RegularItem"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Save an item the account buys regularly
+      tags:
+        - Regular Items
+  /regulars/{id}:
+    delete:
+      description: Leaves it on the shopping list if it is there now.
+      operationId: remove-regular-item
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: int64
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/RegularItem"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Forget an item the account buys regularly
+      tags:
+        - Regular Items
   /shopping-list:
     get:
       operationId: get-shopping-list
@@ -1385,6 +1497,26 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: Set how many people a recipe on the list is for
+      tags:
+        - Shopping List
+  /shopping-list/regulars:
+    post:
+      description: Adds each as an extra item, skipping those already on the list.
+      operationId: add-regular-items-to-list
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimpleResponse"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Put every regular item on the shopping list
       tags:
         - Shopping List
   /tags:

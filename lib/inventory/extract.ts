@@ -41,14 +41,15 @@ const buildInstructions = (knownIngredients: string[], knownUnits: string[]) => 
       in one entry. Ignore everything that is not food or drink, including pet food, medicine,
       cleaning products and crockery. Return an empty array if there is no food in the photo.
     - name: what it is, never the brand: a jar of Hellmann's is "mayonnaise". For a branded product
-      with no plain name of its own, say what kind of thing it is.
+      with no plain name of its own, say what kind of thing it is. Tinned, dried and frozen foods
+      are not the fresh one, so say which it is: a tin of peaches is "tinned peach", not "peach".
     - unsure: true if you are not confident what it is, because it is blurred, partly hidden, in an
       unlabelled container or could be one of several things. Give your best guess as the name.
       Leave out anything you could only guess at blindly. Never add something because a kitchen
       usually has it: only list what is visible.
     - quantity and unit: only what the photo shows, as a decimal number and one of the units below.
         * Loose things you can count: the count, with an empty unit. 3 lemons is "3" and "".
-        * Tins: how many, with the unit "tin".
+        * Tins and cans, drinks included: how many, with the unit "tin", never "can".
         * Other packaging with a weight or volume you can read on it: the total, in grams or
           millilitres. Two 500g packets of pasta are "1000" and "gram".
         * Other packaging: how many of the container, such as "1" and "bottle".

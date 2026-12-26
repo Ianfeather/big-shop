@@ -77,17 +77,18 @@ const NewRecipe = () => {
   // exists for anyone arriving this way" aren't the same claim; this is the
   // first, not the second.
   //
-  // Same shape as pages/account.tsx's ?invite= and pages/recipes/[id]/index.
-  // tsx's ?stored=: gated on router.isReady rather than read in useState's
-  // initializer, since query is still empty on a hard load's first render;
-  // and stripped via router.replace once consumed, so a reload doesn't need
-  // the tab bar's own visible state to disagree with an address bar nobody
-  // asked to keep.
+  // Read from the address bar rather than the router. On a hard load the router
+  // only learns the query once Next.js has fetched its page list, so if that one
+  // request fails, `router.query` stays empty and the link lands on the wrong tab.
+  // Dropping it from the address does need the router, and can be missed.
   useEffect(() => {
-    if (!router.isReady) return;
-    const source = router.query.source;
+    const source = new URLSearchParams(window.location.search).get('source');
     if (source === 'url' || source === 'camera' || source === 'manual') {
       setActiveTab(source); // eslint-disable-line react-hooks/set-state-in-effect
+    }
+  }, []);
+  useEffect(() => {
+    if (router.isReady && router.query.source) {
       router.replace('/recipes/new', undefined, { shallow: true });
     }
   }, [router.isReady]); // eslint-disable-line react-hooks/exhaustive-deps

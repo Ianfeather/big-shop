@@ -1,6 +1,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { API_HOST } from './env';
+import { answerPhotoReads } from './photos';
 
 // Your Kitchen, with the photo's reader stubbed at the Next.js route: there is no
 // model here. Everything from its answer to the database is real.
@@ -68,7 +69,7 @@ test('checking what two photos show before saving it', async ({ page, request })
     [item('Celery', '1', ''), item('e2e salsa', '', ''), item('e2e pesto', '1', 'jar', true)],
     [item('e2e salsa', '1', 'jar'), item('e2e mystery', '', '', true)],
   ];
-  await page.route('**/api/recipe-image', (route) => route.fulfill({ json: { items: answers.shift() } }));
+  await answerPhotoReads(page, () => ({ items: answers.shift() }));
 
   await page.goto('/kitchen');
   await page.locator('input[type=file]').setInputFiles([photo, photo]);

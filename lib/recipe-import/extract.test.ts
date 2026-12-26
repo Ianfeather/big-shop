@@ -6,8 +6,7 @@ vi.mock('../openai-client', () => ({
 }));
 
 import { openai } from '../openai-client';
-import { extractRecipe, extractRecipesFromPhoto } from './extract';
-import { imageToInput } from './photo';
+import { extractRecipe, recipesInPhoto } from './extract';
 import { textToInput } from './paste';
 import { htmlToInput } from './url';
 
@@ -168,42 +167,41 @@ describe('extractRecipe', () => {
   });
 });
 
-describe('extractRecipesFromPhoto', () => {
+describe('recipesInPhoto', () => {
+  const line = (name: string, overrides = {}) => ({ name, legibility: 'clear', readings: [], quantity: '1', unit: '', ...overrides });
   const recipe = (name: string, overrides = {}) => ({
-    name, isVegetarian: true, serves: null, method: '', newIngredients: [], doubts: [],
-    ingredients: [{ name: 'Onions', quantity: '1', unit: '' }, { name: 'chilli', quantity: '1', unit: '' }],
-    ...overrides
+    name, isVegetarian: true, serves: null, method: '', newIngredients: [], ingredients: [line('Onions'), line('chilli')], ...overrides
   });
-  const read = (...recipes: unknown[]) => {
-    respondWith({ recipes });
-    return extractRecipesFromPhoto({ input: imageToInput('abc'), knownIngredients: ['onions'] });
-  };
+  const read = (...recipes: unknown[]) => recipesInPhoto.result({ recipes }, ['onions']);
 
-  it('returns every recipe in the photo, treated as extractRecipe treats one', async () => {
-    const recipes = await read(recipe('Dal'), recipe('Raita', { serves: 4 }));
+  it('returns every recipe in the photo, treated as extractRecipe treats one', () => {
+    const recipes = read(recipe('Dal'), recipe('Raita', { serves: 4 }));
 
     expect(recipes.map(({ name, serves, tags }) => ({ name, serves, tags }))).toEqual([
       { name: 'Dal', serves: undefined, tags: ['Vegetarian'] },
       { name: 'Raita', serves: 4, tags: ['Vegetarian'] }
     ]);
-    expect(recipes[0].ingredients[0].name).toBe('onions');
+    expect(recipes[0].ingredients).toEqual([{ name: 'onions', quantity: '1', unit: '' }, { name: 'chilli', quantity: '1', unit: '' }]);
   });
 
-  it('points each doubt at its ingredient, by position', async () => {
-    const [{ doubts }] = await read(recipe('Dal', { doubts: [{ ingredient: 'chilli', readings: ['1', '7'] }, { ingredient: 'Onions', readings: [] }] }));
+  it('asks about every amount that was not clear, by position', () => {
+    const [{ doubts }] = read(recipe('Dal', { ingredients: [
+      line('Onions', { legibility: 'unclear', readings: [], quantity: '' }),
+      line('salt', { legibility: 'not printed', quantity: '' }),
+      line('chilli', { legibility: 'unclear', readings: ['1', '7', '7'] }),
+      // A guess with no alternative is still a guess.
+      line('garlic', { legibility: 'unclear', quantity: '4' }),
+      line('cumin'),
+    ] }));
 
-    expect(doubts).toEqual([{ ingredient: 1, readings: ['1', '7'] }, { ingredient: 0, readings: [] }]);
+    expect(doubts).toEqual([
+      { ingredient: 0, readings: [] },
+      { ingredient: 2, readings: ['1', '7'] },
+      { ingredient: 3, readings: ['4'] },
+    ]);
   });
 
-  it('drops a doubt with nothing to choose between, or about nothing in the recipe', async () => {
-    const [{ doubts }] = await read(recipe('Dal', { doubts: [{ ingredient: 'chilli', readings: ['1', '1'] }, { ingredient: 'salt', readings: ['1', '2'] }] }));
-
-    expect(doubts).toEqual([]);
-  });
-
-  it('gives a photo one attempt that ends inside the time Netlify allows', async () => {
-    await read(recipe('Dal'));
-
-    expect(create.mock.calls[0][1]).toEqual({ timeout: 50_000, maxRetries: 0 });
+  it('leaves out a recipe with nothing in it', () => {
+    expect(read(recipe('', { ingredients: [] }))).toEqual([]);
   });
 });

@@ -137,13 +137,14 @@ describe('MethodImport', () => {
   // mode=method is the only thing separating this from a whole-recipe photo
   // import on the shared /api/recipe-image route.
   it('uploads a photo as a method-only import and applies what comes back', async () => {
-    mockedNextApiPostFormData.mockResolvedValue({ method: '1. From the book' });
+    mockedNextApiPostFormData.mockResolvedValue({ id: 'resp_1' });
+    mockedNextApiPost.mockResolvedValue({ status: 'done', result: { method: '1. From the book' } });
     const { onMethod, fileInput } = renderImport();
 
     await userEvent.click(screen.getByText('From a photo'));
     await userEvent.upload(fileInput(), photoFile());
 
-    await waitFor(() => expect(onMethod).toHaveBeenCalledWith('1. From the book'));
+    await waitFor(() => expect(onMethod).toHaveBeenCalledWith('1. From the book'), { timeout: 4000 });
 
     const [, formData] = mockedNextApiPostFormData.mock.calls[0];
     expect(formData.get('mode')).toBe('method');

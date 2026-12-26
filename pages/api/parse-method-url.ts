@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { extractMethod } from '../../lib/recipe-import/extract';
 import { htmlToInput } from '../../lib/recipe-import/url';
+import { importDeadline, TOO_SLOW } from '../../lib/recipe-import/deadline';
 import { authenticateAccount } from '../../lib/authenticate';
 import { withTelemetry } from '../../lib/telemetry/api-route';
 import { recordAccount, recordError } from '../../lib/telemetry/span';
@@ -14,11 +15,9 @@ import { recordImportOutcome } from '../../lib/telemetry/metrics';
 // Ingredient/Unit names (it returns prose), keeps a page with no ingredients at
 // all - a method-only page is a perfectly good source here and a hard failure
 // there - and fails on an empty *method* instead.
-//
-// It does authenticate, which /api/parse-recipe-url still does not. Nothing but
-// a token stands between an anonymous request and an OpenAI call on this app's
-// quota, and there is no reason for a new route to inherit that.
 async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const signal = importDeadline();
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
@@ -42,9 +41,9 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   }
 
   try {
-    const page = await fetch(url);
+    const page = await fetch(url, { signal });
     const html = await page.text();
-    const { method } = await extractMethod({ input: htmlToInput(html, page.url) });
+    const { method } = await extractMethod({ input: htmlToInput(html, page.url), signal });
 
     // Same reasoning as follow-ups.md #40: silently handing back an empty
     // string looks like the page had no method, rather than like this app
@@ -62,6 +61,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   } catch (e) {
     recordImportOutcome('method-url', 'error');
     recordError(e);
+    if (signal.aborted) return res.status(504).json({ error: TOO_SLOW });
     res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
   }
 }

@@ -85,7 +85,7 @@ describe('parse-method-url handler', () => {
 
     await handler(mockReq({ method: 'POST', body: { url: 'https://example.com/recipe' } }), res);
 
-    expect(fetch).toHaveBeenCalledWith('https://example.com/recipe');
+    expect(fetch).toHaveBeenCalledWith('https://example.com/recipe', { signal: expect.any(AbortSignal) });
     const [{ input }] = mockedExtractMethod.mock.calls[0];
     expect(input.type).toBe('text');
     expect(input.text).not.toContain('<script>');

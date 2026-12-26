@@ -2,10 +2,7 @@ import formidable, { File as FormidableFile } from 'formidable';
 import fs from 'fs/promises';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import type { PageConfig } from 'next';
-import { extractRecipesFromPhoto, extractMethod } from '../../lib/recipe-import/extract';
-import { extractInventory } from '../../lib/inventory/extract';
-import { imageToInput } from '../../lib/recipe-import/photo';
-import { fetchKnownNames } from '../../lib/recipe-import/known-names';
+import { startReading, type PhotoMode } from '../../lib/recipe-import/read-photo';
 import { authenticateAccount } from '../../lib/authenticate';
 import { withTelemetry } from '../../lib/telemetry/api-route';
 import { recordAccount, recordError } from '../../lib/telemetry/span';
@@ -85,35 +82,17 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
     // formidable returns every field as an array. No mode is a whole-recipe
     // import.
-    const [mode] = fields.mode || [];
-    const methodOnly = mode === 'method';
-    if (methodOnly) source = 'method-photo';
+    const [field] = fields.mode || [];
+    const mode: PhotoMode = field === 'method' || field === 'inventory' ? field : 'recipes';
+    if (mode === 'method') source = 'method-photo';
     if (mode === 'inventory') source = 'inventory-photo';
 
     const imageBuffer = await fs.readFile(imageFile.filepath);
-    const input = imageToInput(imageBuffer.toString('base64'));
     await fs.unlink(imageFile.filepath);
 
-    // Read while the caller waits. This used to answer with a job to poll, kept in
-    // Netlify Blobs, and carry on after the response, which Netlify does not
-    // promise to let finish. One photo fits inside the 60 seconds a request gets.
-    if (methodOnly) {
-      const { method } = await extractMethod({ input });
-      recordImportOutcome(source, method ? 'success' : 'empty');
-      return res.status(200).json({ method });
-    }
-
-    const { knownIngredients, knownUnits } = await fetchKnownNames();
-    if (mode === 'inventory') {
-      const items = await extractInventory({ input, knownIngredients, knownUnits });
-      recordImportOutcome(source, items.length ? 'success' : 'empty');
-      return res.status(200).json({ items });
-    }
-
-    const recipes = (await extractRecipesFromPhoto({ input, knownIngredients, knownUnits }))
-      .filter(({ name, ingredients, method }) => name || ingredients.length || method);
-    recordImportOutcome(source, recipes.length ? 'success' : 'empty');
-    return res.status(200).json({ recipes });
+    // The browser asks /api/recipe-image/result for the answer, which is also where
+    // a read that got this far is counted.
+    return res.status(200).json({ id: await startReading(mode, imageBuffer.toString('base64')) });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 

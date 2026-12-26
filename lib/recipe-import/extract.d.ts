@@ -47,7 +47,6 @@ export interface PhotographedRecipe extends ExtractedRecipe {
 
 // Shared with lib/inventory/extract.ts.
 export const SCHEMA: { properties: { newIngredients: Record<string, unknown> } };
-export const PHOTO_REQUEST: { timeout: number; maxRetries: number };
 export function ingredientNameRules(knownIngredients: string[]): string;
 export function newIngredientRules(knownIngredients: string[]): string;
 export function buildRequestInput(input: ExtractInput, instructions: string): string | import('openai/resources/responses/responses').ResponseInput;
@@ -64,14 +63,19 @@ export function extractRecipe(args: {
   input: ExtractInput;
   knownIngredients?: string[];
   knownUnits?: string[];
+  signal?: AbortSignal;
 }): Promise<ExtractedRecipe>;
 
-export function extractRecipesFromPhoto(args: {
-  input: ExtractInput;
-  knownIngredients?: string[];
-  knownUnits?: string[];
-}): Promise<PhotographedRecipe[]>;
+// One thing a photo can be read for: what the model is asked, and what is made of
+// its answer.
+export interface PhotoReader<Result> {
+  request(known: { knownIngredients: string[]; knownUnits: string[] }): { instructions: string; schema: Record<string, unknown> };
+  result(answer: any, knownIngredients: string[]): Result;
+}
+
+export const recipesInPhoto: PhotoReader<PhotographedRecipe[]>;
+export const methodInPhoto: PhotoReader<string>;
 
 // Method Import (see extract.js). No knownIngredients/knownUnits: it returns
 // prose, so there is no name or unit for a canonical list to reconcile.
-export function extractMethod(args: { input: ExtractInput }): Promise<ExtractedMethod>;
+export function extractMethod(args: { input: ExtractInput; signal?: AbortSignal }): Promise<ExtractedMethod>;

@@ -73,11 +73,15 @@ const List = () => {
   );
 
   // The emailed invite link lands here as /account?invite=<token>. Read it once,
-  // then strip it via router.replace so a reload or a shared link doesn't
+  // then strip it below so a reload or a shared link doesn't
   // re-announce an invitation that has since been dealt with - the same shape
   // pages/recipes/[id]/index.tsx uses for its one-time ?stored= toast.
   //
-  // **Gated on the invites query having resolved, not just on the router.**
+  // Read from the address bar rather than the router, whose query stays empty if
+  // Next.js fails to fetch its page list - the same reason pages/recipes/new.tsx
+  // reads ?source= there.
+  //
+  // **Gated on the invites query having resolved.**
   // Without that, the effect runs while fetchedInvites is still undefined and
   // every arrival from an email is told the invitation no longer exists.
   //
@@ -85,9 +89,9 @@ const List = () => {
   // different Account and disables their existing one; that needs a click on the
   // card below, not a click in a mail client.
   useEffect(() => {
-    if (!router.isReady || !invitesLoaded) return;
-    const token = router.query.invite;
-    if (typeof token !== 'string') return;
+    if (!invitesLoaded) return;
+    const token = new URLSearchParams(window.location.search).get('invite');
+    if (token === null) return;
 
     const match = invites.find(invite => invite.token === token);
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -99,8 +103,12 @@ const List = () => {
       // server has no way to tell us which. One honest message covering all
       // three beats guessing at the likeliest and being wrong.
       : 'That invitation is no longer available \u2014 it may already have been accepted, declined, or expired. Ask whoever invited you to send a new one.');
+  }, [invitesLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    router.replace('/account', undefined, { shallow: true });
+  useEffect(() => {
+    if (router.isReady && invitesLoaded && router.query.invite) {
+      router.replace('/account', undefined, { shallow: true });
+    }
   }, [router.isReady, invitesLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The Account's other members, which is what decides whether deleting this

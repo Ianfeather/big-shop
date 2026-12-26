@@ -422,6 +422,7 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
               <Button
                 style="primary"
                 className={`${parseTextMutation.isPending ? styles.loading : ''}`}
+                disabled={parseTextMutation.isPending}
                 onClick={handleParseIngredients}
               >
                 Parse ingredients

@@ -1,10 +1,4 @@
-import { openai, EXTRACTION_MODEL } from '../openai-client';
-import {
-  buildRequestInput, ingredientNameRules, newIngredientRules, PHOTO_REQUEST, SCHEMA, toIngredients,
-  type ExtractInput,
-} from '../recipe-import/extract';
-import { recordTokenUsage } from '../telemetry/metrics';
-import { llmSpan } from '../telemetry/llm-span';
+import { ingredientNameRules, newIngredientRules, SCHEMA, toIngredients, type PhotoReader } from '../recipe-import/extract';
 import { PLACES, type PhotographedItem } from './items';
 
 const ITEMS_SCHEMA = {
@@ -62,24 +56,14 @@ const buildInstructions = (knownIngredients: string[], knownUnits: string[]) => 
 ${ingredientNameRules(knownIngredients)}${newIngredientRules(knownIngredients)}`;
 
 // The food in one photo of a cupboard, fridge or freezer.
-export async function extractInventory({ input, knownIngredients, knownUnits }: {
-  input: ExtractInput;
-  knownIngredients: string[];
-  knownUnits: string[];
-}): Promise<PhotographedItem[]> {
-  const response = await llmSpan(EXTRACTION_MODEL, 'extract_inventory', async () => {
-    const r = await openai.responses.create({
-      model: EXTRACTION_MODEL,
-      input: buildRequestInput(input, buildInstructions(knownIngredients, knownUnits)),
-      text: { format: { type: 'json_schema', name: 'inventory', schema: ITEMS_SCHEMA, strict: true } },
-    }, PHOTO_REQUEST);
-    recordTokenUsage(EXTRACTION_MODEL, r.usage);
-    return r;
-  });
-
-  const { items, newIngredients }: { items: PhotographedItem[]; newIngredients: unknown[] } = JSON.parse(response.output_text);
-  return toIngredients(items, newIngredients, knownIngredients)
-    .filter(({ name }) => name)
-    // The API refuses a whole batch for one amount it can't read.
-    .map((item) => (Number(item.quantity) > 0 ? item : { ...item, quantity: '', unit: '' }));
-}
+export const foodInPhoto: PhotoReader<PhotographedItem[]> = {
+  request: ({ knownIngredients, knownUnits }) => ({
+    instructions: buildInstructions(knownIngredients, knownUnits),
+    schema: ITEMS_SCHEMA,
+  }),
+  result: ({ items, newIngredients }: { items: PhotographedItem[]; newIngredients: unknown[] }, knownIngredients) =>
+    toIngredients(items, newIngredients, knownIngredients)
+      .filter(({ name }) => name)
+      // The API refuses a whole batch for one amount it can't read.
+      .map((item) => (Number(item.quantity) > 0 ? item : { ...item, quantity: '', unit: '' })),
+};

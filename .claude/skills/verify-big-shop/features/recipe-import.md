@@ -21,8 +21,9 @@ Preconditions: no model key is needed, because the route is answered for it.
 - **Answer the extractor.** `page.route('**/api/parse-recipe-url', r => r.fulfill({ json }))`,
   with the shape of `parsedRecipe` in `e2e/recipe-import.spec.ts`. The other routes
   are `/api/parse-recipe-text`, `/api/recipe-image` and `/api/parse-method-url`.
-  A photo is answered with `{ recipes: [{ ...recipe, doubts: [] }] }`, one request
-  per photo and in no fixed order.
+  A photo takes two: `/api/recipe-image` answers `{ id }`, then
+  `/api/recipe-image/result` answers `{ status: 'done', result: { recipes: [{ ...recipe,
+  doubts: [] }] } }`. `e2e/photos.ts` does both.
 - **Import.** Fill the label `Recipe URL`, click `Fetch`. The form holds the name
   and ingredients.
 - **Photos** become drafts on the page, each with its own `Save recipe`, instead

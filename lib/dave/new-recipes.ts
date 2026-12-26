@@ -1,4 +1,8 @@
 // Finding Recipes on the web for Dave to suggest.
+//
+// OpenAI does the search in the background and the browser asks for the result,
+// because it often takes 20 to 30 seconds and Netlify cuts a request off at 30
+// (measured on the live site; its docs say 60).
 
 import { openai, EXTRACTION_MODEL } from '../openai-client';
 import { recipeName } from '../recipe-import/url';
@@ -10,8 +14,6 @@ import type { RecipeSuggestion } from './types';
 const MAX_SEARCHES = 3;
 const MAX_SUGGESTIONS = 4;
 
-// Netlify stops a function after 60 seconds, and Dave has spent some of it by now.
-const SEARCH_TIMEOUT_MS = 35_000;
 const PAGE_TIMEOUT_MS = 6_000;
 
 const SCHEMA = {
@@ -51,31 +53,43 @@ interface Wanted {
   alreadySuggested: string[];
 }
 
+/** Starts a search, and returns the id to ask `searchResult` for. */
+export async function startSearch({ request, theirRecipes, alreadySuggested }: Wanted): Promise<string> {
+  const { id } = await llmSpan(EXTRACTION_MODEL, 'find_new_recipes', () => openai.responses.create({
+    model: EXTRACTION_MODEL,
+    background: true,
+    instructions: INSTRUCTIONS,
+    input: JSON.stringify({ request, theirRecipes, alreadySuggested }),
+    tools: [{
+      type: 'web_search',
+      search_context_size: 'low',
+      user_location: { type: 'approximate', country: 'GB' }
+    }],
+    // Without this the model can answer from memory, with links that are dead.
+    tool_choice: 'required',
+    // A real parameter that this version of the SDK leaves out of its types.
+    ...{ max_tool_calls: MAX_SEARCHES },
+    reasoning: { effort: 'low' },
+    text: { format: { type: 'json_schema', name: 'recipes', schema: SCHEMA, strict: true } }
+  }));
+  return id;
+}
+
+export type SearchResult =
+  | { status: 'searching' }
+  | { status: 'failed' }
+  // `searches` is how many OpenAI charged for.
+  | { status: 'done'; suggestions: RecipeSuggestion[]; searches: number };
+
 /**
- * Up to four Recipes from the web that suit the household and that URL Import can
- * read, and how many paid searches it took to find them.
+ * How a search is getting on and, once it is done, up to four Recipes that suit
+ * the household and that URL Import can read.
  */
-export async function findNewRecipes({ request, theirRecipes, alreadySuggested }: Wanted): Promise<{ suggestions: RecipeSuggestion[]; searches: number }> {
-  const response = await llmSpan(EXTRACTION_MODEL, 'find_new_recipes', async () => {
-    const r = await openai.responses.create({
-      model: EXTRACTION_MODEL,
-      instructions: INSTRUCTIONS,
-      input: JSON.stringify({ request, theirRecipes, alreadySuggested }),
-      tools: [{
-        type: 'web_search',
-        search_context_size: 'low',
-        user_location: { type: 'approximate', country: 'GB' }
-      }],
-      // Without this the model can answer from memory, with links that are dead.
-      tool_choice: 'required',
-      // A real parameter that this version of the SDK leaves out of its types.
-      ...{ max_tool_calls: MAX_SEARCHES },
-      reasoning: { effort: 'low' },
-      text: { format: { type: 'json_schema', name: 'recipes', schema: SCHEMA, strict: true } }
-    }, { timeout: SEARCH_TIMEOUT_MS, maxRetries: 0 });
-    recordTokenUsage(EXTRACTION_MODEL, r.usage);
-    return r;
-  });
+export async function searchResult(id: string): Promise<SearchResult> {
+  const response = await openai.responses.retrieve(id);
+  if (response.status === 'queued' || response.status === 'in_progress') return { status: 'searching' };
+  recordTokenUsage(EXTRACTION_MODEL, response.usage);
+  if (response.status !== 'completed') return { status: 'failed' };
 
   const { recipes } = JSON.parse(response.output_text) as { recipes: { url: string; why: string }[] };
   const seen = new Set<string>();
@@ -91,6 +105,7 @@ export async function findNewRecipes({ request, theirRecipes, alreadySuggested }
     return name ? [{ name, url: page.href, site: page.hostname.replace(/^www\./, ''), why: why.slice(0, 200) }] : [];
   }));
   return {
+    status: 'done',
     suggestions: checked.flat().slice(0, MAX_SUGGESTIONS),
     searches: response.output.filter(item => item.type === 'web_search_call' && item.action.type === 'search').length
   };

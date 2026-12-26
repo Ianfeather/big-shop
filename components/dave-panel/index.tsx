@@ -5,6 +5,7 @@ import Button from '@components/button';
 import DaveChat, { DaveMessage } from '@components/dave-chat';
 import { chosenOption, type ListStep } from '../../lib/dave/types';
 import { daveTurn } from '../../lib/analytics/events';
+import type { SearchResult } from '../../lib/dave/new-recipes';
 import styles from './index.module.css';
 
 interface DaveContextValue {
@@ -20,6 +21,10 @@ export const useDave = () => useContext(DaveContext);
 
 const GREETING = "Hi! I'm Dave, your personal meal planning assistant. I can plan your week from your own recipes, find something to cook, look for new ideas online, and change your shopping list. Try \"plan five dinners\" or \"we've got onions, add milk\".";
 
+const SEARCH_POLL_MS = 2000;
+// Two minutes. A search usually takes 20 to 30 seconds.
+const MAX_SEARCH_POLLS = 60;
+
 // Mounted once in pages/_app.tsx, above the pages, so the conversation (and an
 // answer still on its way) survives closing the panel and moving between pages.
 export const DaveProvider = ({ children }: { children: ReactNode }) => {
@@ -28,6 +33,7 @@ export const DaveProvider = ({ children }: { children: ReactNode }) => {
   const { getAccessTokenSilently } = useAuth0();
   const [turns, setTurns] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null);
   const [messages, setMessages] = useState<DaveMessage[]>(() => [
     { id: 1, role: 'assistant', content: GREETING, timestamp: new Date() }
   ]);
@@ -89,6 +95,28 @@ export const DaveProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  // What to show for a search of the web that Dave started. It never throws: the
+  // same message can hold a plan, or an Undo, that has to be shown either way.
+  const searchOutcome = async (id: string, note: string): Promise<Pick<DaveMessage, 'content' | 'suggestions'>> => {
+    setProgress('Searching the web. This can take half a minute.');
+    try {
+      for (let poll = 0; poll < MAX_SEARCH_POLLS; poll++) {
+        await new Promise(resolve => setTimeout(resolve, SEARCH_POLL_MS));
+        const result: SearchResult = await post('/api/dave/search', { id });
+        if (result.status === 'searching') continue;
+        if (result.status !== 'done') break;
+        return result.suggestions.length
+          ? { content: note, suggestions: result.suggestions }
+          : { content: "I couldn't find any new recipes that Big Shop can import. Try asking for something a bit different." };
+      }
+    } catch (error) {
+      console.error('Dave web search failed:', error);
+    } finally {
+      setProgress(null);
+    }
+    return { content: "Sorry, my search of the web didn't work. Please try again." };
+  };
+
   const sendMessage = (content: string) => {
     addMessage({ role: 'user', content });
     const conversation = [...messages, { role: 'user', content }]
@@ -108,8 +136,8 @@ export const DaveProvider = ({ children }: { children: ReactNode }) => {
       // the message - #43's example question is "is Dave used more than three
       // months ago", which needs a count and nothing else.
       daveTurn();
-      const { content, plan, suggestions, undo } = data.message;
-      addMessage({ role: 'assistant', content, plan, suggestions, undo });
+      const { content, plan, searchId, undo } = data.message;
+      addMessage({ role: 'assistant', plan, undo, ...(searchId ? await searchOutcome(searchId, content) : { content }) });
     }, "Sorry, I'm having trouble connecting right now. Please try again in a moment.");
   };
 
@@ -184,6 +212,7 @@ export const DaveProvider = ({ children }: { children: ReactNode }) => {
             onUndo={undoChange}
             onLeave={() => dialogRef.current?.close()}
             isLoading={isLoading}
+            progress={progress}
           />
         </div>
       </dialog>

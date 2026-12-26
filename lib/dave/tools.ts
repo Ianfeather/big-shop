@@ -2,7 +2,7 @@
 
 import type OpenAI from 'openai';
 import type { ListIngredient, Recipe, RecipeOverview, RecipeSummary, ShoppingList, SimilarMatch } from '../../types/models';
-import type { ListStep, MealPlan, PlannedMeal, RecipeSuggestion } from './types';
+import type { ListStep, MealPlan, PlannedMeal } from './types';
 import { serverApiHost } from '../api-host';
 import { withTraceHeaders } from '../telemetry/propagate';
 import { toolSpan } from '../telemetry/tool-span';
@@ -47,8 +47,8 @@ export interface ToolResult {
   undo?: ListStep[];
   // Set by propose_plan, for the panel to draw.
   plan?: MealPlan;
-  // Set by find_new_recipes, for the panel to draw.
-  suggestions?: RecipeSuggestion[];
+  // Set by find_new_recipes, for the panel to ask /api/dave/search about.
+  searchId?: string;
   [key: string]: unknown;
 }
 
@@ -343,10 +343,9 @@ async function findNew({ request, alreadySuggested = [] }: { request: string; al
 
   // Loaded when used, because it needs an OpenAI key and /api/dave/apply, which
   // also imports this file, does not.
-  const { findNewRecipes } = await import('./new-recipes');
-  const { suggestions, searches } = await findNewRecipes({ request, theirRecipes, alreadySuggested });
-  if (!suggestions.length) throw new Error('No recipes were found that the app could import');
-  return { success: true, message: 'The user can see these, each with an Import button.', suggestions, searches };
+  const { startSearch } = await import('./new-recipes');
+  const searchId = await startSearch({ request, theirRecipes, alreadySuggested });
+  return { success: true, message: 'The search has started. The user will see what it finds.', searchId };
 }
 
 // ---------------------------------------------------------------------------
@@ -397,7 +396,7 @@ export const availableTools: OpenAI.ChatCompletionTool[] = [
       }
     }, ['note', 'meals']),
   tool('find_new_recipes',
-    'Search the web for recipes the user does not have yet, and show a few as a card with a link and an Import button for each. It already knows what they cook. Use it only when they want something new or from the internet, or say yes to your offer to look online. It is slow and costs money, so call it once per message, with everything they want in one request. Your turn ends once the card is shown.', {
+    'Search the web for recipes the user does not have yet, and show a few as a card with a link and an Import button for each. It already knows what they cook. Use it only when they want something new or from the internet, or say yes to your offer to look online. It is slow and costs money, so call it once per message, with everything they want in one request. Your turn ends once the search starts.', {
       note: { type: 'string', description: 'One short sentence shown above the card. You have not seen the results, so do not name any or say how many. If they mentioned an allergy, tell them to check each recipe.' },
       request: { type: 'string', description: 'What to look for, with every limit they gave, such as "a quick vegetarian curry, no nuts". About the food only, nothing personal.' },
       alreadySuggested: { type: 'array', items: { type: 'string' }, description: 'Names of recipes you have already suggested from the web in this conversation.' }

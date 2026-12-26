@@ -203,21 +203,21 @@ describe('dave chat handler', () => {
 
   const suggestions = [{ name: 'Keralan Fish Curry', url: 'https://food.example/keralan', site: 'food.example', why: 'Like your balti.' }];
 
-  it('ends the turn on recipes from the web, and searches only once for a message', async () => {
+  it('ends the turn once a web search has started, and starts only one for a message', async () => {
     mockCreate.mockResolvedValueOnce(assistantMessage({ tool_calls: [
       { ...call('find_new_recipes', { note: 'Some new curries.', request: 'curry' }), id: 'a' },
       { ...call('find_new_recipes', { note: 'And puddings.', request: 'pudding' }), id: 'b' }
     ] }));
-    mockedExecuteToolCall.mockResolvedValue({ success: true, suggestions });
+    mockedExecuteToolCall.mockResolvedValue({ success: true, searchId: 'resp_1' });
 
     const { message } = await ask([{ role: 'user', content: 'something new?' }]);
 
-    expect(message).toMatchObject({ content: 'Some new curries.', suggestions });
+    expect(message).toMatchObject({ content: 'Some new curries.', searchId: 'resp_1' });
     expect(mockedExecuteToolCall).toHaveBeenCalledTimes(1);
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 
-  it('lets Dave explain when a web search finds nothing', async () => {
+  it('lets Dave explain when a web search cannot be started', async () => {
     mockCreate
       .mockResolvedValueOnce(assistantMessage({ tool_calls: [call('find_new_recipes', { note: 'Here.', request: 'curry' })] }))
       .mockResolvedValueOnce(assistantMessage({ content: 'I could not find any.' }));
@@ -226,7 +226,7 @@ describe('dave chat handler', () => {
     const { message } = await ask([{ role: 'user', content: 'something new?' }]);
 
     expect(message.content).toBe('I could not find any.');
-    expect(message).not.toHaveProperty('suggestions');
+    expect(message).not.toHaveProperty('searchId');
   });
 
   it('shows the model which recipes it suggested earlier', async () => {

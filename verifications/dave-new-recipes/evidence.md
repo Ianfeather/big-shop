@@ -14,6 +14,28 @@ because the model needs a key. The recipes and sites shown are invented.
 
 `e2e/dave.spec.ts` also imports a second suggestion while the form is already open.
 
+## With the real model
+
+Sent to the chat route on PR 250's deploy preview, as the live test account.
+
+| Asked | Result |
+| --- | --- |
+| "I'm bored of our curries. Find me some new ones" | Four curries from four sites, 24s, 2 searches |
+| Then "None of those. Show me some others" | Two different curries, 22s, 2 searches |
+| A new quick vegetarian dinner, with a nut allergy | One recipe, and told to check it and its labels, 28s, 3 searches |
+| New vegetarian weeknight dinners | Four, 30s, 3 searches |
+| A pudding they had not made | Four, 20s, 2 searches |
+| "Find me a curry" | Four of their own, no web search |
+| "Do we have a goulash recipe?" | Said no, and offered to look online |
+| "Add the second one to my shopping list" | Named the right one and said to import it first |
+
+The four curries first suggested were all sent to the preview's import route, and
+all four came back with a name, ingredients and a method (14 to 24s each, run at
+the same time).
+
 ## Not verified
 
-- The real model and real searches: see the PR for what was tried on its preview.
+- Tapping Import on a real suggestion while signed in: numbered previews do not
+  allow signing in, so the two halves were checked separately.
+- Whether every suggestion suits a real household. The test account's recipes are
+  invented, and each case was tried once.

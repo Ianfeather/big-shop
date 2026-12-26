@@ -1,22 +1,40 @@
+/* One control with a choice of segments, sharing its width between them on a phone. */
 .tabs {
   display: flex;
-  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--paper-deep);
 }
 
-/* --source-tab-background is for a caller whose own background is the default
-   tint, which would hide an unselected tab. */
 .tab {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 6px clamp(4px, 2vw, 18px);
   border: none;
-  background-color: var(--source-tab-background, var(--color-primary-soft));
-  padding: 8px 16px;
-  border-radius: var(--radius-lg);
-  font-size: var(--text-sm);
-  font-weight: bold;
-  color: var(--color-primary);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-soft);
+  font-size: clamp(13px, 3.4vw, var(--text-sm));
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
 
-.active {
-  background-color: var(--color-primary);
-  color: #fff;
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--spot);
+  outline-offset: 2px;
+}
+
+.active,
+.active:hover {
+  background: var(--card);
+  box-shadow: 0 1px 3px rgb(36 29 38 / 16%);
+  color: var(--spot);
 }

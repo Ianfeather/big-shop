@@ -3,17 +3,19 @@
    below are written that way round - `:not(.outline)` carries the fill - so
    the default needs no class of its own to opt into. */
 .button {
-  padding: 8px 14px;
+  min-height: var(--control-height);
+  padding: 8px 16px;
   font-size: var(--text-base);
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   text-decoration: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   align-items: center;
+  justify-content: center;
   color: var(--ink);
   background: transparent;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--field-border);
   transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
@@ -33,38 +35,35 @@
   cursor: not-allowed;
 }
 
-/* Primary: the one forward action on a screen - Save, Next, Invite, Accept,
-   Log in. Outlined in the brand colour, filling on hover. */
+/* Primary: a forward action - Save, Next, Invite, Accept, Log in. */
 .button.primary {
-  border-color: var(--color-primary);
+  border-color: var(--color-primary-border);
   color: var(--spot);
 }
 .button.primary:hover:not(:disabled) {
-  color: white;
-  background: var(--color-primary);
-  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-color: var(--spot);
 }
 
 /* Danger: destructive/negative actions - Delete, Reject, Clear list. */
 .button.danger {
-  border-color: var(--color-danger);
+  border-color: var(--color-danger-border);
   color: var(--color-danger);
 }
 .button.danger:hover:not(:disabled) {
-  color: white;
-  background: var(--color-danger);
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger);
 }
 
-/* Solid modifier (`outline={false}`): the rare button that has to carry real
-   weight on its own. */
+/* Solid modifier (`outline={false}`): the one button that finishes a form. */
 .button.primary:not(.outline) {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
+  background: var(--spot);
+  border-color: var(--spot);
   color: white;
 }
 .button.primary:not(.outline):hover:not(:disabled) {
-  background: var(--spot);
-  border-color: var(--spot);
+  background: #7a3bb0;
+  border-color: #7a3bb0;
 }
 
 .button.danger:not(.outline) {
@@ -73,23 +72,26 @@
   color: white;
 }
 .button.danger:not(.outline):hover:not(:disabled) {
-  background: #d65a5a;
-  border-color: #d65a5a;
+  background: #a93731;
+  border-color: #a93731;
 }
 
 .button.iconOnly {
-  padding: 8px;
+  width: var(--control-height);
+  padding: 0;
 }
 
 /* Text modifier: a button that reads as a link. Its size, weight and underline
    offset come from the text around it, so a page sets those on the parent and
    needs no override class here. */
 .button.text {
+  min-height: 0;
   padding: 0;
   border: 0;
   font-size: inherit;
   font-weight: inherit;
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .button.text:not(.danger) {
   color: var(--spot);

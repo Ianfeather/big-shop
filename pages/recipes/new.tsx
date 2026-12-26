@@ -186,7 +186,7 @@ const NewRecipe = () => {
                 onBlur={(e) => fetchFromUrl(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); fetchFromUrl(urlValue); } }}
               />
-              <Button style="primary" disabled={parseUrlMutation.isPending} onClick={(e) => { e.preventDefault(); fetchFromUrl(urlValue); }}>
+              <Button style="primary" outline={false} disabled={parseUrlMutation.isPending} onClick={(e) => { e.preventDefault(); fetchFromUrl(urlValue); }}>
                 Fetch
                 { parseUrlMutation.isPending && <Spinner /> }
               </Button>

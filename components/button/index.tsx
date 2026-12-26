@@ -17,10 +17,9 @@ interface ButtonProps {
   // in the rendered className (styles[style] on a missing key) rather than
   // failing, so this is typed narrowly instead of as `string`.
   style?: 'primary' | 'danger';
-  // Outline is the default. Buttons in this app are actions on a sheet of
-  // paper, and a page of solid blocks was the thing the "Cookbook" work set
-  // out to lose - so a solid fill is now the exception a call site has to ask
-  // for (`outline={false}`), not what you get by not thinking about it.
+  // Outline is the default. A solid fill (`outline={false}`) is for the one
+  // button that finishes a form, so that it is the only thing on the page with
+  // that much weight.
   outline?: boolean;
   iconOnly?: boolean;
   // Looks like a link, for an action that sits in or beside text. Use `href`

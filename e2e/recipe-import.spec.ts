@@ -184,6 +184,37 @@ test.describe('recipe import', () => {
     expectClassificationInPayload(payloads, ingredientName);
     await deleteRecipeByName(request, recipeName);
   });
+
+  test('a saved recipe takes more ingredients and a new number of people', async ({ page, request }) => {
+    const ingredientName = novel('added');
+    const id = await createRecipe(request, {
+      name: `E2E Added Ingredients ${runId}`,
+      serves: 4,
+      ingredients: [{ name: 'flour', quantity: '200', unit: 'gram' }],
+    });
+    await page.route('**/api/parse-recipe-text', (route) =>
+      route.fulfill({ json: { ingredients: [{ name: ingredientName, quantity: '2', unit: '' }] } })
+    );
+
+    await page.goto(`/recipes/${id}/edit`);
+    // What is saved comes first, so the paste box waits behind its button.
+    const pasteBox = page.getByPlaceholder('2 tbsp olive oil');
+    await expect(page.getByText('flour', { exact: true })).toBeVisible();
+    await expect(pasteBox).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Add ingredients' }).click();
+    await pasteBox.fill(`2 ${ingredientName}`);
+    await page.getByRole('button', { name: 'Parse ingredients' }).click();
+    await expect(page.getByText(ingredientName)).toBeVisible();
+    await page.getByRole('button', { name: 'One more person' }).click();
+    await page.getByRole('button', { name: 'Update Recipe' }).click();
+    await expect(page).toHaveURL(new RegExp(`/recipes/${id}(\\?|$)`));
+
+    const saved = await (await request.get(`${API_HOST}/recipe/${id}`)).json();
+    expect(saved.serves).toBe(5);
+    expect(saved.ingredients.map((i: { name: string }) => i.name).sort()).toEqual([ingredientName, 'flour']);
+    await deleteRecipeById(request, id);
+  });
 });
 
 // Method Import: the same two sources, aimed at one field of a Recipe that

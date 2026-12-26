@@ -156,6 +156,7 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
             />
             <Button
               style="primary"
+              outline={false}
               disabled={working}
               onClick={(e) => { e.preventDefault(); fetchFromUrl(urlValue); }}
             >

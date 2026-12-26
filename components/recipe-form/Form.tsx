@@ -5,10 +5,11 @@ import { useRouter } from 'next/router'
 import Button from '@components/button';
 import Message from '@components/message';
 import { MIN_PEOPLE, MAX_PEOPLE } from '@components/people-stepper';
+import Choice from '@components/choice';
+import TagChoices from '@components/tag-choices';
 import MethodImport from '@components/method-import';
 import Spinner from './spinner';
 import useUnits from '@hooks/use-units';
-import useTags from '@hooks/use-tags';
 import useAuth from '@hooks/use-auth';
 import useUser from '@hooks/use-user';
 import { apiPost, apiPut, apiDelete, nextApiPost } from '../../lib/api-client';
@@ -94,7 +95,6 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
   let useInitialRecipe = Object.keys(initialRecipe).length > 0;
   let [recipe, setRecipe] = useState<FormRecipe>(useInitialRecipe ? normalizeInitialRecipe(initialRecipe, bareRecipe) : bareRecipe);
   const fetchedUnits = useUnits();
-  const tags = useTags();
   // Whether to offer the Featured checkbox at all. This is presentation and
   // nothing more - the permission is enforced by the API against the *stored*
   // value (service.resolveFeatured), because a client can send whatever it
@@ -265,21 +265,6 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
     updateRecipe('serves', serves >= MIN_PEOPLE ? Math.min(serves, MAX_PEOPLE) : undefined);
   }
 
-  function updateRecipeTags(value: string) {
-    const exists = recipe.tags.includes(value);
-    let newTags: string[];
-    if (exists) {
-      newTags = recipe.tags.filter(tag => tag != value)
-    } else {
-      // tags.find always succeeds here: value only ever comes from a
-      // checkbox whose value={tag} was itself sourced from this same tags
-      // array (see the render below).
-      newTags = [...recipe.tags, tags.find(t => t === value)!]
-    }
-    const updatedRecipe = { ...recipe, tags: newTags};
-    setRecipe(updatedRecipe)
-  }
-
   // baseUnit/displayUnit/unitSizes are catalog metadata the extractor proposes
   // for ingredients this app has never seen (see CONTEXT.md's Unit Size). They
   // are carried straight through to the save payload rather than shown in the
@@ -351,7 +336,7 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
   return (
     <form className={styles.form}>
       <div className={styles.grid}>
-        <div className={styles.details}>
+        <div className={styles.cell}>
           <div className={styles.group}>
             <label htmlFor="recipe-name" className={styles.label}>Recipe Name <span className={styles.required}>*</span></label>
             <input placeholder="Shepherds Pie" value={recipe.name} autoComplete="off" type="text" id="recipe-name" onChange={(e) => updateRecipe('name', e.target.value)}/>
@@ -360,6 +345,17 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
             <label htmlFor="recipe-remote-url" className={styles.label}>Link to the original recipe</label>
             <input placeholder="https://" value={recipe.remoteUrl} autoComplete="off" type="text" id="recipe-remote-url" onChange={(e) => updateRecipe('remoteUrl', e.target.value)}/>
           </div>
+          {isAdmin && (
+            <div className={styles.group} role="group" aria-labelledby="recipe-featured">
+              <span id="recipe-featured" className={styles.label}>Featured</span>
+              <Choice checked={recipe.featured ?? false} onChange={(checked) => updateRecipe('featured', checked)}>
+                Anyone can add this recipe to their own collection
+              </Choice>
+            </div>
+          )}
+        </div>
+
+        <div className={styles.cell}>
           <div className={`${styles.group} ${styles.serves}`}>
             <label htmlFor="recipe-serves" className={styles.label}>Serves</label>
             <input type="number" inputMode="numeric" min={MIN_PEOPLE} max={MAX_PEOPLE} value={recipe.serves ?? ''} autoComplete="off" id="recipe-serves" aria-describedby="recipe-serves-hint" onChange={(e) => updateServes(e.target.value)}/>
@@ -367,36 +363,11 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
           </div>
           <div className={styles.group} role="group" aria-labelledby="recipe-tags">
             <span id="recipe-tags" className={styles.label}>Tags</span>
-            <div className={styles.choices}>
-              {tags.map((tag) => (
-                <label key={tag} className={styles.choice}>
-                  <input
-                    type="checkbox"
-                    value={tag}
-                    checked={recipe.tags.includes(tag)}
-                    onChange={(e) => updateRecipeTags(e.target.value)}
-                  />
-                  {tag}
-                </label>
-              ))}
-            </div>
+            <TagChoices selected={recipe.tags} onChange={(selected) => updateRecipe('tags', selected)} />
           </div>
-          {isAdmin && (
-            <div className={styles.group} role="group" aria-labelledby="recipe-featured">
-              <span id="recipe-featured" className={styles.label}>Featured</span>
-              <label className={styles.choice}>
-                <input
-                  type="checkbox"
-                  checked={recipe.featured ?? false}
-                  onChange={(e) => updateRecipe('featured', e.target.checked)}
-                />
-                Anyone can add this recipe to their own collection
-              </label>
-            </div>
-          )}
         </div>
 
-        <div className={styles.ingredients}>
+        <div className={styles.cell}>
           <div className={styles.group}>
             <label htmlFor="add-ingredients" className={styles.label}>Ingredients</label>
             <div className={styles.addIngredientSection}>
@@ -465,7 +436,7 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
           </div>
         </div>
 
-        <div className={styles.method}>
+        <div className={styles.cell}>
           <div className={styles.group} ref={methodSection}>
             <label htmlFor="recipe-method" className={styles.label}>Method</label>
             {/* Edit only. On a new Recipe the page above this form already
@@ -479,11 +450,11 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
                 defaultOpen={focusSection === 'method'}
               />
             )}
-            <textarea placeholder="1. Cook until done" value={recipe.method} autoComplete="off" id="recipe-method" rows={5} onChange={(e) => updateRecipe('method', e.target.value)}/>
+            <textarea placeholder="1. Cook until done" value={recipe.method} autoComplete="off" id="recipe-method" className={styles.method} rows={5} onChange={(e) => updateRecipe('method', e.target.value)}/>
           </div>
           <div className={styles.group}>
             <label htmlFor="recipe-notes" className={styles.label}>Notes</label>
-            <textarea placeholder="Go heavy on the pepper" value={recipe.notes} autoComplete="off" id="recipe-notes" rows={3} onChange={(e) => updateRecipe('notes', e.target.value)}/>
+            <textarea placeholder="Go heavy on the pepper" value={recipe.notes} autoComplete="off" id="recipe-notes" className={styles.notes} rows={3} onChange={(e) => updateRecipe('notes', e.target.value)}/>
           </div>
         </div>
       </div>

@@ -19,7 +19,7 @@
   border: none;
   border-radius: var(--radius-sm);
   background: none;
-  color: var(--ink-soft);
+  color: var(--ink);
   font-size: clamp(13px, 3.4vw, var(--text-sm));
   font-weight: 600;
   white-space: nowrap;
@@ -28,7 +28,7 @@
 }
 
 .tab:hover {
-  color: var(--ink);
+  color: var(--spot);
 }
 
 .tab:focus-visible {
@@ -41,4 +41,15 @@
   background: var(--card);
   box-shadow: 0 1px 3px rgb(36 29 38 / 16%);
   color: var(--spot);
+}
+
+/* With nothing chosen yet, each segment is raised, so that both look like
+   something to press. */
+.tabs:not(:has(.active)) {
+  gap: 4px;
+}
+
+.tabs:not(:has(.active)) .tab {
+  background: var(--card);
+  color: var(--ink);
 }

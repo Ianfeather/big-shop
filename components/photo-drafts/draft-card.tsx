@@ -4,11 +4,10 @@ import Button from '@components/button';
 import Message from '@components/message';
 import PeopleStepper from '@components/people-stepper';
 import Spinner from '@components/recipe-form/spinner';
-import TagPill from '@components/tag-pill';
+import TagChoices from '@components/tag-choices';
 import useAuth from '@hooks/use-auth';
 import useRecipe from '@hooks/use-recipe';
 import useRecipes from '@hooks/use-recipes';
-import useTags from '@hooks/use-tags';
 import { recipeImported } from '../../lib/analytics/events';
 import { apiGet, apiPost, apiPut } from '../../lib/api-client';
 import { queryKeys } from '../../lib/query-keys';
@@ -30,7 +29,6 @@ interface DraftCardProps {
 const DraftCard = ({ draft, previous, asksToJoin, dispatch, onEdit, onSaved }: DraftCardProps) => {
   const { name, ingredients, method, serves, tags, doubts } = draft;
   const id = useId();
-  const allTags = useTags();
   const [recipes] = useRecipes();
   const { getAccessTokenSilently } = useAuth();
   const queryClient = useQueryClient();
@@ -159,16 +157,7 @@ const DraftCard = ({ draft, previous, asksToJoin, dispatch, onEdit, onSaved }: D
 
       {method ? <p className={styles.method}>{method}</p> : <p className={styles.note}>No method in this photo.</p>}
 
-      <div>
-        {allTags.map((tag) => (
-          <TagPill
-            key={tag}
-            tag={tag}
-            selected={tags.includes(tag)}
-            onClick={() => change({ tags: tags.includes(tag) ? tags.filter((other) => other !== tag) : [...tags, tag] })}
-          />
-        ))}
-      </div>
+      <TagChoices selected={tags} onChange={(selected) => change({ tags: selected })} />
 
       {error && <Message status="error" message="That didn’t save" details={error.message} />}
 

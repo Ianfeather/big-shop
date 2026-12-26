@@ -110,6 +110,10 @@
   margin: var(--space-3) 0;
 }
 
+.field:first-child {
+  margin-top: 0;
+}
+
 .field label {
   display: block;
   margin-bottom: 6px;
@@ -159,5 +163,5 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  margin-top: var(--space-3);
+  margin-top: var(--space-4);
 }

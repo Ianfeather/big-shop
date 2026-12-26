@@ -38,11 +38,11 @@
 /* Primary: a forward action - Save, Next, Invite, Accept, Log in. */
 .button.primary {
   border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
   color: var(--spot);
 }
 .button.primary:hover:not(:disabled) {
-  background: var(--color-primary-soft);
-  border-color: var(--spot);
+  background: var(--color-primary-tint);
 }
 
 /* Danger: destructive/negative actions - Delete, Reject, Clear list. */
@@ -81,17 +81,34 @@
   padding: 0;
 }
 
+/* A faded fill still looks like the thing to press, so a solid button loses its
+   colour instead. */
+.button:not(.outline):disabled {
+  border-color: var(--rule);
+  background: var(--paper-deep);
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
 /* Text modifier: a button that reads as a link. Its size, weight and underline
    offset come from the text around it, so a page sets those on the parent and
    needs no override class here. */
 .button.text {
+  position: relative;
   min-height: 0;
   padding: 0;
   border: 0;
+  background: none;
   font-size: inherit;
   font-weight: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+/* Room for a finger without moving the text around it. */
+.button.text::after {
+  content: '';
+  position: absolute;
+  inset: -12px -6px;
 }
 .button.text:not(.danger) {
   color: var(--spot);

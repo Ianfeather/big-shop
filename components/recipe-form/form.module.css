@@ -5,28 +5,18 @@
   margin: var(--space-5) 0 var(--space-6);
 }
 
-/* In the markup, and on a phone: details, ingredients, method. Side by side, the
-   ingredients take a column to themselves and the method follows the details. */
 .grid {
   display: grid;
   gap: 0 var(--space-6);
 }
 
-.details,
-.ingredients,
-.method {
+.cell {
   min-width: 0;
 }
 
 @container (min-width: 700px) {
   .grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-  }
-
-  .ingredients {
-    grid-column: 2;
-    grid-row: 1 / span 2;
   }
 }
 
@@ -62,35 +52,6 @@
   color: var(--ink-soft);
 }
 
-.choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.choice {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--control-height);
-  padding: 8px 14px 8px 12px;
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-md);
-  background: var(--card);
-  line-height: 1.35;
-  cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease;
-}
-
-.choice:hover {
-  border-color: var(--ink-soft);
-}
-
-.choice:has(:checked) {
-  border-color: var(--color-primary-border);
-  background: var(--color-primary-soft);
-}
-
 .addIngredientSection {
   padding: var(--space-4);
   border: 1px solid var(--rule);
@@ -123,7 +84,7 @@
 /* The same columns in every row, so that they line up down the list. */
 .ingredientGroup {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 62px 130px 32px;
+  grid-template-columns: minmax(0, 1fr) 62px 132px 34px;
   gap: 8px;
   align-items: end;
 }
@@ -148,10 +109,11 @@
 }
 
 .trash {
-  width: 32px;
+  width: var(--control-height);
+  margin-left: -5px;
   height: var(--control-height);
   /* The font draws the cross low. */
-  padding: 0 0 5px;
+  padding: 0 0 var(--space-1);
   border: none;
   border-radius: var(--radius-md);
   background: none;
@@ -170,12 +132,12 @@
   outline: 2px solid var(--spot);
 }
 
-.method textarea {
-  min-height: 96px;
+.method {
+  min-height: 150px;
 }
 
-.method .group:first-child textarea {
-  min-height: 150px;
+.notes {
+  min-height: 96px;
 }
 
 .buttonContainer {

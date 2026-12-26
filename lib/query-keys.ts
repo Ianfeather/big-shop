@@ -28,5 +28,6 @@ export const queryKeys = {
   inventory: ['inventory'] as const,
   invites: ['invites'] as const,
   user: ['user'] as const,
+  regulars: ['regulars'] as const,
   account: ['account'] as const
 } as const;

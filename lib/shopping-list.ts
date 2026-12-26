@@ -10,3 +10,9 @@ export function hasListItems(
 ): boolean {
   return !!Object.keys(shoppingList).length || !!Object.keys(extras).length;
 }
+
+// The name an Extra Item is on the list under, if it is there. "Milk" and "milk"
+// are the same thing to a shopper, though the API stores them as typed.
+export function findExtra(extras: Record<string, ListIngredient>, name: string): string | undefined {
+  return Object.keys(extras).find(extra => extra.toLowerCase() === name.toLowerCase());
+}

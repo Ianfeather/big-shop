@@ -5,21 +5,24 @@ import SidebarHeading from '../../sidebar-heading';
 import Button from '@components/button';
 
 interface AddExtraProps {
-  onAdd: (item: string) => void;
+  // `regular` also saves it as a Regular Item, to put on later lists in one tap.
+  onAdd: (item: string, regular: boolean) => void;
 }
 
 const AddExtra = ({ onAdd }: AddExtraProps) => {
   let [extraItem, setExtraItem] = useState('');
+  // Stays ticked between items, so that somebody can enter all their regulars.
+  const [regular, setRegular] = useState(false);
 
   function addExtraItemOnEnter(e: KeyboardEvent<HTMLInputElement>) {
     if (e.which !== 13) { return }
-    onAdd(extraItem);
+    onAdd(extraItem, regular);
     setExtraItem('');
   }
 
   function addExtra(e: MouseEvent<HTMLButtonElement>) {
     e.preventDefault();
-    onAdd(extraItem);
+    onAdd(extraItem, regular);
     setExtraItem('');
   }
 
@@ -32,6 +35,10 @@ const AddExtra = ({ onAdd }: AddExtraProps) => {
             action, which left the rail with no focal point at all. */}
         <Button style="primary" onClick={addExtra} className={styles.addButton}>Add</Button>
       </div>
+      <label className={styles.saveRegular}>
+        <input type="checkbox" checked={regular} onChange={(e) => setRegular(e.target.checked)} />
+        I buy this regularly
+      </label>
     </div>
   );
 };

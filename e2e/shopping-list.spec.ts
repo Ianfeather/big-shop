@@ -72,6 +72,69 @@ test.describe('shopping list', () => {
     await clearShoppingList(request);
   });
 
+  test('regulars outlive the list, and go back on it one at a time or together', async ({ page, request }) => {
+    const [cereal, bags] = [`e2e cereal ${runId}`, `e2e bin bags ${runId}`];
+    await page.goto('/list');
+    const regulars = page.getByRole('region', { name: 'Your regulars' });
+    const regular = (name: string) => regulars.getByRole('checkbox', { name });
+    const onList = async () => Object.keys((await (await request.get(`${API_HOST}/shopping-list`)).json()).extras ?? {}).sort();
+
+    await page.getByRole('checkbox', { name: 'I buy this regularly' }).check();
+    for (const name of [cereal, bags]) {
+      await page.getByPlaceholder('beer, snacks...').fill(name);
+      await page.getByRole('button', { name: 'Add', exact: true }).click();
+      await expect(regular(name)).toBeChecked();
+    }
+    await expect.poll(onList).toEqual([bags, cereal]);
+
+    await page.getByRole('button', { name: 'Clear list and start over' }).click();
+    await page.getByRole('button', { name: 'You sure? Click to confirm' }).click();
+    await expect.poll(onList).toEqual([]);
+    await page.reload();
+    await expect(regular(cereal)).not.toBeChecked();
+
+    await regular(cereal).click();
+    await expect.poll(onList).toEqual([cereal]);
+    await regular(cereal).click();
+    await expect.poll(onList).toEqual([]);
+
+    await regulars.getByRole('button', { name: 'Put them all on the list' }).click();
+    await expect(regular(bags)).toBeChecked();
+    await expect.poll(onList).toEqual([bags, cereal]);
+
+    await regulars.getByRole('button', { name: 'Edit your regulars' }).click();
+    for (const name of [cereal, bags]) {
+      await regulars.getByRole('button', { name: `Remove ${name} from your regulars` }).click();
+    }
+    await expect(regulars).toHaveCount(0);
+    // Forgetting a regular leaves this shop's copy alone.
+    expect(await onList()).toEqual([bags, cereal]);
+    await clearShoppingList(request);
+  });
+
+  // A recompute answers with the Extra Items as they were when it was read.
+  test('an extra added while the list is recomputing stays on it', async ({ page, request }) => {
+    const late = `e2e late extra ${runId}`;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route('**/shopping-list', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const response = await route.fetch();
+      await held;
+      await route.fulfill({ response });
+    });
+    await page.goto('/list');
+    await expect(page.getByText('Your shopping list is empty')).toBeVisible();
+    await page.getByRole('checkbox', { name: soloRecipeName }).click({ force: true });
+    await page.getByPlaceholder('beer, snacks...').fill(late);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.getByRole('checkbox', { name: late })).toBeVisible();
+    release();
+    await expect(page.getByRole('checkbox', { name: soloIngredientName })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: late })).toBeVisible();
+    await clearShoppingList(request);
+  });
+
   test('deselecting your only selected recipe clears its ingredients', async ({ page }) => {
     await page.goto('/list');
     await page.getByRole('checkbox', { name: soloRecipeName }).click({ force: true });

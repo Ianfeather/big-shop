@@ -205,7 +205,8 @@ export default function Privacy() {
             <li>
               <strong>Your shopping lists.</strong>{' '}What is on them, how much of each, and what
               you have ticked off &mdash; plus a record of lists you have made before, which is
-              what lets Dave suggest from what you actually cook.
+              what lets Dave suggest from what you actually cook. Anything you mark as something
+              you buy regularly is kept until you remove it.
             </li>
             <li>
               <strong>What is in your kitchen.</strong>{' '}The food you say you have, how much of

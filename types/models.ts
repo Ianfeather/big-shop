@@ -13,4 +13,5 @@ export type InventoryItem = components['schemas']['InventoryItem'];
 export type User = components['schemas']['User'];
 export type Account = components['schemas']['Account'];
 export type ShoppingList = components['schemas']['ShoppingList'];
+export type RegularItem = components['schemas']['RegularItem'];
 export type CreatedResponse = components['schemas']['CreatedResponse'];

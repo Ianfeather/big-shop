@@ -135,6 +135,7 @@ Two consequences worth knowing before writing a migration:
 | `inventory_item` | What each Account has at home: one row per Ingredient per `location` (cupboard, fridge, freezer), with an optional quantity and unit. `updated_at` is when it was last changed; nothing reads it yet |
 | `shopping_list_event` | Append-only log of shopping-list changes (only add_recipe and clear_list are written) — how often and how recently each Recipe was used, which Dave plans from |
 | `account` | Shared account aggregate |
+| `regular_item` | The non-recipe items each Account buys regularly, by name (see CONTEXT.md's Regular Item). Apart from `list` because clearing the list deletes its rows |
 | `account_user` | User ↔ account join (user_id is Auth0 string ID) |
 | `invite` | Email invitations with expiring tokens |
 | `user` | One person, plus per-user flags: `onboarded` and `show_pantry_staples` (view preference — see CONTEXT.md's Pantry Staple). No longer the same thing as an Auth0 identity — see `user_identity` below |
@@ -198,6 +199,7 @@ full audit, the reasoning, and the commands to re-run it are in
 | `use-inventory.ts` | The Inventory, and the mutations that add, change and remove an item. Every one is answered with the whole Inventory, which replaces the cached copy |
 | `use-viewport.js` | Track window width for responsive design |
 | `use-local-storage-flag.ts` | A boolean view preference kept on the device, read through `useSyncExternalStore` so SSR and the first client render agree |
+| `use-regulars.ts` | The Regular Items, and the mutations that add and remove one. Each is answered with all of them, which replaces the cached copy |
 | `use-synced-flag.ts` | The same, but with the server as source of truth and localStorage as a cache that paints first |
 | `use-consent.ts` | The analytics-consent decision: `unset` / `granted` / `denied`, where `unset` is what shows the banner and is deliberately not the same as `denied` |
 
@@ -241,6 +243,7 @@ and the coupling breaks the moment a mutation stops navigating.
 | Add, change or remove an Inventory Item (`hooks/use-inventory.ts`) | nothing refetched for `['inventory']`, which is set from the answer; adding also invalidates `['units']` and `['ingredients']` |
 | Add a photographed Method to a saved Recipe (same file) | `['recipe', id]` | Only the Method changes |
 | Delete Recipe (`Form.tsx`) | `['recipes']`; **removes** `['recipe', id]` | Removed rather than invalidated — refetching a deleted Recipe would 404. Removing is safe with an observer still mounted: it keeps rendering its last value rather than refetching |
+| Add or remove a Regular Item (`hooks/use-regulars.ts`) | nothing refetched; `['regulars']` is set from the answer | Every change answers with all of them |
 | Accept invite (`pages/account.tsx`) | *everything* (`invalidateQueries()`) | Accepting moves the user into a different Account, so every cached query describes the Account they just left |
 | Reject invite (same file) | `['invites']` | The invite is deleted server-side |
 | Send invite (same file) | nothing | `GET /invites` returns invites addressed to *this* user; sending one creates a row for someone else |

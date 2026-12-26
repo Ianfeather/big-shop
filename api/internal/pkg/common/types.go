@@ -142,6 +142,13 @@ type Amount struct {
 	BaseUnit     string `json:"baseUnit,omitempty"`
 }
 
+// RegularItem is something an Account buys again and again that is in no Recipe.
+// See CONTEXT.md.
+type RegularItem struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+}
+
 // ListIngredient is a subset of shopping List.
 //
 // Amounts is a list, not a single quantity+unit, because quantities that can't

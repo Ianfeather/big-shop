@@ -23,7 +23,6 @@
   "dependencies": {
     "@auth0/auth0-react": "^2.22.0",
     "@grafana/faro-web-sdk": "^2.9.0",
-    "@netlify/blobs": "8.1.2",
     "@opentelemetry/api": "^1.9.1",
     "@opentelemetry/api-logs": "^0.221.0",
     "@opentelemetry/core": "^2.10.0",
@@ -42,8 +41,7 @@
     "openai": "^6.46.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "swagger-ui-react": "^5.32.9",
-    "uuid": "^14.0.0"
+    "swagger-ui-react": "^5.32.9"
   },
   "devDependencies": {
     "@grafana/faro-cli": "^0.11.0",

@@ -1,0 +1,155 @@
+.note {
+  margin: var(--space-2) 0;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.saved {
+  margin: var(--space-2) 0;
+}
+
+.saved a,
+.note a {
+  color: var(--spot);
+}
+
+.draft,
+.failed {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--rule);
+}
+
+@media (min-width: 1000px) {
+  .draft,
+  .failed {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+}
+
+.photos {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: var(--space-2);
+}
+
+.photo {
+  align-self: start;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: none;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.photo:focus-visible {
+  outline: 2px solid var(--spot);
+  outline-offset: 3px;
+}
+
+.photo img {
+  display: block;
+  max-width: 100%;
+  max-height: 340px;
+}
+
+.large {
+  grid-column: 1 / -1;
+  cursor: zoom-out;
+}
+
+.large img {
+  max-height: none;
+}
+
+/* The enlarged photo takes the whole row, and the recipe moves below it. */
+.draft:has(.large) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.editing {
+  margin-top: var(--space-4);
+}
+
+.recipe {
+  min-width: 0;
+}
+
+.name {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+}
+
+.question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+}
+
+.question:first-child {
+  margin-top: 0;
+}
+
+.question p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.field {
+  margin: var(--space-3) 0;
+}
+
+.field label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 600;
+}
+
+.field input,
+.field select {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  font-family: inherit;
+  font-size: var(--text-base);
+}
+
+.serves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+  margin: var(--space-2) 0;
+}
+
+.ingredients {
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.method {
+  margin: var(--space-3) 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}

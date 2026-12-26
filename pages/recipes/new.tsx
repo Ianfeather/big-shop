@@ -7,17 +7,17 @@ import { useRouter } from 'next/router';
 import { useState, useEffect } from 'react';
 import Button from '@components/button';
 import Message from '@components/message';
-import PhotoButton from '@components/photo-button';
+import PhotoDrafts from '@components/photo-drafts';
 import SourceTabs from '@components/source-tabs';
 import { useMutation } from '@tanstack/react-query';
 import { nextApiPost } from '../../lib/api-client';
 import useAuth from '@hooks/use-auth';
-import usePhotoImport from '@hooks/use-photo-import';
+import usePhotoDrafts from '@hooks/use-photo-drafts';
 import type { Recipe as RecipeModel } from '../../types/models';
 
 const SOURCE_TABS: { id: 'url' | 'camera' | 'manual'; label: string }[] = [
   { id: 'url', label: 'Recipe Link' },
-  { id: 'camera', label: 'Import from Camera' },
+  { id: 'camera', label: 'Import from Photos' },
   { id: 'manual', label: 'Enter Manually' },
 ];
 
@@ -40,22 +40,13 @@ interface ParseUrlResult {
   error?: string;
 }
 
-interface ImageJobStatus {
-  status: 'completed' | 'failed' | 'processing';
-  result?: { name?: string; ingredients?: ParsedIngredient[]; method?: string; tags?: string[]; serves?: number };
-  error?: string;
-}
-
-// Extraction results (from either source) carry loosely-shaped ingredients -
-// same normalization Form.tsx's appendIngredients already does for
-// bulk-paste extraction, applied here for URL/photo extraction too.
+// An extraction carries loosely-shaped ingredients - same normalization
+// Form.tsx's appendIngredients already does for bulk-paste extraction.
 // baseUnit/displayUnit/unitSizes are catalog metadata the extractor proposes for
 // ingredients this app has not seen (CONTEXT.md's Unit Size). They must survive
-// this hop: URL and Photo import reach the form through initialRecipe rather
+// this hop: URL import reaches the form through initialRecipe rather
 // than appendIngredients, so anything dropped here never reaches the save
-// payload and the ingredient is never classified. An earlier version of this
-// function destructured only name/quantity/unit and silently lost them for two
-// of the three Import Sources.
+// payload and the ingredient is never classified.
 function normalizeParsedIngredients(ingredients?: ParsedIngredient[]): RecipeModel['ingredients'] {
   return (ingredients || []).map(({ name, quantity, unit, baseUnit, displayUnit, unitSizes, pantryStaple }) => ({
     name: name || '',
@@ -67,6 +58,8 @@ function normalizeParsedIngredients(ingredients?: ParsedIngredient[]): RecipeMod
     ...(pantryStaple ? { pantryStaple } : {}),
   }));
 }
+
+const NO_RECIPE = {};
 
 const NewRecipe = () => {
   const title = 'Add New Recipe';
@@ -101,46 +94,22 @@ const NewRecipe = () => {
   const [APIError, setAPIError] = useState<string | null>(null);
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
   const [parsedRecipe, setParsedRecipe] = useState<Partial<RecipeModel> | null>(null);
-  // Which Import Source produced `parsedRecipe`, recorded when the import lands
-  // rather than read off the tab at save time. The cook can switch to Enter
-  // Manually to tidy up a fetched recipe without that changing where it came
-  // from, so the currently-selected tab is not the answer.
-  const [parsedSource, setParsedSource] = useState<'url' | 'photo' | null>(null);
   const [urlValue, setUrlValue] = useState('');
   const [urlFetched, setUrlFetched] = useState('');
   const { getAccessTokenSilently } = useAuth();
 
-  const showError = (error: string, details: string) => {
-    setAPIError(error);
-    setErrorDetails(details);
-  };
+  // Held here rather than in the photo tab, so switching tabs does not stop a read.
+  const photoDrafts = usePhotoDrafts();
 
-  // Both import routes read the canonical Ingredient/Unit names from the
-  // database themselves. Both are extraction only - they write no Big Shop
-  // state, so neither invalidates anything. The Ingredients and Units an
+  // The route reads the canonical Ingredient/Unit names from the database
+  // itself. It is extraction only - it writes no Big Shop state, so there is
+  // nothing to invalidate. The Ingredients and Units an
   // import introduces are created when the Recipe is saved, and it is
   // Form.tsx's save that invalidates for them.
   const parseUrlMutation = useMutation({
     mutationFn: async (payload: { url: string }) => {
       const token = await getAccessTokenSilently();
       return nextApiPost<ParseUrlResult>('/api/parse-recipe-url', payload, token);
-    }
-  });
-
-  const { importPhoto, importing } = usePhotoImport<ImageJobStatus['result']>({
-    onStart: () => {
-      setAPIError(null);
-      setErrorDetails(null);
-      setParsedRecipe(null);
-      setParsedSource(null);
-    },
-    onInvalidFile: () => showError('Invalid file type', 'Please select an image file (JPEG, PNG, etc.).'),
-    onUploadError: () => showError('Failed to process image', 'An unexpected error occurred. Please try again.'),
-    onFailed: (job) => showError('Processing failed', job.error || 'An error occurred while processing the image.'),
-    onCompleted: (job) => {
-      const { name, ingredients, method, tags, serves } = job.result || {};
-      setParsedRecipe({ name, ingredients: normalizeParsedIngredients(ingredients), method, tags, serves });
-      setParsedSource('photo');
     }
   });
 
@@ -170,7 +139,6 @@ const NewRecipe = () => {
         tags: result.tags || [],
         serves: result.serves
       });
-      setParsedSource('url');
     } catch (err) {
       setAPIError('Failed to fetch recipe');
       setErrorDetails(err instanceof Error ? err.message : 'Could not extract a recipe from that link. Please check it and try again, or use Enter Manually.');
@@ -226,23 +194,20 @@ const NewRecipe = () => {
         )}
 
         { activeTab === 'camera' && (
-          <div className={styles.sourceSection}>
-            <PhotoButton label="Take or upload a photo" onPhoto={importPhoto} importing={importing} />
-          </div>
+          <PhotoDrafts {...photoDrafts} />
         )}
 
         { APIError && <Message status="error" message={APIError} details={errorDetails} /> }
 
-        { (activeTab === 'manual' || parsedRecipe) && (
+        { (activeTab === 'manual' || (activeTab === 'url' && parsedRecipe)) && (
           // `importSource` is how this Recipe arrived, for the analytics event
-          // the Form fires on a successful save. `parsedSource` is set when an
-          // extraction lands, so it survives the cook switching tabs afterwards
-          // to tidy the result up. The Form upgrades 'manual' to 'text' if the
-          // bulk paste box is used - see there.
+          // the Form fires on a successful save. A fetched Recipe stays 'url'
+          // when the cook switches to Enter Manually to tidy it up. The Form
+          // upgrades 'manual' to 'text' if the bulk paste box is used - see there.
           <Form
-            initialRecipe={parsedRecipe || {}}
+            initialRecipe={parsedRecipe || NO_RECIPE}
             mode="new"
-            importSource={parsedSource ?? 'manual'}
+            importSource={parsedRecipe ? 'url' : 'manual'}
           />
         )}
       </MainContent>

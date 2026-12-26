@@ -26,9 +26,5 @@ export const queryKeys = {
   units: ['units'] as const,
   invites: ['invites'] as const,
   user: ['user'] as const,
-  account: ['account'] as const,
-  // Keyed per job and polled until it settles, so it is never shared between
-  // call sites and never invalidated. Listed here only to keep this a
-  // complete inventory of what is in the cache.
-  recipeImageJob: (jobId: string | undefined) => ['recipe-image-job', jobId] as const
+  account: ['account'] as const
 } as const;

@@ -6,7 +6,8 @@ vi.mock('../openai-client', () => ({
 }));
 
 import { openai } from '../openai-client';
-import { extractRecipe } from './extract';
+import { extractRecipe, extractRecipesFromPhoto } from './extract';
+import { imageToInput } from './photo';
 import { textToInput } from './paste';
 import { htmlToInput } from './url';
 
@@ -164,5 +165,45 @@ describe('extractRecipe', () => {
 
     expect(recipe.serves).toBe(expected);
     expect('serves' in recipe).toBe(expected !== undefined);
+  });
+});
+
+describe('extractRecipesFromPhoto', () => {
+  const recipe = (name: string, overrides = {}) => ({
+    name, isVegetarian: true, serves: null, method: '', newIngredients: [], doubts: [],
+    ingredients: [{ name: 'Onions', quantity: '1', unit: '' }, { name: 'chilli', quantity: '1', unit: '' }],
+    ...overrides
+  });
+  const read = (...recipes: unknown[]) => {
+    respondWith({ recipes });
+    return extractRecipesFromPhoto({ input: imageToInput('abc'), knownIngredients: ['onions'] });
+  };
+
+  it('returns every recipe in the photo, treated as extractRecipe treats one', async () => {
+    const recipes = await read(recipe('Dal'), recipe('Raita', { serves: 4 }));
+
+    expect(recipes.map(({ name, serves, tags }) => ({ name, serves, tags }))).toEqual([
+      { name: 'Dal', serves: undefined, tags: ['Vegetarian'] },
+      { name: 'Raita', serves: 4, tags: ['Vegetarian'] }
+    ]);
+    expect(recipes[0].ingredients[0].name).toBe('onions');
+  });
+
+  it('points each doubt at its ingredient, by position', async () => {
+    const [{ doubts }] = await read(recipe('Dal', { doubts: [{ ingredient: 'chilli', readings: ['1', '7'] }, { ingredient: 'Onions', readings: [] }] }));
+
+    expect(doubts).toEqual([{ ingredient: 1, readings: ['1', '7'] }, { ingredient: 0, readings: [] }]);
+  });
+
+  it('drops a doubt with nothing to choose between, or about nothing in the recipe', async () => {
+    const [{ doubts }] = await read(recipe('Dal', { doubts: [{ ingredient: 'chilli', readings: ['1', '1'] }, { ingredient: 'salt', readings: ['1', '2'] }] }));
+
+    expect(doubts).toEqual([]);
+  });
+
+  it('gives a photo one attempt that ends inside the time Netlify allows', async () => {
+    await read(recipe('Dal'));
+
+    expect(create.mock.calls[0][1]).toEqual({ timeout: 50_000, maxRetries: 0 });
   });
 });

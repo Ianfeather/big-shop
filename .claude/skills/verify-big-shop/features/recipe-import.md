@@ -9,7 +9,7 @@ A user adds a Recipe without typing it out: from a link, a photo or pasted text.
 
 ## How to get to it (user POV)
 
-- `/recipes/new`: `Recipe Link` (the default) or `Import from Camera`.
+- `/recipes/new`: `Recipe Link` (the default) or `Import from Photos`.
 - `Enter Manually`, then the box for pasting ingredients.
 - `/recipes/new?source=camera` from the welcome email.
 - The pencil beside `Method` on the form.
@@ -21,14 +21,18 @@ Preconditions: no model key is needed, because the route is answered for it.
 - **Answer the extractor.** `page.route('**/api/parse-recipe-url', r => r.fulfill({ json }))`,
   with the shape of `parsedRecipe` in `e2e/recipe-import.spec.ts`. The other routes
   are `/api/parse-recipe-text`, `/api/recipe-image` and `/api/parse-method-url`.
+  A photo is answered with `{ recipes: [{ ...recipe, doubts: [] }] }`, one request
+  per photo and in no fixed order.
 - **Import.** Fill the label `Recipe URL`, click `Fetch`. The form holds the name
   and ingredients.
+- **Photos** become drafts on the page, each with its own `Save recipe`, instead
+  of filling the form. They survive a reload.
 - **Proof.** Click `Save Recipe`, then read the Recipe back with `api`.
 
 ## Gotchas
 
 - Filling the URL does nothing by itself; it is read on blur, Enter or `Fetch`.
-- Link and photo fill the form one way and pasted text another. A change to one
-  needs the other checked as well.
+- Link, photo and pasted text each reach the save a different way. A change to one
+  needs the others checked as well.
 - This proves everything after the extraction. Whether the model reads a real page
   properly is not covered.

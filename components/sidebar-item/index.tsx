@@ -43,7 +43,7 @@ const ListItem = ({ id, name, tags = [], checked = false, onClick, variant = 'pa
             </span>
           )
         }
-        <input type="checkbox" id={domId} className={styles.hidden} onChange={onClick}/>
+        <input type="checkbox" id={domId} className={styles.hidden} checked={checked} onChange={onClick}/>
       </label>
       {action}
     </li>

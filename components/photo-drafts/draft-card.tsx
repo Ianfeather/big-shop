@@ -5,11 +5,10 @@ import Message from '@components/message';
 import PeopleStepper from '@components/people-stepper';
 import Spinner from '@components/recipe-form/spinner';
 import TagChoices from '@components/tag-choices';
-import useAuth from '@hooks/use-auth';
+import useApi from '@hooks/use-api';
 import useRecipe from '@hooks/use-recipe';
 import useRecipes from '@hooks/use-recipes';
 import { recipeImported } from '../../lib/analytics/events';
-import { apiGet, apiPost, apiPut } from '../../lib/api-client';
 import { queryKeys } from '../../lib/query-keys';
 import { findByName, type DraftAction, type RecipeDraft } from '../../lib/recipe-import/drafts';
 import type { CreatedResponse, Recipe } from '../../types/models';
@@ -30,7 +29,7 @@ const DraftCard = ({ draft, previous, asksToJoin, dispatch, onEdit, onSaved }: D
   const { name, ingredients, method, serves, tags, doubts } = draft;
   const id = useId();
   const [recipes] = useRecipes();
-  const { getAccessTokenSilently } = useAuth();
+  const api = useApi();
   const queryClient = useQueryClient();
   const [chosenId, setChosenId] = useState<number>();
 
@@ -47,7 +46,7 @@ const DraftCard = ({ draft, previous, asksToJoin, dispatch, onEdit, onSaved }: D
   const change = (changes: Partial<RecipeDraft>) => dispatch({ type: 'changed', draftId: draft.id, changes });
 
   const create = useMutation({
-    mutationFn: async () => apiPost<CreatedResponse>('/recipe', await getAccessTokenSilently(), {
+    mutationFn: () => api.post<CreatedResponse>('/recipe', {
       name, ingredients, method, serves, tags, notes: '', remoteUrl: '',
     }),
     onSuccess: (created) => {
@@ -61,11 +60,10 @@ const DraftCard = ({ draft, previous, asksToJoin, dispatch, onEdit, onSaved }: D
 
   const addMethod = useMutation({
     mutationFn: async (recipeId: number) => {
-      const token = await getAccessTokenSilently();
       // A save replaces the whole Recipe, so it starts from what is stored now.
-      const current = await apiGet<Recipe>(`/recipe/${recipeId}`, token);
+      const current = await api.get<Recipe>(`/recipe/${recipeId}`);
       if (current.method) throw new Error(`${current.name} already has a method, so it was left alone.`);
-      await apiPut('/recipe', token, { ...current, method });
+      await api.put('/recipe', { ...current, method });
       return current.name;
     },
     onSuccess: (recipeName, recipeId) => onSaved({ id: recipeId, name: recipeName }, 'Method added to'),

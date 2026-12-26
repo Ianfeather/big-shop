@@ -64,6 +64,10 @@
   --space-6: 40px;
   --space-7: 50px;
 
+  /* The public pages: how wide the content gets, and the space either side of it. */
+  --page-width: 1240px;
+  --gutter: clamp(var(--space-4), 5vw, 60px);
+
   /* Radius scale (consolidates 11 distinct one-off values down to 3 steps) */
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -73,6 +77,9 @@
   /* Every text box, select and button is this tall, which is also the smallest
      comfortable target for a finger. */
   --control-height: 44px;
+
+  /* The outline of a link, button or checkbox reached by keyboard. */
+  --focus-ring: 2px solid var(--spot);
 
   /* The halo round a focused field. */
   --shadow-focus: 0 0 0 3px var(--color-primary-tint);
@@ -234,7 +241,7 @@ input[type='checkbox']:checked::after {
 }
 
 input[type='checkbox']:focus-visible {
-  outline: 2px solid var(--spot);
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }
 

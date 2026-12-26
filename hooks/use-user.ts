@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import useApi from './use-api';
 import useAuth from './use-auth';
-import { apiGet } from '../lib/api-client';
 import { queryKeys } from '../lib/query-keys';
 import type { User } from '../types/models';
 
@@ -11,16 +11,14 @@ import type { User } from '../types/models';
 // retries and callers treat `undefined` as "nothing recorded yet" and fall back
 // to whatever they were already showing.
 const useUser = () => {
-  const { getAccessTokenSilently, isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
+  const api = useApi();
 
   const { data } = useQuery<User>({
     queryKey: queryKeys.user,
     enabled: isAuthenticated,
     retry: false,
-    queryFn: async () => {
-      const token = await getAccessTokenSilently();
-      return apiGet<User>('/user', token);
-    }
+    queryFn: () => api.get<User>('/user')
   });
 
   return data;

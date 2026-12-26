@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import useAuth from './use-auth';
-import { apiGet } from '../lib/api-client';
+import useApi from './use-api';
 import { queryKeys } from '../lib/query-keys';
 import type { Unit } from '../types/models';
 
@@ -10,13 +9,10 @@ import type { Unit } from '../types/models';
 // (addToCatalog in the Go API) and so can introduce one the cached list has
 // never seen - "bunch", say, arriving via an import.
 const useUnits = () => {
-  const { getAccessTokenSilently } = useAuth();
+  const api = useApi();
   const { data } = useQuery<Unit[]>({
     queryKey: queryKeys.units,
-    queryFn: async () => {
-      const token = await getAccessTokenSilently();
-      return apiGet<Unit[]>('/units', token);
-    }
+    queryFn: () => api.get<Unit[]>('/units')
   });
 
   return data ?? [];

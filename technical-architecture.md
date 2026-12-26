@@ -27,9 +27,10 @@ Big Shop is a recipe management and meal planning application with a hybrid Next
 The app uses Auth0 for authentication:
 - Public route: `/` (landing page)
 - All other routes require authentication
-- JWT tokens are fetched per call site: each `hooks/use-*.ts` query and mutation calls
-  `getAccessTokenSilently()` itself. There is no shared request interceptor (`use-http`
-  and its `FetchProvider` were removed — see `pages/_app.tsx`)
+- Signed-in calls go through `hooks/use-api.ts`, which wraps `lib/api-client.ts` and
+  fetches a token for every request. The few that need more control than that, such as
+  `components/session-guard` and the Dave panel, call `getAccessTokenSilently()`
+  themselves
 - For local development, set `DISABLE_AUTH=true` in `.env.local`
 
 ## Go API Structure

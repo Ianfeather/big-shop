@@ -15,7 +15,7 @@
      read in one glance, this one is for continuous prose. */
   max-width: 34em;
   margin: 0 auto;
-  padding: clamp(var(--space-6), 8vw, 90px) clamp(var(--space-4), 5vw, 60px) var(--space-7);
+  padding: clamp(var(--space-6), 8vw, 90px) var(--gutter) var(--space-7);
 }
 
 .eyebrow {
@@ -60,7 +60,7 @@
 }
 
 .copy a:focus-visible {
-  outline: 2px solid var(--spot);
+  outline: var(--focus-ring);
   outline-offset: 3px;
 }
 

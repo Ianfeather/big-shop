@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import useAuth from './use-auth';
-import { apiDelete, apiGet, apiPost } from '../lib/api-client';
+import useApi from './use-api';
 import { queryKeys } from '../lib/query-keys';
 import type { RegularItem } from '../types/models';
 
@@ -10,7 +9,7 @@ import type { RegularItem } from '../types/models';
 // two share a scope so that they run in order, and the answer to an earlier one
 // can't arrive last and bring back something just removed.
 const useRegulars = () => {
-  const { getAccessTokenSilently } = useAuth();
+  const api = useApi();
   const queryClient = useQueryClient();
   const options = {
     scope: { id: 'regulars' },
@@ -19,19 +18,17 @@ const useRegulars = () => {
 
   const { data } = useQuery<RegularItem[]>({
     queryKey: queryKeys.regulars,
-    queryFn: async () => apiGet<RegularItem[]>('/regulars', await getAccessTokenSilently())
+    queryFn: () => api.get<RegularItem[]>('/regulars')
   });
 
   const add = useMutation({
     ...options,
-    mutationFn: async (name: string) =>
-      apiPost<RegularItem[]>('/regulars', await getAccessTokenSilently(), { name })
+    mutationFn: (name: string) => api.post<RegularItem[]>('/regulars', { name })
   });
 
   const remove = useMutation({
     ...options,
-    mutationFn: async (id: number) =>
-      apiDelete<RegularItem[]>(`/regulars/${id}`, await getAccessTokenSilently())
+    mutationFn: (id: number) => api.delete<RegularItem[]>(`/regulars/${id}`)
   });
 
   return {

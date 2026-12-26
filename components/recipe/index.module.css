@@ -1,7 +1,5 @@
-/* Section heading, same treatment as the Shopping List's "Already bought" and
-   the rail's headings: lowercase serif in claret, over a hairline. The rule
-   lives on the row rather than the h3 so it still spans the full width with an
-   edit button sitting on it. */
+/* A section heading over a hairline. The rule lives on the row rather than the h3
+   so it still spans the full width with an edit button sitting on it. */
 .sectionHeading {
   display: flex;
   align-items: center;
@@ -38,11 +36,7 @@
 }
 
 .heading {
-  font-family: var(--font-heading);
-  font-size: var(--text-md);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--claret);
+  composes: heading from '../section-heading/index.module.css';
   margin: 0;
 }
 

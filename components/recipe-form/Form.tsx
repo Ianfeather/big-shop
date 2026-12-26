@@ -10,9 +10,8 @@ import TagChoices from '@components/tag-choices';
 import MethodImport from '@components/method-import';
 import Spinner from './spinner';
 import useUnits from '@hooks/use-units';
-import useAuth from '@hooks/use-auth';
+import useApi from '@hooks/use-api';
 import useUser from '@hooks/use-user';
-import { apiPost, apiPut, apiDelete, nextApiPost } from '../../lib/api-client';
 import { queryKeys } from '../../lib/query-keys';
 import type { Recipe as RecipeModel, Ingredient, CreatedResponse } from '../../types/models';
 import { recipeImported, RecipeSource } from '../../lib/analytics/events';
@@ -108,7 +107,7 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
   let [bulkError, setBulkError] = useState<string | null>(null);
 
   const router = useRouter();
-  const { getAccessTokenSilently } = useAuth();
+  const api = useApi();
   const queryClient = useQueryClient();
   const methodSection = useRef<HTMLDivElement>(null);
   const scrolledToFocus = useRef(false);
@@ -119,14 +118,13 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
 
   const saveMutation = useMutation({
     mutationFn: async (recipeToSave: FormRecipe): Promise<CreatedResponse | undefined> => {
-      const token = await getAccessTokenSilently();
       if (mode === 'edit') {
-        await apiPut('/recipe', token, recipeToSave);
+        await api.put('/recipe', recipeToSave);
         return undefined;
       }
       // POST /recipe returns the new recipe's id (CreatedResponse) so we can
       // redirect straight to its detail page without a follow-up GET.
-      return apiPost<CreatedResponse>('/recipe', token, recipeToSave);
+      return api.post<CreatedResponse>('/recipe', recipeToSave);
     },
     onSuccess: (result) => {
       // The Recipe summary list carries name and tags, both editable here, and
@@ -175,10 +173,7 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async () => {
-      const token = await getAccessTokenSilently();
-      return apiDelete('/recipe', token, { id: recipe.id });
-    },
+    mutationFn: () => api.delete('/recipe', { id: recipe.id }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.recipes });
       // Remove rather than invalidate: the Recipe is gone, so a refetch would
@@ -198,10 +193,7 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
   // only - it writes nothing, so there is nothing to invalidate. The new
   // Ingredients and Units land when the Recipe itself is saved, above.
   const parseTextMutation = useMutation({
-    mutationFn: async (payload: { text: string }) => {
-      const token = await getAccessTokenSilently();
-      return nextApiPost<ParseTextResult>('/api/parse-recipe-text', payload, token);
-    }
+    mutationFn: (payload: { text: string }) => api.nextPost<ParseTextResult>('/api/parse-recipe-text', payload)
   });
 
   const loading = saveMutation.isPending;

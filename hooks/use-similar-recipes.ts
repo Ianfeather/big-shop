@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import useAuth from './use-auth';
-import { apiPost } from '../lib/api-client';
+import useApi from './use-api';
 import { queryKeys } from '../lib/query-keys';
 import type { SimilarMatch } from '../types/models';
 
@@ -45,7 +44,7 @@ function useDebouncedValue<T>(value: T, delayMs: number): T | typeof UNSET {
 // the previous search's matches under the new search's Exact Matches would be
 // showing the wrong answer.
 const useSimilarRecipes = (query: string, candidateIds: readonly number[]): SimilarMatch[] => {
-  const { getAccessTokenSilently } = useAuth();
+  const api = useApi();
 
   const trimmed = query.trim();
   // Sorted so the same set of Recipes is the same cache entry, whatever order
@@ -70,9 +69,8 @@ const useSimilarRecipes = (query: string, candidateIds: readonly number[]): Simi
     staleTime: Infinity,
     retry: false,
     queryFn: async ({ signal }) => {
-      const token = await getAccessTokenSilently();
-      const body = await apiPost<{ matches: SimilarMatch[] | null }>(
-        '/recipes/similar', token, { query: trimmed, candidateIds: sortedIds }, signal
+      const body = await api.post<{ matches: SimilarMatch[] | null }>(
+        '/recipes/similar', { query: trimmed, candidateIds: sortedIds }, signal
       );
       return body?.matches ?? NONE;
     }

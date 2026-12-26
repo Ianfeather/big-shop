@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import useAuth from './use-auth';
-import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api-client';
+import useApi from './use-api';
 import { queryKeys } from '../lib/query-keys';
 import type { InventoryItem } from '../types/models';
 
@@ -11,20 +10,19 @@ import type { InventoryItem } from '../types/models';
 // cache. They share a scope so that they run in order: otherwise the answer to an
 // earlier change could arrive last and bring back something just removed.
 const useInventory = () => {
-  const { getAccessTokenSilently } = useAuth();
+  const api = useApi();
   const queryClient = useQueryClient();
   const scope = { id: 'inventory' };
   const onSuccess = (items: InventoryItem[]) => { queryClient.setQueryData(queryKeys.inventory, items); };
 
   const { data, error } = useQuery<InventoryItem[]>({
     queryKey: queryKeys.inventory,
-    queryFn: async () => apiGet<InventoryItem[]>('/inventory', await getAccessTokenSilently()),
+    queryFn: () => api.get<InventoryItem[]>('/inventory'),
   });
 
   const add = useMutation({
     scope,
-    mutationFn: async (items: InventoryItem[]) =>
-      apiPost<InventoryItem[]>('/inventory', await getAccessTokenSilently(), items),
+    mutationFn: (items: InventoryItem[]) => api.post<InventoryItem[]>('/inventory', items),
     onSuccess: (items) => {
       onSuccess(items);
       // Adding can create either of these, as saving a Recipe can.
@@ -35,15 +33,14 @@ const useInventory = () => {
 
   const update = useMutation({
     scope,
-    mutationFn: async ({ id, location, quantity, unit }: InventoryItem) =>
-      apiPut<InventoryItem[]>(`/inventory/${id}`, await getAccessTokenSilently(), { location, quantity, unit }),
+    mutationFn: ({ id, location, quantity, unit }: InventoryItem) =>
+      api.put<InventoryItem[]>(`/inventory/${id}`, { location, quantity, unit }),
     onSuccess,
   });
 
   const remove = useMutation({
     scope,
-    mutationFn: async ({ id }: InventoryItem) =>
-      apiDelete<InventoryItem[]>(`/inventory/${id}`, await getAccessTokenSilently()),
+    mutationFn: ({ id }: InventoryItem) => api.delete<InventoryItem[]>(`/inventory/${id}`),
     onSuccess,
   });
 

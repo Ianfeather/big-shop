@@ -1,6 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import useAuth from '@hooks/use-auth';
-import { nextApiPost, nextApiPostFormData } from '../lib/api-client';
+import useApi from '@hooks/use-api';
 import { resizeImage } from '../lib/resize-image';
 import type { PhotoResult } from '../lib/recipe-import/read-photo';
 
@@ -22,21 +21,21 @@ const MAX_LOST_POLLS = 3;
 // The route needs the token because each call spends OpenAI credit. It writes no
 // Big Shop state, so there is nothing to invalidate.
 export default function usePhotoImport<Result>(mode?: 'method' | 'inventory') {
-  const { getAccessTokenSilently } = useAuth();
+  const api = useApi();
 
   const { mutateAsync, isPending } = useMutation({
     mutationFn: async (photo: Blob) => {
       const formData = new FormData();
       formData.append('image', await resizeImage(photo), 'photo.jpg');
       if (mode) formData.append('mode', mode);
-      const { id } = await nextApiPostFormData<{ id: string }>('/api/recipe-image', formData, await getAccessTokenSilently());
+      const { id } = await api.nextPostFormData<{ id: string }>('/api/recipe-image', formData);
 
       let lost = 0;
       for (let poll = 0; poll < MAX_POLLS; poll++) {
         await new Promise((resolve) => setTimeout(resolve, POLL_MS));
         let answer: PhotoResult;
         try {
-          answer = await nextApiPost<PhotoResult>('/api/recipe-image/result', { id }, await getAccessTokenSilently());
+          answer = await api.nextPost<PhotoResult>('/api/recipe-image/result', { id });
           lost = 0;
         } catch (error) {
           lost += 1;

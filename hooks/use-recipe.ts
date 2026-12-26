@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import useAuth from './use-auth';
-import { apiGet } from '../lib/api-client';
+import useApi from './use-api';
 import { queryKeys } from '../lib/query-keys';
 import type { Recipe } from '../types/models';
 
@@ -8,7 +7,7 @@ import type { Recipe } from '../types/models';
 const bareRecipe: Partial<Recipe> = { tags: [], ingredients: [] };
 
 const useRecipe = (id: string | number | undefined) => {
-  const { getAccessTokenSilently } = useAuth();
+  const api = useApi();
   // TanStack Query dedupes concurrent calls under the same queryKey, so
   // React 18 Strict Mode's double-invoked effect just reuses the first
   // request instead of racing a second one against it (see "Data Fetching" in
@@ -20,10 +19,7 @@ const useRecipe = (id: string | number | undefined) => {
     // Before router.isReady, id is undefined (see hooks/use-recipe-id-param.ts)
     // - skip the fetch/mock lookup entirely rather than looking up "undefined".
     enabled: id !== undefined,
-    queryFn: async () => {
-      const token = await getAccessTokenSilently();
-      return apiGet<Recipe>(`/recipe/${id}`, token);
-    }
+    queryFn: () => api.get<Recipe>(`/recipe/${id}`)
   });
 
   // Partial, not Recipe: until the fetch/mock lookup resolves (or if it

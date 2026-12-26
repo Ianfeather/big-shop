@@ -11,7 +11,10 @@ const PROPERTIES_FOR: [RegExp, RegExp][] = [
   [/^--text-/, /^font(-size)?$/],
   [/^--font-/, /^font(-family)?$/],
   [/^--radius-/, /^border-.*radius$/],
-  [/^--shadow-/, /^box-shadow$/]
+  [/^--shadow-/, /^box-shadow$/],
+  [/^--page-width$/, /^max-width$/],
+  [/^--gutter$/, /^padding/],
+  [/^--focus-ring$/, /^outline$/]
 ];
 
 const PAGE = 'pages/dev/design-system.tsx';

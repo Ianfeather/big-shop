@@ -1,22 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
-import useAuth from './use-auth';
-import { apiGet } from '../lib/api-client';
+import useApi from './use-api';
 import { queryKeys } from '../lib/query-keys';
 import type { RecipeSummary } from '../types/models';
 
 
 const useRecipes = () => {
-  const { getAccessTokenSilently } = useAuth();
+  const api = useApi();
   // TanStack Query dedupes concurrent calls under the same queryKey, so
   // React 18 Strict Mode's double-invoked effect just reuses the first
   // request instead of racing a second one against it (see "Data Fetching" in
   // technical-architecture.md, and follow-ups.md #20).
   const { data, isSuccess } = useQuery<RecipeSummary[]>({
     queryKey: queryKeys.recipes,
-    queryFn: async () => {
-      const token = await getAccessTokenSilently();
-      return apiGet<RecipeSummary[]>('/recipes', token);
-    }
+    queryFn: () => api.get<RecipeSummary[]>('/recipes')
   });
 
   // The second element says whether the query has *resolved*, and it exists

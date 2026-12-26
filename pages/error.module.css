@@ -28,7 +28,7 @@
   width: 100%;
   max-width: 30em;
   margin: 0 auto;
-  padding: clamp(var(--space-7), 14vh, 160px) clamp(var(--space-4), 5vw, 60px) var(--space-7);
+  padding: clamp(var(--space-7), 14vh, 160px) var(--gutter) var(--space-7);
   text-align: center;
 }
 

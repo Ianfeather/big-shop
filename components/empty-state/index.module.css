@@ -45,7 +45,7 @@
 /* On a phone there is no second column to sit beside, so the row becomes a
    centred stack and the illustration gets the width the two of them were
    sharing. */
-@media (max-width: 640px) {
+@media (width < 640px) {
   .emptyState {
     flex-direction: column;
     align-items: center;

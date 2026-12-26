@@ -121,14 +121,10 @@
 }
 
 .place {
-  font-family: var(--font-heading);
+  composes: heading from '../section-heading/index.module.css';
   margin: 0 0 var(--space-2);
   padding-bottom: var(--space-1);
   border-bottom: 1px solid var(--rule);
-  font-size: var(--text-md);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--claret);
 }
 
 .items {

@@ -164,7 +164,7 @@ const ShoppingList = ({ shoppingList, extras, buyIngredient, clearList, notice, 
       {
         hasBoughtItems && (
           <div className={styles.boughtContainer}>
-            <h2>Already bought</h2>
+            <h2 className={styles.boughtHeading}>Already bought</h2>
             <ul className={styles.shoppingList}>
               { boughtItems.map((name, i) => (
                 <Item type='ingredient' name={name} item={shoppingList[name]} bought={true} handleClick={buyIngredient} key={i}/>

@@ -140,9 +140,8 @@ export default function App({ Component, pageProps, router }: AppProps) {
 
   // Created once per app instance (not per render) - every hooks/use-*.ts
   // query and useMutation call site reads/writes via this client (see
-  // follow-ups.md #20). Each hook fetches its own auth token rather than
-  // relying on a shared request interceptor (use-http's old FetchProvider,
-  // now removed).
+  // follow-ups.md #20). The auth token is hooks/use-api.ts's job, not this
+  // client's.
   const [queryClient] = useState(() => new QueryClient({
     defaultOptions: {
       queries: {

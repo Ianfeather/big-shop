@@ -1,0 +1,15 @@
+/* The heading over a section: lowercase serif in claret. Lowercase, because
+   uppercase letter-spaced labels read as generic UI chrome, where the rest of this
+   design is a cookbook page.
+
+   Composed into the class of whatever carries it, since that is an h2, h3, h4 or a
+   button depending on the page. The spacing round it is the page's own. A heading in
+   another colour sets --heading-color, and does not restate `color`: the shared
+   stylesheet can load after the page's own and win. */
+.heading {
+  font-family: var(--font-heading);
+  font-size: var(--text-md);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--heading-color, var(--claret));
+}

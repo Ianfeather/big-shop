@@ -34,11 +34,6 @@
   display: none;
 }
 
-.primary:focus-visible {
-  outline: 2px solid var(--spot);
-  outline-offset: 3px;
-}
-
 /* ---------- shared type ---------- */
 
 .eyebrow {
@@ -68,8 +63,8 @@
   display: grid;
   gap: clamp(var(--space-6), 6vw, 80px);
   align-items: start;
-  padding: clamp(var(--space-6), 7vw, 88px) clamp(var(--space-4), 5vw, 60px) clamp(var(--space-5), 4vw, 56px);
-  max-width: 1240px;
+  padding: clamp(var(--space-6), 7vw, 88px) var(--gutter) clamp(var(--space-5), 4vw, 56px);
+  max-width: var(--page-width);
   margin: 0 auto;
 }
 
@@ -104,23 +99,15 @@
 }
 
 .primary {
-  font-family: inherit;
+  composes: solid from '../components/pill-button/index.module.css';
   font-size: var(--text-base);
-  font-weight: 600;
-  color: var(--paper);
-  background: var(--ink);
-  border: 1px solid var(--ink);
-  border-radius: 999px;
   padding: 14px 32px;
-  cursor: pointer;
   text-decoration: none;
   display: inline-block;
   transition: background-color 0.18s ease, transform 0.18s ease;
 }
 
 .primary:hover {
-  background: var(--spot);
-  border-color: var(--spot);
   transform: translateY(-1px);
 }
 
@@ -278,9 +265,9 @@
    wide screens. */
 
 .whySection {
-  max-width: 1240px;
+  max-width: var(--page-width);
   margin: 0 auto;
-  padding: clamp(var(--space-5), 4vw, 56px) clamp(var(--space-4), 5vw, 60px) clamp(var(--space-6), 6vw, 80px);
+  padding: clamp(var(--space-5), 4vw, 56px) var(--gutter) clamp(var(--space-6), 6vw, 80px);
   border-top: 1px solid var(--rule);
 }
 
@@ -319,9 +306,9 @@
 .methodSection,
 .notesSection,
 .sourcesSection {
-  max-width: 1240px;
+  max-width: var(--page-width);
   margin: 0 auto;
-  padding: clamp(var(--space-6), 6vw, 80px) clamp(var(--space-4), 5vw, 60px);
+  padding: clamp(var(--space-6), 6vw, 80px) var(--gutter);
 }
 
 .method {
@@ -382,7 +369,7 @@
 .sources {
   display: grid;
   gap: var(--space-5);
-  max-width: 1240px;
+  max-width: var(--page-width);
   margin: 0 auto;
 }
 
@@ -473,13 +460,13 @@
 .colophonSection {
   background: var(--paper-deep);
   border-block: 1px solid var(--rule);
-  padding: clamp(var(--space-6), 6vw, 80px) clamp(var(--space-4), 5vw, 60px);
+  padding: clamp(var(--space-6), 6vw, 80px) var(--gutter);
 }
 
 .colophon {
   display: grid;
   gap: var(--space-5) clamp(var(--space-5), 5vw, 70px);
-  max-width: 1240px;
+  max-width: var(--page-width);
   margin: 0 auto;
 }
 
@@ -505,9 +492,9 @@
 /* ---------- questions ---------- */
 
 .questionsSection {
-  max-width: 1240px;
+  max-width: var(--page-width);
   margin: 0 auto;
-  padding: clamp(var(--space-6), 6vw, 80px) clamp(var(--space-4), 5vw, 60px);
+  padding: clamp(var(--space-6), 6vw, 80px) var(--gutter);
 }
 
 .questions {

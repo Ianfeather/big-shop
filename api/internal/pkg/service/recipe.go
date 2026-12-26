@@ -820,8 +820,8 @@ func insertTags(ctx context.Context, recipe common.Recipe, db execer) error {
 	return nil
 }
 
-// classifyNewIngredients records the Base Unit, Display Unit and Unit Sizes
-// that Recipe Import proposed for Ingredients the Global Catalog hasn't seen
+// classifyNewIngredients records the Base Unit, Display Unit, Unit Sizes and
+// Macros that Recipe Import proposed for Ingredients the Global Catalog hasn't seen
 // before. Nothing to do for Manual Entry or for editing an existing Recipe,
 // where the payload carries none.
 //
@@ -854,14 +854,18 @@ func insertTags(ctx context.Context, recipe common.Recipe, db execer) error {
 // statement does not abort a MySQL transaction, so the surrounding save is
 // unaffected.
 //
-// Two statements however many Ingredients there are. This runs inside the save's
+// Three statements however many Ingredients there are. This runs inside the save's
 // transaction, which by now holds locks on Unit rows that other people's saves
 // also need, so a round trip for every field of every new Ingredient made them
 // wait as well.
 func classifyNewIngredients(ctx context.Context, recipe common.Recipe, db execer) {
 	var ingredients []common.Ingredient
 	var unitSizes []unitSize
+	var macros []common.Ingredient
 	for _, ingredient := range recipe.Ingredients {
+		if ingredient.Macros != nil && plausible(*ingredient.Macros) {
+			macros = append(macros, ingredient)
+		}
 		if ingredient.BaseUnit != "" || ingredient.DisplayUnit != nil || ingredient.PantryStaple {
 			ingredients = append(ingredients, ingredient)
 		}
@@ -878,6 +882,10 @@ func classifyNewIngredients(ctx context.Context, recipe common.Recipe, db execer
 	}
 	for batch := range slices.Chunk(unitSizes, maxProposalsPerStatement) {
 		writeProposals(ctx, db, "set ingredient unit size", batch, insertUnitSizes)
+	}
+	// After the Base Units, which these figures are per 100 of.
+	for batch := range slices.Chunk(macros, maxProposalsPerStatement) {
+		writeProposals(ctx, db, "set ingredient macros", batch, insertMacros)
 	}
 }
 
@@ -982,6 +990,36 @@ func insertUnitSizes(ctx context.Context, db execer, sizes []unitSize) error {
 		WHERE NOT i.curated
 		ORDER BY p.line
 		ON DUPLICATE KEY UPDATE ingredient_unit_size.ingredient_id = ingredient_unit_size.ingredient_id;`, strings.Join(rows, " UNION ALL "))
+	_, err := db.ExecContext(ctx, query, args...)
+	return err
+}
+
+// insertMacros records the Macros of Ingredients that have none.
+//
+// Not kept from curated Ingredients, unlike the rest: curated is about Units, and
+// here having a row already is what says somebody has answered. What it does check
+// is that the figures are per 100 of the Base Unit the Ingredient ended up with,
+// which is not the proposed one if another was recorded first.
+func insertMacros(ctx context.Context, db execer, ingredients []common.Ingredient) error {
+	rows := make([]string, 0, len(ingredients))
+	args := make([]interface{}, 0, 7*len(ingredients))
+	for line, i := range ingredients {
+		baseUnit := i.BaseUnit
+		if baseUnit == "" {
+			baseUnit = DefaultBaseUnit
+		}
+		rows = append(rows, "SELECT ? AS line, ? AS ingredient, ? AS base_unit, ? AS calories, ? AS protein, ? AS carbs, ? AS fat")
+		args = append(args, line, i.Name, baseUnit, i.Macros.Calories, i.Macros.Protein, i.Macros.Carbs, i.Macros.Fat)
+	}
+	query := fmt.Sprintf(`
+		INSERT INTO ingredient_macros (ingredient_id, calories, protein, carbs, fat)
+		SELECT i.id, p.calories, p.protein, p.carbs, p.fat FROM (%s) p
+		JOIN ingredient i ON i.name = p.ingredient
+		LEFT JOIN unit base ON base.id = i.base_unit_id
+		WHERE COALESCE(base.name, '%s') = p.base_unit
+		ORDER BY p.line
+		ON DUPLICATE KEY UPDATE ingredient_macros.ingredient_id = ingredient_macros.ingredient_id;`,
+		strings.Join(rows, " UNION ALL "), DefaultBaseUnit)
 	_, err := db.ExecContext(ctx, query, args...)
 	return err
 }

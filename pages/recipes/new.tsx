@@ -13,7 +13,7 @@ import { useMutation } from '@tanstack/react-query';
 import { nextApiPost } from '../../lib/api-client';
 import useAuth from '@hooks/use-auth';
 import usePhotoDrafts from '@hooks/use-photo-drafts';
-import type { Recipe as RecipeModel } from '../../types/models';
+import type { Macros, Recipe as RecipeModel } from '../../types/models';
 
 const SOURCE_TABS: { id: 'url' | 'camera' | 'manual'; label: string }[] = [
   { id: 'url', label: 'Recipe Link' },
@@ -29,6 +29,7 @@ interface ParsedIngredient {
   displayUnit?: string;
   unitSizes?: Record<string, number>;
   pantryStaple?: boolean;
+  macros?: Macros;
 }
 
 interface ParseUrlResult {
@@ -48,7 +49,7 @@ interface ParseUrlResult {
 // than appendIngredients, so anything dropped here never reaches the save
 // payload and the ingredient is never classified.
 function normalizeParsedIngredients(ingredients?: ParsedIngredient[]): RecipeModel['ingredients'] {
-  return (ingredients || []).map(({ name, quantity, unit, baseUnit, displayUnit, unitSizes, pantryStaple }) => ({
+  return (ingredients || []).map(({ name, quantity, unit, baseUnit, displayUnit, unitSizes, pantryStaple, macros }) => ({
     name: name || '',
     quantity: quantity || '',
     unit: unit || '',
@@ -56,6 +57,7 @@ function normalizeParsedIngredients(ingredients?: ParsedIngredient[]): RecipeMod
     ...(displayUnit !== undefined && displayUnit !== null ? { displayUnit } : {}),
     ...(unitSizes ? { unitSizes } : {}),
     ...(pantryStaple ? { pantryStaple } : {}),
+    ...(macros ? { macros } : {}),
   }));
 }
 

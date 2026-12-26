@@ -152,6 +152,20 @@ describe('extractRecipe', () => {
     expect(ingredients[1]).not.toHaveProperty('pantryStaple');
   });
 
+  it('carries proposed macros onto the ingredient', async () => {
+    const macros = { calories: 884, protein: 0, carbs: 0, fat: 100 };
+    respondWith({
+      ingredients: [{ name: 'olive oil', quantity: '2', unit: 'tablespoon' }],
+      newIngredients: [
+        { name: 'olive oil', baseUnit: 'millilitre', displayUnit: null, pantryStaple: true, unitSizes: [], macros }
+      ]
+    });
+
+    const { ingredients } = await extractRecipe({ input: htmlToInput('<html><body>x</body></html>') });
+
+    expect(ingredients[0]).toMatchObject({ name: 'olive oil', macros });
+  });
+
   it.each([
     ['a number of people', 4, 4],
     ['nothing stated', null, undefined],

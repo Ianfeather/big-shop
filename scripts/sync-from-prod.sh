@@ -111,7 +111,7 @@ run_mysqldump() {
 }
 
 echo "Exporting shared reference tables (ingredients, units, tags, departments)..."
-run_mysqldump "$TIDB_DB" department unit ingredient tag ingredient_department > "$DUMP_FILE"
+run_mysqldump "$TIDB_DB" department unit ingredient ingredient_macros tag ingredient_department > "$DUMP_FILE"
 
 echo "Exporting your recipes (account_id=${ACCOUNT_ID})..."
 run_mysqldump "$TIDB_DB" recipe --where="account_id=${ACCOUNT_ID}" >> "$DUMP_FILE"
@@ -152,6 +152,7 @@ docker compose exec -T db mysql -uroot -proot bigshop -e "
   TRUNCATE TABLE list_recipe;
   TRUNCATE TABLE recipe;
   TRUNCATE TABLE tag;
+  TRUNCATE TABLE ingredient_macros;
   TRUNCATE TABLE ingredient;
   TRUNCATE TABLE unit;
   TRUNCATE TABLE department;

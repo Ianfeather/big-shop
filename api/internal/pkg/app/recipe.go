@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"recipes/internal/pkg/common"
 	"recipes/internal/pkg/service"
+	"recipes/internal/pkg/telemetry"
 	"strconv"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -76,6 +77,14 @@ func (a *App) getRecipe(ctx context.Context, input *RecipeByIDInput) (*RecipeOut
 		// record of a day-long outage was the status code. See
 		// fail_coverage_test.go, which stops this regressing.
 		return nil, fail(ctx, huma.Error500InternalServerError("Failed to parse recipe from db"), err)
+	}
+
+	// Worked out on every read rather than stored, so a corrected figure reaches
+	// every Recipe at once. Not worth failing the Recipe over.
+	if units, ingredients, err := a.catalogs.Get(ctx, a.db); err != nil {
+		telemetry.RecordWarning(ctx, "load catalogs for macros", err)
+	} else {
+		recipe.Macros = service.RecipeMacros(*recipe, units, ingredients)
 	}
 
 	return &RecipeOutput{Body: *recipe}, nil

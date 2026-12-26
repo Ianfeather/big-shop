@@ -100,6 +100,21 @@ SELECT i.id, u.id, v.size FROM `ingredient` i, `unit` u, (
 ) v
 WHERE i.name = v.ing AND u.name = v.un;
 
+-- Macros, mirroring migration 052, inline for the same reason. Celery is left out
+-- on purpose, so there is an Ingredient nobody has figures for.
+INSERT INTO `ingredient_macros` (ingredient_id, calories, protein, carbs, fat)
+SELECT i.id, v.calories, v.protein, v.carbs, v.fat FROM `ingredient` i JOIN (
+  SELECT 'Spaghetti' AS name, 371 AS calories, 13.04 AS protein, 71.47 AS carbs, 1.51 AS fat
+  UNION ALL SELECT 'Beef Mince', 254, 17.17, 0, 20
+  UNION ALL SELECT 'Onion', 40, 1.1, 7.64, 0.1
+  UNION ALL SELECT 'Garlic Clove', 149, 6.36, 30.96, 0.5
+  UNION ALL SELECT 'Chopped Tomatoes', 16, 0.79, 1.57, 0.25
+  UNION ALL SELECT 'Olive Oil', 813.28, 0, 0, 92
+  UNION ALL SELECT 'Salt', 0, 0, 0, 0
+  UNION ALL SELECT 'Black Pepper', 251, 10.39, 38.65, 3.26
+  UNION ALL SELECT 'Carrot', 41, 0.93, 6.78, 0.24
+) v ON v.name = i.name;
+
 INSERT INTO `ingredient_department` (department_id, ingredient_id)
 SELECT d.id, i.id FROM `department` d, `ingredient` i
 WHERE d.name = 'meat and fish' AND i.name = 'Beef Mince';

@@ -676,6 +676,7 @@ export interface components {
             baseUnit?: string;
             department?: string;
             displayUnit?: string;
+            macros?: components["schemas"]["Macros"];
             name: string;
             pantryStaple?: boolean;
             quantity: string;
@@ -771,6 +772,16 @@ export interface components {
             /** Format: int64 */
             recipeId: number;
         };
+        Macros: {
+            /** Format: double */
+            calories: number;
+            /** Format: double */
+            carbs: number;
+            /** Format: double */
+            fat: number;
+            /** Format: double */
+            protein: number;
+        };
         PreferencesInputBody: {
             /**
              * Format: uri
@@ -791,6 +802,7 @@ export interface components {
             /** Format: int64 */
             id?: number;
             ingredients: components["schemas"]["Ingredient"][] | null;
+            macros?: components["schemas"]["RecipeMacros"];
             method: string;
             name: string;
             notes: string;
@@ -798,6 +810,17 @@ export interface components {
             /** Format: int64 */
             serves?: number;
             tags: string[] | null;
+        };
+        RecipeMacros: {
+            /** Format: int64 */
+            calories: number;
+            /** Format: int64 */
+            carbs: number;
+            /** Format: int64 */
+            fat: number;
+            missing: string[] | null;
+            /** Format: int64 */
+            protein: number;
         };
         RecipeOverview: {
             /**

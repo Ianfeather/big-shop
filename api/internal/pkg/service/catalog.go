@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"database/sql"
+
+	"recipes/internal/pkg/common"
 )
 
 // DefaultBaseUnit is what an Ingredient with no Base Unit set normalises to.
@@ -39,6 +41,8 @@ type IngredientInfo struct {
 	// which is the whole point of moving the judgement here from Recipe Import
 	// (migration 032).
 	PantryStaple bool
+	// Macros is what 100 of BaseUnit is worth, or nil when nobody has said.
+	Macros *common.Macros
 }
 
 // IngredientCatalog maps an Ingredient's name to its measurement metadata.
@@ -73,8 +77,8 @@ func (i IngredientInfo) UnitSize(unit string, units UnitCatalog) (float64, bool)
 	return 0, false
 }
 
-// GetIngredientCatalog loads every Ingredient's Base Unit and Unit Sizes in two
-// queries, for passing into CombineIngredients - which stays pure and never
+// GetIngredientCatalog loads every Ingredient's Base Unit, Unit Sizes and Macros
+// in three queries, for passing into CombineIngredients - which stays pure and never
 // queries for itself.
 //
 // Only Ingredients with something curated appear; IngredientCatalog.Get
@@ -154,6 +158,30 @@ func GetIngredientCatalog(ctx context.Context, db *sql.DB, units UnitCatalog) (I
 		catalog[ingredient] = info
 	}
 	if err := sizes.Err(); err != nil {
+		return nil, err
+	}
+
+	macros, err := db.QueryContext(ctx, `
+		SELECT ingredient.name, calories, protein, carbs, fat
+		FROM ingredient_macros
+		INNER JOIN ingredient ON ingredient.id = ingredient_macros.ingredient_id;
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer macros.Close()
+
+	for macros.Next() {
+		var ingredient string
+		var m common.Macros
+		if err := macros.Scan(&ingredient, &m.Calories, &m.Protein, &m.Carbs, &m.Fat); err != nil {
+			return nil, err
+		}
+		info := catalog.Get(ingredient)
+		info.Macros = &m
+		catalog[ingredient] = info
+	}
+	if err := macros.Err(); err != nil {
 		return nil, err
 	}
 

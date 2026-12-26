@@ -78,58 +78,19 @@
    silently (falls back to a system font with no error) rather than loudly -
    so hand-rolled @font-face against locally vendored files, same pattern the
    app used for Quicksand/Open Sans before. */
+/* Each file is a variable font holding every weight. */
 @font-face {
   font-family: 'fraunces';
-  src: url('/static/fonts/fraunces-500.woff2') format('woff2');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'fraunces';
-  src: url('/static/fonts/fraunces-600.woff2') format('woff2');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'fraunces';
-  src: url('/static/fonts/fraunces-700.woff2') format('woff2');
-  font-weight: 700;
+  src: url('/static/fonts/fraunces.woff2') format('woff2');
+  font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
   font-family: 'jakarta';
-  src: url('/static/fonts/jakarta-400.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'jakarta';
-  src: url('/static/fonts/jakarta-500.woff2') format('woff2');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'jakarta';
-  src: url('/static/fonts/jakarta-600.woff2') format('woff2');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'jakarta';
-  src: url('/static/fonts/jakarta-700.woff2') format('woff2');
-  font-weight: 700;
+  src: url('/static/fonts/jakarta.woff2') format('woff2');
+  font-weight: 200 800;
   font-style: normal;
   font-display: swap;
 }

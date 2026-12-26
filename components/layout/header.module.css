@@ -92,6 +92,17 @@
   color: var(--ink);
 }
 
+/* Four links only fit on a phone without these words. They are hidden from the
+   eye alone, so a screen reader says the same name at every width. */
+.wide {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 a.activeLink {
   color: var(--ink);
   border-bottom-color: var(--color-primary);
@@ -104,5 +115,13 @@ a.activeLink {
     padding-bottom: 0;
     gap: var(--space-4);
     margin-right: var(--space-3);
+  }
+
+  .wide {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
   }
 }

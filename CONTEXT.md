@@ -5,7 +5,7 @@ Recipe management and shared shopping-list generation: users collect Recipes, se
 ## Language
 
 **Account**:
-The sharing/ownership boundary. A group of one or more Users (invited via email) who see and edit the same Recipes and Shopping List. All recipe and shopping-list data is scoped to an Account, never to an individual User directly.
+The sharing/ownership boundary. A group of one or more Users (invited via email) who see and edit the same Recipes, Shopping List and Inventory. All of that data is scoped to an Account, never to an individual User directly.
 _Avoid_: Household, User (when meaning the shared group), Family
 
 **User**:
@@ -101,6 +101,17 @@ A quantity paired with a Unit ("400 gram", "2 tablespoon"). An Ingredient Line c
 
 **Shopping Precision**:
 The rounding a Shopping List Amount is shown at — the list is an instruction to someone in a shop, not the result of a calculation, so "4.444444 teaspoon" is arithmetically honest and useless. The Unit picks the granularity, and everything rounds *up* to it, since rounding down means going home without enough: a Relative Unit to a whole (you can't buy 1.75 tins), a measuring spoon to a quarter (a cook can measure ¼ tsp, not 0.3 tsp), and a weight or volume at a precision scaled to its size (63.3 g to 64 g, 1.04 kg to 1.1 kg). Applied once, when the list is read, so the stored totals stay exact.
+
+**Inventory** ("Your Kitchen" in the app):
+What an Account has at home: a set of Inventory Items, kept up to date by its Users. Nothing changes it on their behalf today. Ticking something off the Shopping List does not add to it, and it does not affect the Shopping List or what Dave suggests.
+_Avoid_: Pantry (reads as Pantry Staple, and leaves out the fridge), Stock
+
+**Inventory Item**:
+One Ingredient kept in one place (cupboard, fridge or freezer), with an Amount when the User gave one. No Amount means "some", not "none"; something that has run out is removed. An Ingredient can be in two places, as two Inventory Items. Adding one that is already there replaces its Amount rather than adding to it, because the User is saying what is there now. It refers to the same Global Catalog Ingredient as Recipes and the Shopping List do, so the three can be compared.
+_Avoid_: Pantry Item
+
+**Inventory Photo**:
+A photo of a shelf, fridge or freezer, read into Inventory Items for the User to check. Nothing is saved until they add what they ticked, an item the reader was unsure of starts unticked, and the photo is not kept. Not Photo Import, which reads Recipes.
 
 **Pantry Staple**:
 A near-universal store-cupboard basic — salt, pepper, cooking oil, flour, butter, sugar — that the Shopping List groups into its own collapsed section instead of listing among the things you actually went out for. A property of the Ingredient (`ingredient.pantry_staple`), not of an Amount: a staple is a staple whatever quantity a Recipe calls for.

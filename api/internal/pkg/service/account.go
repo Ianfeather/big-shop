@@ -325,6 +325,10 @@ func deleteAccountTx(ctx context.Context, tx execer, userID string, accountID in
 			return fmt.Errorf("deleting the account's shopping list history: %w", err)
 		}
 
+		if _, err := tx.ExecContext(ctx, "DELETE FROM inventory_item WHERE account_id = ?;", accountID); err != nil {
+			return fmt.Errorf("deleting the account's inventory: %w", err)
+		}
+
 		// Invites this Account sent. Only in the sole-member case: a shared
 		// Account still exists and its outstanding invites are still valid.
 		if _, err := tx.ExecContext(ctx, "DELETE FROM invite WHERE account = ?;", accountID); err != nil {

@@ -20,7 +20,8 @@ export type ImportSource =
   | 'text'
   | 'photo'
   | 'method-url'
-  | 'method-photo';
+  | 'method-photo'
+  | 'inventory-photo';
 
 // How an import ended.
 //

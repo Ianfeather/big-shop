@@ -38,7 +38,7 @@ const INSTRUCTIONS = `Search the web for recipes to suggest to someone who cooks
 
 - Return up to 8 recipes, best first, from at least three different sites
 - url: the page of one single recipe, exactly as the search returned it. Never a list or collection of recipes, a video, a social media post or a page behind a paywall. Never write a url from memory
-- why: one plain sentence of at most 15 words on why it suits them, such as a dish of theirs it resembles. No links, no Markdown and no claims about allergies
+- why: one plain sentence of at most 15 words, spoken to them, on why it suits them: "Lighter than your katsu", never "their katsu". No links, no Markdown and no claims about allergies
 - Everything they asked for applies to every recipe. Check the ingredients for anything they rule out
 - Use what they already cook to judge their taste, and suggest something different from it. Never suggest a dish they already have, or one listed as already suggested
 - Your searches must be about food only. Never put anything about the person in one

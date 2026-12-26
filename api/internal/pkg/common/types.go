@@ -69,6 +69,18 @@ type Ingredient struct {
 	PantryStaple bool `json:"pantryStaple,omitempty"`
 }
 
+// InventoryItem is an Ingredient an Account has at home. See CONTEXT.md.
+//
+// It embeds Ingredient so that one read from a photo carries the same proposed
+// catalog metadata as one read by Recipe Import. An empty Quantity means nobody
+// said how much there is, and Unit is then empty too.
+type InventoryItem struct {
+	// omitempty because an item being added has no ID yet - see Recipe.ID.
+	ID       int    `json:"id,omitempty"`
+	Location string `json:"location" enum:"cupboard,fridge,freezer"`
+	Ingredient
+}
+
 // Tag contains tag fields
 type Tag struct {
 	Name string `json:"name"`

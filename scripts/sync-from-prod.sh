@@ -150,6 +150,7 @@ docker compose exec -T db mysql -uroot -proot bigshop -e "
   TRUNCATE TABLE part;
   TRUNCATE TABLE ingredient_department;
   TRUNCATE TABLE list_recipe;
+  TRUNCATE TABLE inventory_item;
   TRUNCATE TABLE recipe;
   TRUNCATE TABLE tag;
   TRUNCATE TABLE ingredient;

@@ -68,6 +68,7 @@ func furnish(t *testing.T, db *sql.DB, person dbtest.Person) {
 	_, err := GenerateShoppingList(ctx, []string{strconv.Itoa(id)}, caller, nil, db)
 	must("generating a list", err)
 	must("adding an extra", AddExtraListItem(ctx, caller, "Milk", false, db))
+	must("adding to the inventory", AddInventoryItems(ctx, caller, []common.InventoryItem{inFridge("Milk", "1", "litre")}, db))
 	must("logging a clear", LogShoppingListClearEvent(ctx, caller, db))
 	must("recording consent", RecordConsent(ctx, db, person.UserID, true, "1", ConsentSourceBanner))
 	must("saving a regular", AddRegularItem(ctx, caller, "Bin Bags", db))

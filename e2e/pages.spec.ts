@@ -12,6 +12,7 @@ const PAGES: [path: string, heading: string][] = [
   ['/recipes/1', 'Spaghetti Bolognese'],
   ['/recipes/new', 'Add New Recipe'],
   ['/list', 'Your shopping list'],
+  ['/kitchen', 'Your Kitchen'],
   ['/account', 'Your account'],
   ['/support', 'Stuck, or got something to say?'],
   ['/privacy', 'What we store, and who else sees it.'],

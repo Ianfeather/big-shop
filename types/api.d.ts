@@ -99,6 +99,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List what the account has at home */
+        get: operations["get-inventory"];
+        put?: never;
+        /**
+         * Add to what the account has at home
+         * @description An Ingredient already in that place takes the new amount, or keeps its own if none is given.
+         */
+        post: operations["add-inventory-items"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change an item's amount or where it is kept */
+        put: operations["update-inventory-item"];
+        post?: never;
+        /** Remove an item from what the account has at home */
+        delete: operations["remove-inventory-item"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invite": {
         parameters: {
             query?: never;
@@ -757,6 +796,22 @@ export interface components {
         IngredientName: {
             name: string;
         };
+        InventoryItem: {
+            baseUnit?: string;
+            department?: string;
+            displayUnit?: string;
+            /** Format: int64 */
+            id?: number;
+            /** @enum {string} */
+            location: "cupboard" | "fridge" | "freezer";
+            name: string;
+            pantryStaple?: boolean;
+            quantity: string;
+            unit: string;
+            unitSizes?: {
+                [key: string]: number;
+            };
+        };
         Invite: {
             account_holder: string;
             token: string;
@@ -968,6 +1023,18 @@ export interface components {
             id: number;
             name: string;
         };
+        UpdateInventoryInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example /api/bigshop/schemas/UpdateInventoryInputBody.json
+             */
+            readonly $schema?: string;
+            /** @enum {string} */
+            location: "cupboard" | "fridge" | "freezer";
+            quantity: string;
+            unit: string;
+        };
         User: {
             /**
              * Format: uri
@@ -1171,6 +1238,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IngredientName"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryItem"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "add-inventory-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryItem"][] | null;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryItem"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-inventory-item": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInventoryInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryItem"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "remove-inventory-item": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryItem"][] | null;
                 };
             };
             /** @description Error */

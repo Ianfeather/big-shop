@@ -2,12 +2,13 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { describe, it, expect, vi, beforeEach, afterEach, Mock } from 'vitest';
 
 // Imported transitively by the route, and constructs an OpenAI client at module
-// load - which needs a key that no test should have. Both extractors are
-// stubbed; the upload tests below assert on which of the two a request picked.
+// load - which needs a key that no test should have. Every extractor
+// is stubbed; the upload tests below assert on which one a request picked.
 vi.mock('../../lib/recipe-import/extract', () => ({
   extractRecipesFromPhoto: vi.fn(),
   extractMethod: vi.fn()
 }));
+vi.mock('../../lib/inventory/extract', () => ({ extractInventory: vi.fn() }));
 
 // The route reads the upload with formidable and the file off disk. Neither is
 // what these tests are about, so both are stood in for - `parseFields` below is
@@ -28,6 +29,7 @@ vi.mock('fs/promises', () => ({
 }));
 
 import { extractRecipesFromPhoto, extractMethod } from '../../lib/recipe-import/extract';
+import { extractInventory } from '../../lib/inventory/extract';
 import handler from './recipe-image';
 
 const mockedExtractRecipes = extractRecipesFromPhoto as unknown as Mock;
@@ -137,6 +139,21 @@ describe('recipe-image upload (POST)', () => {
 
     const paths = (fetch as unknown as Mock).mock.calls.map(([url]) => String(url));
     expect(paths).toEqual(['http://api.test/account']);
+  });
+
+  it('reads the food in the photo for a mode=inventory upload', async () => {
+    stubAccountApi({ id: 7 });
+    parseFields = { mode: ['inventory'] };
+    const items = [{ name: 'milk', quantity: '1', unit: 'litre', location: 'fridge', unsure: false }];
+    (extractInventory as unknown as Mock).mockResolvedValue(items);
+    const res = mockRes();
+
+    await handler(mockReq({ method: 'POST', headers: { authorization: 'Bearer good' } }), res);
+
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith({ items });
+    expect(mockedExtractRecipes).not.toHaveBeenCalled();
+    expect(mockedExtractMethod).not.toHaveBeenCalled();
   });
 
   it('leaves out a recipe with nothing in it', async () => {

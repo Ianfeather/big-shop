@@ -60,12 +60,12 @@ const processors = [
   },
   {
     name: 'Netlify',
-    purpose: 'Serving the site, and running the recipe-import and chat endpoints.',
+    purpose: 'Serving the site, and running the endpoints for chat and for reading recipes and photos.',
     where: 'United States',
   },
   {
     name: 'Fly.io',
-    purpose: 'Running the API that reads and writes your recipes and lists.',
+    purpose: 'Running the API that reads and writes your recipes, lists and what is in your kitchen.',
     where: 'Frankfurt',
   },
   {
@@ -80,7 +80,7 @@ const processors = [
   },
   {
     name: 'OpenAI',
-    purpose: 'Reading a recipe you import, and answering when you chat to Dave.',
+    purpose: 'Reading a recipe you import or a photo of your kitchen, and answering when you chat to Dave.',
     where: 'United States',
   },
   {
@@ -209,6 +209,10 @@ export default function Privacy() {
               you buy regularly is kept until you remove it.
             </li>
             <li>
+              <strong>What is in your kitchen.</strong>{' '}The food you say you have, how much of
+              it, where you keep it, and when each item was last changed.
+            </li>
+            <li>
               <strong>Invites you send.</strong>{' '}Not the email address itself. When you invite
               someone, their address is scrambled into a fingerprint that cannot be turned back
               into an address, and only the fingerprint is stored &mdash; enough to show them the
@@ -238,17 +242,23 @@ export default function Privacy() {
           <h2 className={styles.heading}>Recipes are shared with your account, not with the world</h2>
           <p>
             An account can have more than one person on it &mdash; that is the point of it. Anyone
-            you share an account with can see and change every recipe and list on that account.
+            you share an account with can see and change every recipe, the shopping list and what is in the kitchen on that
+            account.
             Ingredient <em>names</em> are the one exception: they are pooled across everybody, so
             that “tin of chopped tomatoes” means the same thing for everyone. Your recipes are not.
           </p>
         </section>
 
         <section className={styles.section}>
-          <h2 className={styles.heading}>Reading recipes, searching them, and Dave</h2>
+          <h2 className={styles.heading}>Reading recipes and photos, searching, and Dave</h2>
           <p>
             When you import a recipe from a link, a photo, or pasted text, the contents are sent to
             OpenAI to be turned into ingredients and a method.
+          </p>
+          <p>
+            A photo of your fridge or cupboard is sent to OpenAI too, to list the food in it. We
+            do not store the photo, only the items you choose to add. The whole picture is sent, so
+            check what else is in it, such as a letter or a calendar on the fridge door.
           </p>
           <p>
             Dave sends more than you might assume, so it is worth being exact. To answer a
@@ -429,8 +439,8 @@ export default function Privacy() {
             </table>
           </div>
           <p className={prose.note}>
-            Your recipes and lists live in Frankfurt. The parts that run in the United States are
-            the website itself, the recipe-reading and chat endpoints, and invite emails; those
+            Your recipes, lists and kitchen live in Frankfurt. The parts that run in the United States are
+            the website itself, the recipe-reading, photo-reading and chat endpoints, and invite emails; those
             transfers rely on each provider’s standard contractual clauses.
           </p>
         </section>
@@ -438,7 +448,7 @@ export default function Privacy() {
         <section className={styles.section}>
           <h2 className={styles.heading}>How long it is kept</h2>
           <p>
-            Your account, recipes and lists are kept until you delete them. Error and
+            Your account, recipes, lists and what is in your kitchen are kept until you delete them. Error and
             performance data is not deleted on request &mdash; it expires on its own after 14
             days, and that expiry is the mechanism rather than a promise to go and find it.
             Invites disappear when accepted or rejected, and any that are never answered are
@@ -471,7 +481,7 @@ export default function Privacy() {
             <Link href="/account">account page</Link>, and it deletes rather than deactivates:
             your login, your name and email address, your cookie choices, every invite you have
             sent or received, and &mdash; if the account is yours alone &mdash; the recipes, the
-            shopping list and its history. The login record itself is removed from Auth0, so the
+            shopping list and its history, and what is in the kitchen. The login record itself is removed from Auth0, so the
             account cannot be signed back into; signing up again would start a brand new, empty
             one.
           </p>

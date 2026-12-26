@@ -3,7 +3,7 @@ import type { ChatCompletionMessageParam } from 'openai/resources/chat/completio
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { availableTools, currentShoppingList, executeToolCall } from '../../../lib/dave/tools';
 import { toModelMessages, today } from '../../../lib/dave/conversation';
-import type { ListStep, MealPlan, RecipeSuggestion } from '../../../lib/dave/types';
+import type { ListStep, MealPlan } from '../../../lib/dave/types';
 import { authenticateAccount } from '../../../lib/authenticate';
 import { withTelemetry } from '../../../lib/telemetry/api-route';
 import { recordAccount, recordError, recordWarning } from '../../../lib/telemetry/span';
@@ -77,7 +77,8 @@ const CHAT_MODEL = 'gpt-5.6-terra';
 // What a turn shows under its message.
 interface Cards {
   plan?: MealPlan;
-  suggestions?: RecipeSuggestion[];
+  // A search of the web to show the result of, from /api/dave/search.
+  searchId?: string;
 }
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -189,8 +190,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
         let args: any;
         try {
           args = JSON.parse(toolCall.function.arguments);
-          // Each costs money, and there is not time for two before Netlify stops
-          // the function.
+          // Each costs money.
           if (toolCall.function.name === 'find_new_recipes') {
             if (searchedWeb) throw new Error('Only one web search is allowed per message. Tell the user what happened.');
             searchedWeb = true;
@@ -198,8 +198,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
           const { undo: steps, ...result } = await executeToolCall(toolCall.function.name, args, authToken, useMockApi);
           undo.push(...(steps ?? []));
           if (result.plan) cards.plan = result.plan;
-          if (result.suggestions) cards.suggestions = result.suggestions;
-          if ((result.plan || result.suggestions) && args.note) notes.push(args.note);
+          if (result.searchId) cards.searchId = result.searchId;
+          if ((result.plan || result.searchId) && args.note) notes.push(args.note);
 
           // Add tool result to conversation
           toolMessages.push({
@@ -246,7 +246,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
       // The model has said its piece in the note, so asking it for another would
       // only make the user wait.
-      if (cards.plan || cards.suggestions) {
+      if (cards.plan || cards.searchId) {
         return answer(notes.join('\n\n') || (cards.plan ? 'Here is a plan.' : 'I found these online.'), cards);
       }
     }

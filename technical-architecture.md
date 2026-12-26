@@ -98,11 +98,12 @@ For authenticated endpoints, copy the `Authorization` header from browser dev to
 
 | Route | File | Purpose |
 |-------|------|---------|
-| `/api/recipe-image` | `recipe-image.ts` | One photo → every recipe in it, each with `doubts`: the amounts that were hard to read. Answers in the request, with one model attempt of up to 50 seconds, because Netlify allows 60. A `mode=method` form field switches it to Method Import — same upload and auth, but only the method is read out of the photo, and the canonical Ingredient/Unit lookup is skipped |
+| `/api/recipe-image` | `recipe-image.ts` | One photo → every recipe in it, each with `doubts`: the amounts that were hard to read. Answers in the request, with one model attempt of up to 50 seconds, because Netlify allows 60. A `mode=method` form field switches it to Method Import — same upload and auth, but only the method is read out of the photo, and the canonical Ingredient/Unit lookup is skipped. `mode=inventory` reads the food in a photo of a fridge or cupboard instead (`lib/inventory/extract.ts`), and answers `{ items }` with no recipes |
 | `/api/parse-recipe-url` | `parse-recipe-url.js` | Fetches a recipe URL, reduces the page to the recipe (`lib/recipe-import/url.js`: a YouTube video's title and description, else schema.org JSON-LD where present, else the page's visible text) and makes one LLM call to extract name/ingredients/method/vegetarian-ness — works against any recipe site, replacing the older per-site DOM-selector-plus-regex scrapers (formerly `pages/api/third-parties/*`, now deleted). 422s rather than returning a recipe with no ingredients |
 | `/api/parse-recipe-text` | `parse-recipe-text.js` | LLM-parses freeform multiline ingredient text (Manual Entry's bulk paste box) into structured ingredient lines |
 | `/api/parse-method-url` | `parse-method-url.ts` | Method Import from a link: same page reduction as `/api/parse-recipe-url`, but one LLM call for the method alone (`extractMethod`), no canonical-name lookup, and it accepts a page with no ingredient list. 422s rather than returning an empty method. Unlike the routes above it requires a valid token |
-| `/api/dave/chat` | `dave/chat.js` | `gpt-5.6-terra` chat with tool calling (find Recipes, propose a Meal Plan, find new recipes on the web, change the Shopping List). The web search is a separate Responses API call (`lib/dave/new-recipes.ts`), at most one a message, billed per search. Reads the Shopping List first and gives it to the model with every message. Requires a valid token |
+| `/api/dave/chat` | `dave/chat.js` | `gpt-5.6-terra` chat with tool calling (find Recipes, propose a Meal Plan, find new recipes on the web, change the Shopping List). The web search is a separate Responses API call (`lib/dave/new-recipes.ts`), at most one a message, billed per search, that runs in the background at OpenAI Reads the Shopping List first and gives it to the model with every message. Requires a valid token |
+| `/api/dave/search` | `dave/search.ts` | The result of a web search Dave started, which his panel polls for. In the background because Netlify cuts a request off at 30 seconds. Checks that each page can be imported before returning it. Requires a valid token |
 | `/api/dave/apply` | `dave/apply.ts` | Runs Dave's list-changing tools for a button in his panel (Add to list, Undo), without the model. Requires a valid token |
 
 The New Recipe page sends each photo separately, three at a time (`hooks/use-photo-drafts.ts`), and keeps the photos and unsaved drafts in IndexedDB (`lib/photo-drafts-store.ts`).
@@ -131,6 +132,7 @@ Two consequences worth knowing before writing a migration:
 | `ingredient_department` | Ingredient ↔ department join |
 | `list` | Shopping list items (account_id, name, quantity, unit, is_bought, department) |
 | `list_recipe` | The Recipes on each Account's Shopping List and the number of people each is being shopped for. `list` cannot say either: its rows are combined, and name only the first Recipe that contributed |
+| `inventory_item` | What each Account has at home: one row per Ingredient per `location` (cupboard, fridge, freezer), with an optional quantity and unit. `updated_at` is when it was last changed; nothing reads it yet |
 | `shopping_list_event` | Append-only log of shopping-list changes (only add_recipe and clear_list are written) — how often and how recently each Recipe was used, which Dave plans from |
 | `account` | Shared account aggregate |
 | `regular_item` | The non-recipe items each Account buys regularly, by name (see CONTEXT.md's Regular Item). Apart from `list` because clearing the list deletes its rows |
@@ -148,6 +150,7 @@ Components are organized by feature with index files:
 - `components/recipe/`: Individual recipe display and editing
 - `components/recipe-form/`: Full recipe editor (ingredients, tags, image upload)
 - `components/photo-drafts/`: Photo Import's unsaved Recipes, each beside its photo (see CONTEXT.md's Recipe Draft)
+- `components/inventory/`: Your Kitchen's add form, list and photo reader (see CONTEXT.md's Inventory). Items read from photos live in component state until they are added, so leaving the page drops them
 - `components/method-import/`: Fills an existing Recipe's Method from a link or a photo, rendered inside the recipe editor in edit mode only (see CONTEXT.md's Method Import)
 - `components/recipe-list/`: Browsable/searchable list of user recipes
 - `components/shopping-list/`: ShoppingList display + Recipes selector sub-components
@@ -184,6 +187,7 @@ full audit, the reasoning, and the commands to re-run it are in
 | Shopping List | `pages/list.js` | Select recipes → auto-generate aggregated shopping list |
 | Recipes | `pages/recipes/index.js` | View, edit, and curate recipe collection |
 | New Recipe | `pages/recipes/new.js` | Add recipe via URL/photo/manual entry (see CONTEXT.md's Recipe Import) |
+| Your Kitchen | `pages/kitchen.tsx` | What the Account has at home, typed in or read from photos (see CONTEXT.md's Inventory) |
 | Account | `pages/account.js` | Invite others, manage members, accept/reject invitations |
 
 ## Custom Hooks
@@ -192,6 +196,7 @@ full audit, the reasoning, and the commands to re-run it are in
 |------|---------|
 | `use-recipes.js` | Fetch all recipes for current user |
 | `use-recipe.js` | Fetch single recipe by ID |
+| `use-inventory.ts` | The Inventory, and the mutations that add, change and remove an item. Every one is answered with the whole Inventory, which replaces the cached copy |
 | `use-viewport.js` | Track window width for responsive design |
 | `use-local-storage-flag.ts` | A boolean view preference kept on the device, read through `useSyncExternalStore` so SSR and the first client render agree |
 | `use-regulars.ts` | The Regular Items, and the mutations that add and remove one. Each is answered with all of them, which replaces the cached copy |
@@ -235,6 +240,7 @@ and the coupling breaks the moment a mutation stops navigating.
 |----------|-------------|-----|
 | Save Recipe (`components/recipe-form/Form.tsx`) | `['recipes']`, `['units']`, plus `['recipe', id]` when editing | Summary list carries name/tags; a save upserts every Unit its ingredients reference (`insertUnits`), so it can create one the cached list lacks |
 | Save a photographed Recipe (`components/photo-drafts/draft-card.tsx`) | `['recipes']`, `['units']` | As above |
+| Add, change or remove an Inventory Item (`hooks/use-inventory.ts`) | nothing refetched for `['inventory']`, which is set from the answer; adding also invalidates `['units']` and `['ingredients']` |
 | Add a photographed Method to a saved Recipe (same file) | `['recipe', id]` | Only the Method changes |
 | Delete Recipe (`Form.tsx`) | `['recipes']`; **removes** `['recipe', id]` | Removed rather than invalidated — refetching a deleted Recipe would 404. Removing is safe with an observer still mounted: it keeps rendering its last value rather than refetching |
 | Add or remove a Regular Item (`hooks/use-regulars.ts`) | nothing refetched; `['regulars']` is set from the answer | Every change answers with all of them |

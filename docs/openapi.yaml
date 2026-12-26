@@ -281,6 +281,43 @@ components:
       required:
         - name
       type: object
+    InventoryItem:
+      additionalProperties: false
+      properties:
+        baseUnit:
+          type: string
+        department:
+          type: string
+        displayUnit:
+          type: string
+        id:
+          format: int64
+          type: integer
+        location:
+          enum:
+            - cupboard
+            - fridge
+            - freezer
+          type: string
+        name:
+          type: string
+        pantryStaple:
+          type: boolean
+        quantity:
+          type: string
+        unit:
+          type: string
+        unitSizes:
+          additionalProperties:
+            format: double
+            type: number
+          type: object
+      required:
+        - location
+        - name
+        - unit
+        - quantity
+      type: object
     Invite:
       additionalProperties: false
       properties:
@@ -721,6 +758,31 @@ components:
         - name
         - id
       type: object
+    UpdateInventoryInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - /api/bigshop/schemas/UpdateInventoryInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        location:
+          enum:
+            - cupboard
+            - fridge
+            - freezer
+          type: string
+        quantity:
+          type: string
+        unit:
+          type: string
+      required:
+        - location
+        - quantity
+        - unit
+      type: object
     User:
       additionalProperties: false
       properties:
@@ -906,6 +968,129 @@ paths:
       summary: List ingredients
       tags:
         - Ingredients
+  /inventory:
+    get:
+      operationId: get-inventory
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/InventoryItem"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List what the account has at home
+      tags:
+        - Inventory
+    post:
+      description: An Ingredient already in that place takes the new amount, or keeps its own if none is given.
+      operationId: add-inventory-items
+      requestBody:
+        content:
+          application/json:
+            schema:
+              items:
+                $ref: "#/components/schemas/InventoryItem"
+              maxItems: 200
+              minItems: 1
+              type:
+                - array
+                - "null"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/InventoryItem"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Add to what the account has at home
+      tags:
+        - Inventory
+  /inventory/{id}:
+    delete:
+      operationId: remove-inventory-item
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: int64
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/InventoryItem"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Remove an item from what the account has at home
+      tags:
+        - Inventory
+    put:
+      operationId: update-inventory-item
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            format: int64
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateInventoryInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/InventoryItem"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: Change an item's amount or where it is kept
+      tags:
+        - Inventory
   /invite:
     post:
       description: Creates an Invite and emails it to the given address.

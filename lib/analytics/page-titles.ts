@@ -26,6 +26,7 @@ const PAGE_TITLES: Record<string, string> = {
   // nowhere better to send them, and a report that could not tell the two apart
   // would be reading a crash rate off the wrong row.
   '/error': 'Error page',
+  '/kitchen': 'Kitchen',
   '/list': 'Shopping list',
   // Where somebody lands after re-authenticating to link a second sign-in to
   // the account they already had. Named for the task, not the outcome: the

@@ -82,8 +82,13 @@ test.describe('chat with Dave', () => {
     const suggestion = (name: string) =>
       ({ name, url: `https://food.example/${name.toLowerCase()}?a=1&b=2`, site: 'food.example', why: 'Like your chilli.' });
     await page.route('**/api/dave/chat', (route) => route.fulfill({ json: { message: {
-      role: 'assistant', content: 'Something new.', suggestions: [suggestion('Laksa'), suggestion('Pho')]
+      role: 'assistant', content: 'Something new.', searchId: 'resp_1'
     } } }));
+    const results = [{ status: 'searching' }, { status: 'done', searches: 1, suggestions: [suggestion('Laksa'), suggestion('Pho')] }];
+    await page.route('**/api/dave/search', (route) => {
+      expect(route.request().postDataJSON()).toEqual({ id: 'resp_1' });
+      return route.fulfill({ json: results.shift() });
+    });
     const fetched: string[] = [];
     await page.route('**/api/parse-recipe-url', (route) => {
       const { url } = route.request().postDataJSON();
@@ -94,6 +99,7 @@ test.describe('chat with Dave', () => {
     await openDave(page);
     await page.getByPlaceholder(PLACEHOLDER).fill('Something new?');
     await page.keyboard.press('Enter');
+    await expect(page.getByText(/^Searching the web/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Laksa', exact: true })).toHaveAttribute('href', suggestion('Laksa').url);
 
     // The second time, the import page is already open under the panel.
@@ -107,6 +113,20 @@ test.describe('chat with Dave', () => {
       await page.getByRole('button', { name: 'Chat with Dave' }).click();
     }
     expect(fetched).toEqual([suggestion('Laksa').url, suggestion('Pho').url]);
+  });
+
+  test('a failed web search says so, and keeps the Undo for what else Dave did', async ({ page }) => {
+    await page.route('**/api/dave/chat', (route) => route.fulfill({ json: { message: {
+      role: 'assistant', content: 'Something new.', searchId: 'resp_1', undo: [{ name: 'remove_extra_items', arguments: { names: ['milk'] } }]
+    } } }));
+    await page.route('**/api/dave/search', (route) => route.fulfill({ status: 502, json: {} }));
+
+    await openDave(page);
+    await page.getByPlaceholder(PLACEHOLDER).fill('Add milk and find something new');
+    await page.keyboard.press('Enter');
+
+    await expect(page.getByText(/my search of the web didn't work/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeEnabled();
   });
 
   test('an old link to /dave opens the panel over the shopping list', async ({ page }) => {

@@ -27,9 +27,11 @@ interface DaveChatProps {
   // The user is on the way to another page.
   onLeave: () => void;
   isLoading: boolean;
+  // What Dave is doing, when it takes longer than an answer usually does.
+  progress?: string | null;
 }
 
-const DaveChat = ({ messages, onSendMessage, onSwapMeal, onAddPlan, onUndo, onLeave, isLoading }: DaveChatProps) => {
+const DaveChat = ({ messages, onSendMessage, onSwapMeal, onAddPlan, onUndo, onLeave, isLoading, progress }: DaveChatProps) => {
   const [input, setInput] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -115,7 +117,8 @@ const DaveChat = ({ messages, onSendMessage, onSwapMeal, onAddPlan, onUndo, onLe
             <div className={styles.messageHeader}>
               <span className={styles.messageRole}>Dave</span>
             </div>
-            <div className={styles.messageContent}>
+            <div className={styles.messageContent} role="status">
+              {progress}
               <div className={styles.typingIndicator}>
                 <span></span>
                 <span></span>

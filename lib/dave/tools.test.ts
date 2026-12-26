@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { availableTools, changesList, currentShoppingList, executeToolCall, toolApiHost } from './tools';
-import { findNewRecipes } from './new-recipes';
+import { startSearch } from './new-recipes';
 import type { ListStep } from './types';
 
-vi.mock('./new-recipes', () => ({ findNewRecipes: vi.fn(async () => ({ suggestions: [], searches: 1 })) }));
+vi.mock('./new-recipes', () => ({ startSearch: vi.fn(async () => 'resp_1') }));
 
 function jsonResponse(body: any, ok = true) {
   return { ok, status: ok ? 200 : 500, json: async () => body };
@@ -250,21 +250,10 @@ describe('changing the shopping list', () => {
   });
 });
 
-describe('find_new_recipes', () => {
-  it('searches with what they cook, most used first', async () => {
-    const suggestions = [{ name: 'Pie', url: 'https://food.example/pie', site: 'food.example', why: 'Pie.' }];
-    vi.mocked(findNewRecipes).mockResolvedValueOnce({ suggestions, searches: 1 });
-
-    expect(await run('find_new_recipes', { note: 'New.', request: 'a pie' })).toMatchObject({ success: true, suggestions });
-    expect(findNewRecipes).toHaveBeenLastCalledWith({
-      request: 'a pie', theirRecipes: ['Chicken Curry', 'Rogan Josh', 'Veggie Chilli'], alreadySuggested: []
-    });
-  });
-
-  it('fails when there is nothing to show, so that Dave says so', async () => {
-    const result = await run('find_new_recipes', { note: 'New.', request: 'a pie' });
-    expect(result.success).toBe(false);
-    expect(result).not.toHaveProperty('suggestions');
+it('find_new_recipes starts a search with what they cook, most used first', async () => {
+  expect(await run('find_new_recipes', { note: 'New.', request: 'a pie' })).toMatchObject({ success: true, searchId: 'resp_1' });
+  expect(startSearch).toHaveBeenLastCalledWith({
+    request: 'a pie', theirRecipes: ['Chicken Curry', 'Rogan Josh', 'Veggie Chilli'], alreadySuggested: []
   });
 });
 

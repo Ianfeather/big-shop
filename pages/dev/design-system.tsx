@@ -34,6 +34,7 @@ const colorGroups = [
       { name: '--ink', value: '#241d26', note: 'type, and the primary action on these surfaces' },
       { name: '--ink-soft', value: '#6b5f6d', note: 'secondary type' },
       { name: '--rule', value: '#ded1c0', note: 'hairline borders and dividers' },
+      { name: '--field-border', value: '#bfb0a0', note: 'text boxes, selects and checkboxes at rest' },
       { name: '--claret', value: '#9c3050', note: 'section headings on paper' },
       { name: '--spot', value: '#8f4bc9', note: 'brand purple, dark enough to be type on paper - logo, hovers' },
     ],
@@ -45,7 +46,7 @@ const colorGroups = [
       { name: '--color-primary-soft', value: '#f0ebf4', note: 'tinted backgrounds' },
       { name: '--color-primary-border', value: '#d7b1f3', note: 'default borders/dividers' },
       { name: '--color-primary-muted', value: '#cbb5dc', note: 'hover state, muted text' },
-      { name: '--color-danger', value: '#eb7070', note: 'destructive actions, errors, required' },
+      { name: '--color-danger', value: '#c4453f', note: 'destructive actions, errors, required' },
     ],
   },
   {
@@ -62,8 +63,8 @@ const colorGroups = [
     colors: [
       { name: '--color-success', value: '#28c17b', note: 'confirmation state, e.g. "Recipe saved" toast' },
       { name: '--color-success-soft', value: '#94c3ae', note: 'pending/loading row background' },
-      { name: '--color-danger-soft', value: '#f1c8c8' },
-      { name: '--color-danger-border', value: '#ed9797' },
+      { name: '--color-danger-soft', value: '#fbeae6' },
+      { name: '--color-danger-border', value: '#ecbcb3' },
     ],
   },
 ];
@@ -90,8 +91,8 @@ const spaceScale = [
 ];
 
 const radiusScale = [
-  ['--radius-sm', '4px'],
-  ['--radius-md', '8px'],
+  ['--radius-sm', '6px'],
+  ['--radius-md', '10px'],
   ['--radius-lg', '20px'],
   ['--radius-round', '50%'],
 ];
@@ -214,10 +215,10 @@ const DesignSystem = () => {
               <p className={styles.intro} style={{ marginBottom: '12px' }}>
                 Two roles only: <code>primary</code> is the one forward action on a
                 screen, <code>danger</code> is destructive. Add <code>outline</code>{' '}
-                for the lower-emphasis &quot;secondary&quot; pattern (Edit, Cancel, inline
+                for the lower-emphasis &quot;secondary&quot; pattern (Edit, inline
                 utilities) - same role colour, less visual weight. Use <code>text</code>{' '}
-                for an action that should read as a link: it takes its size and weight
-                from the text around it.
+                for every way out (Cancel, Discard) and every delete; the button that
+                confirms a delete is solid.
               </p>
               <div className={styles.componentRow}>
                 <Button style="primary" icon="tick">Primary</Button>
@@ -238,6 +239,21 @@ const DesignSystem = () => {
                 <Button text style="danger">Text danger</Button>
                 <Button text disabled>Text disabled</Button>
               </div>
+            </div>
+          </section>
+
+          <section className={styles.section}>
+            <h2 className={styles.sectionTitle}>Fields</h2>
+            <div className={styles.card}>
+              <div className={styles.componentGrid}>
+                <input aria-label="Text box" placeholder="A text box" />
+                <select aria-label="Select"><option>A select</option></select>
+                <textarea aria-label="Textarea" rows={2} placeholder="A textarea" />
+              </div>
+              <p className={styles.intro} style={{ marginTop: '12px', marginBottom: 0 }}>
+                Plain elements, styled once in <code>pages/styles.css</code>. A component sets
+                only what is particular to it, such as a width.
+              </p>
             </div>
           </section>
 

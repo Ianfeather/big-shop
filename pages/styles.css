@@ -8,7 +8,7 @@
   --color-primary-tint: #e3d7f0;
   --color-primary-border: #d7b1f3;
   --color-primary-muted: #cbb5dc;
-  --color-danger: #eb7070;
+  --color-danger: #c4453f;
 
   /* "Cookbook" surface palette. The logged-out homepage and the Shopping List
      are built on these rather than on the lilac/white pairing the rest of the
@@ -27,6 +27,7 @@
   --ink: #241d26;
   --ink-soft: #6b5f6d;
   --rule: #ded1c0;
+  --field-border: #bfb0a0;
   --claret: #9c3050;
   --spot: #8f4bc9;
 
@@ -39,8 +40,8 @@
   /* Semantic colours */
   --color-success: #28c17b;
   --color-success-soft: #94c3ae;
-  --color-danger-soft: #f1c8c8;
-  --color-danger-border: #ed9797;
+  --color-danger-soft: #fbeae6;
+  --color-danger-border: #ecbcb3;
 
   /* Typography */
   --font-heading: 'fraunces', Georgia, 'Times New Roman', serif;
@@ -64,12 +65,16 @@
   --space-7: 50px;
 
   /* Radius scale (consolidates 11 distinct one-off values down to 3 steps) */
-  --radius-sm: 4px;
-  --radius-md: 8px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
   --radius-lg: 20px;
   --radius-round: 50%;
 
-  /* The halo round a focused recipe form field. */
+  /* Every text box, select and button is this tall, which is also the smallest
+     comfortable target for a finger. */
+  --control-height: 44px;
+
+  /* The halo round a focused field. */
   --shadow-focus: 0 0 0 3px var(--color-primary-tint);
 }
 
@@ -78,58 +83,19 @@
    silently (falls back to a system font with no error) rather than loudly -
    so hand-rolled @font-face against locally vendored files, same pattern the
    app used for Quicksand/Open Sans before. */
+/* Each file is a variable font holding every weight. */
 @font-face {
   font-family: 'fraunces';
-  src: url('/static/fonts/fraunces-500.woff2') format('woff2');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'fraunces';
-  src: url('/static/fonts/fraunces-600.woff2') format('woff2');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'fraunces';
-  src: url('/static/fonts/fraunces-700.woff2') format('woff2');
-  font-weight: 700;
+  src: url('/static/fonts/fraunces.woff2') format('woff2');
+  font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
   font-family: 'jakarta';
-  src: url('/static/fonts/jakarta-400.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'jakarta';
-  src: url('/static/fonts/jakarta-500.woff2') format('woff2');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'jakarta';
-  src: url('/static/fonts/jakarta-600.woff2') format('woff2');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'jakarta';
-  src: url('/static/fonts/jakarta-700.woff2') format('woff2');
-  font-weight: 700;
+  src: url('/static/fonts/jakarta.woff2') format('woff2');
+  font-weight: 200 800;
   font-style: normal;
   font-display: swap;
 }
@@ -165,9 +131,65 @@ h1, h2, h3, h4 {
   box-sizing: border-box;
 }
 
-input, select {
+/* Every text box, select and textarea in the app. :where() gives these rules no
+   specificity, so a component can override one property with a plain class. */
+:where(input:not([type='checkbox'], [type='file']), select, textarea) {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-2) 14px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-md);
+  outline: none;
+  background-color: var(--card);
+  color: var(--ink);
   font-family: inherit;
   font-size: var(--text-base);
+  line-height: 1.4;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+:where(input:not([type='checkbox'], [type='file']), select, textarea):hover {
+  border-color: var(--ink-soft);
+}
+
+:where(input:not([type='checkbox'], [type='file']), select, textarea):focus {
+  border-color: var(--spot);
+  box-shadow: var(--shadow-focus);
+}
+
+:where([aria-invalid='true']) {
+  border-color: var(--color-danger);
+}
+
+:where(input, textarea)::placeholder {
+  color: #7a6e7b;
+  opacity: 1;
+}
+
+/* The arrow is drawn here because the browser's own ignores the padding. */
+:where(select) {
+  appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%236b5f6d' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 11px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+:where(textarea) {
+  display: block;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+/* Where the browser can grow a textarea to fit its text, nobody has to drag it. */
+@supports (field-sizing: content) {
+  :where(textarea) {
+    field-sizing: content;
+    resize: none;
+  }
 }
 
 /* Custom checkbox skin. Still a real <input type="checkbox"> underneath -
@@ -179,9 +201,9 @@ input[type='checkbox'] {
   width: 20px;
   height: 20px;
   margin: 0;
-  border: 2px solid var(--color-primary-border);
+  border: 1.5px solid var(--field-border);
   border-radius: var(--radius-sm);
-  background: white;
+  background: var(--card);
   display: inline-block;
   vertical-align: middle;
   position: relative;
@@ -191,12 +213,12 @@ input[type='checkbox'] {
 }
 
 input[type='checkbox']:hover {
-  border-color: var(--color-primary);
+  border-color: var(--spot);
 }
 
 input[type='checkbox']:checked {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
+  background: var(--spot);
+  border-color: var(--spot);
 }
 
 input[type='checkbox']:checked::after {
@@ -212,7 +234,7 @@ input[type='checkbox']:checked::after {
 }
 
 input[type='checkbox']:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--spot);
   outline-offset: 2px;
 }
 

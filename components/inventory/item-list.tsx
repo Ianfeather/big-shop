@@ -43,7 +43,7 @@ const Row = ({ item, update, onRemove }: { item: InventoryItem; update: ReturnTy
         <Fields item={edited} onChange={setEdited} />
         {error && <Message status="error" message="That didn’t save" details={error} />}
         <div className={styles.actions}>
-          <Button type="submit" style="primary" disabled={update.isPending}>Save</Button>
+          <Button type="submit" style="primary" outline={false} disabled={update.isPending}>Save</Button>
           <Button type="button" text onClick={close}>Cancel</Button>
         </div>
       </form>

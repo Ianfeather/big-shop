@@ -140,7 +140,7 @@ const ConfirmLink = () => {
         >
           {complete.isPending ? 'Linking…' : 'Yes, link them'}
         </Button>
-        <Link href="/list" className={styles.cancel}>Cancel</Link>
+        <Button text href="/list">Cancel</Button>
       </div>
     </ConfirmLayout>
   );

@@ -10,13 +10,8 @@
   background: none;
 }
 
-/* Sized against the underlined input beside it rather than the default button
-   padding, so the two line up on the same row. */
 .addButton {
   flex-shrink: 0;
-  align-self: stretch;
-  padding: 0 var(--space-3);
-  font-size: var(--text-sm);
 }
 
 .extraListContainer {
@@ -28,23 +23,6 @@
 .extraListContainer > *:first-child {
   flex: 1;
   min-width: 0;
-}
-
-.saveRegular {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) 0;
-  font-size: var(--text-sm);
-  color: var(--ink-soft);
-  cursor: pointer;
-}
-
-.saveRegular input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--color-primary);
 }
 
 /* The size its text buttons take on. */
@@ -79,9 +57,9 @@
   max-width: 100%;
   min-height: 36px;
   padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--rule);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-lg);
-  background: transparent;
+  background: var(--card);
   color: var(--ink);
   font-family: inherit;
   font-size: var(--text-sm);
@@ -106,9 +84,10 @@
   overflow-wrap: anywhere;
 }
 
-/* Colour and a tick, with no fill, like a ticked Recipe. */
+/* The same as a chosen tag on the recipe form. */
 .regularOnList {
-  border-color: var(--spot);
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
   color: var(--spot);
   font-weight: 600;
 }

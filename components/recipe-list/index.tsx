@@ -98,7 +98,7 @@ const RecipeList = ({ handleRecipeSelect, filterFn = () => true, selectedIds = {
         variant="panel"
         onClick={onClick}
         action={checked && onPeopleChange && people[recipe.id] && (
-          <PeopleStepper recipeName={recipe.name} people={people[recipe.id]} onChange={n => onPeopleChange(recipe.id, n)} />
+          <PeopleStepper label={`People for ${recipe.name}`} people={people[recipe.id]} onChange={n => onPeopleChange(recipe.id, n)} />
         )}
       />
     );

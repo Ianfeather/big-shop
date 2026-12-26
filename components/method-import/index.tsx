@@ -71,7 +71,7 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
   // filled in directly, because there is nothing to weigh it against.
   const deliver = (method: string) => {
     if (!method.trim()) {
-      setError('That did not contain a method. Try another link or photo, or type it in below.');
+      setError('That did not contain a method. Try another link or photo, or type it in.');
       return;
     }
     if (currentMethodRef.current.trim()) {
@@ -100,7 +100,7 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
     try {
       deliver((await readPhoto(file)).method);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not read a method from that photo. Try again, or type it in below.');
+      setError(err instanceof Error ? err.message : 'Could not read a method from that photo. Try again, or type it in.');
     }
   };
 
@@ -131,7 +131,7 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
   return (
     <div className={styles.panel}>
       <div className={styles.header}>
-        <span className={styles.title}>No method yet?</span>
+        <span className={styles.title}>Import the method</span>
         <span className={styles.hint}>Read it off the original page, or photograph the page of the book.</span>
       </div>
 
@@ -139,7 +139,6 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
         tabs={SOURCE_TABS}
         selected={source}
         onSelect={(id) => { setSource(id); setError(null); }}
-        className={styles.sources}
       />
 
       { source === 'url' && (
@@ -148,7 +147,7 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
           <div className={styles.inputGroup}>
             <input
               id="method-import-url"
-              className={styles.input}
+              aria-invalid={!!error}
               placeholder="https://"
               autoComplete="off"
               type="text"
@@ -158,6 +157,7 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
             />
             <Button
               style="primary"
+              outline={false}
               disabled={working}
               onClick={(e) => { e.preventDefault(); fetchFromUrl(urlValue); }}
             >
@@ -180,15 +180,15 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
           <p className={styles.offerHint}>There is already a method here. This is what came back:</p>
           <pre className={styles.offerPreview}>{offered}</pre>
           <div className={styles.offerActions}>
-            <Button style="primary" onClick={(e) => { e.preventDefault(); onMethod(offered); setOffered(null); setApplied(true); setSource(null); }}>
+            <Button style="primary" outline={false} onClick={(e) => { e.preventDefault(); onMethod(offered); setOffered(null); setApplied(true); setSource(null); }}>
               Replace the method
             </Button>
-            <Button onClick={(e) => { e.preventDefault(); setOffered(null); }}>Keep what I have</Button>
+            <Button text onClick={(e) => { e.preventDefault(); setOffered(null); }}>Keep what I have</Button>
           </div>
         </div>
       )}
 
-      { applied && <p className={styles.applied}>Method filled in below - read it over, then save the recipe.</p> }
+      { applied && <p className={styles.applied}>Method filled in - read it over, then save the recipe.</p> }
 
       { error && <div className={styles.error}><Message message={error} status="error" /></div> }
     </div>

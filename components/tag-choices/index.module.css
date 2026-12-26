@@ -1,0 +1,23 @@
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Rounder than a text box, so that a row of them doesn't look like one. */
+.choices label {
+  padding: 8px 16px 8px 12px;
+  border: 1px solid var(--field-border);
+  border-radius: 22px;
+  background: var(--card);
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.choices label:hover {
+  border-color: var(--ink-soft);
+}
+
+.choices label:has(:checked) {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
+}

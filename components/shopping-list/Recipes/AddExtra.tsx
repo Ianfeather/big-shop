@@ -3,6 +3,7 @@ import { KeyboardEvent, MouseEvent, useState } from 'react';
 import SidebarInput from '../../sidebar-input';
 import SidebarHeading from '../../sidebar-heading';
 import Button from '@components/button';
+import Choice from '@components/choice';
 
 interface AddExtraProps {
   // `regular` also saves it as a Regular Item, to put on later lists in one tap.
@@ -31,14 +32,9 @@ const AddExtra = ({ onAdd }: AddExtraProps) => {
       <SidebarHeading>Fancy something extra?</SidebarHeading>
       <div className={styles.extraListContainer}>
         <SidebarInput placeholder="beer, snacks..." id="extra-list-item" value={extraItem} onKeyPress={addExtraItemOnEnter} onChange={(e) => setExtraItem(e.target.value)} />
-        {/* The one solid button on the page. Everything else here is a text
-            action, which left the rail with no focal point at all. */}
-        <Button style="primary" onClick={addExtra} className={styles.addButton}>Add</Button>
+        <Button style="primary" outline={false} onClick={addExtra} className={styles.addButton}>Add</Button>
       </div>
-      <label className={styles.saveRegular}>
-        <input type="checkbox" checked={regular} onChange={(e) => setRegular(e.target.checked)} />
-        I buy this regularly
-      </label>
+      <Choice checked={regular} onChange={setRegular}>I buy this regularly</Choice>
     </div>
   );
 };

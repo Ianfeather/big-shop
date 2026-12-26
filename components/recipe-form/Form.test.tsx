@@ -207,6 +207,22 @@ describe('Form', () => {
     expect(screen.getByLabelText('Ingredients')).toHaveValue('');
   });
 
+  it('keeps the paste box behind a button once there are ingredients', async () => {
+    mockedNextApiPost.mockResolvedValue({ ingredients: [{ name: 'milk', quantity: '1', unit: '' }] });
+    await renderForm({ initialRecipe: { name: 'Omelette', ingredients: [{ name: 'egg', quantity: '2', unit: '' }] } });
+    expect(screen.queryByLabelText('Ingredients')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add ingredients' }));
+    expect(screen.getByLabelText('Ingredients')).toHaveFocus();
+
+    // Still there afterwards, for a list pasted in parts.
+    await userEvent.type(screen.getByLabelText('Ingredients'), 'milk');
+    await userEvent.click(screen.getByText('Parse ingredients'));
+    await waitFor(() => expect(screen.getByText('milk')).toBeInTheDocument());
+    expect(screen.getByText('egg')).toBeInTheDocument();
+    expect(screen.getByLabelText('Ingredients')).toBeInTheDocument();
+  });
+
   it('adds the ingredients once when Parse ingredients is pressed twice', async () => {
     let finish = (_result: unknown) => {};
     mockedNextApiPost.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
@@ -455,31 +471,23 @@ describe('the Featured checkbox', () => {
     };
     beforeEach(() => mockedApiPut.mockClear());
 
+    const serves = () => screen.getByRole('group', { name: 'Serves' });
+
     it('starts a new recipe at 2', async () => {
       await renderForm();
-      expect(screen.getByLabelText('Serves')).toHaveValue(2);
+      expect(serves()).toHaveTextContent('2 people');
     });
 
     it('shows what an import found', async () => {
       await renderForm({ initialRecipe: { name: 'Curry', serves: 6 } });
-      expect(screen.getByLabelText('Serves')).toHaveValue(6);
+      expect(serves()).toHaveTextContent('6 people');
     });
 
     it('saves a change', async () => {
       await renderForm({ initialRecipe: { ...editableRecipe, serves: 4 }, mode: 'edit' });
-      const input = screen.getByLabelText('Serves');
-      await userEvent.clear(input);
-      await userEvent.type(input, '12');
+      await userEvent.click(screen.getByRole('button', { name: 'One more person' }));
       await userEvent.click(screen.getByRole('button', { name: /Update Recipe/ }));
-      expect(await savedServes()).toBe(12);
-    });
-
-    // The API reads a missing value as "leave it alone", and refuses a zero.
-    it('sends nothing for an empty box', async () => {
-      await renderForm({ initialRecipe: { ...editableRecipe, serves: 4 }, mode: 'edit' });
-      await userEvent.clear(screen.getByLabelText('Serves'));
-      await userEvent.click(screen.getByRole('button', { name: /Update Recipe/ }));
-      expect(await savedServes()).toBeUndefined();
+      expect(await savedServes()).toBe(5);
     });
   });
 });

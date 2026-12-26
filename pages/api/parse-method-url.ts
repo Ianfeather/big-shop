@@ -52,7 +52,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (!method?.trim()) {
       recordImportOutcome('method-url', 'empty');
       return res.status(422).json({
-        error: 'No method could be read from that page. Try another link, a photo, or type it in below.',
+        error: 'No method could be read from that page. Try another link, a photo, or type it in.',
       });
     }
 

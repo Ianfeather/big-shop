@@ -33,6 +33,7 @@
   display: flex;
   flex-wrap: wrap;
   align-content: start;
+  justify-content: center;
   gap: var(--space-2);
 }
 
@@ -77,6 +78,10 @@
 
 .recipe {
   min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--card);
 }
 
 .name {
@@ -89,9 +94,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  margin: var(--space-3) 0;
-  padding: var(--space-3);
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
   border-radius: var(--radius-md);
   background: var(--color-primary-soft);
 }
@@ -109,21 +114,27 @@
   margin: var(--space-3) 0;
 }
 
+.field:first-child {
+  margin-top: 0;
+}
+
 .field label {
   display: block;
-  margin-bottom: var(--space-1);
+  margin-bottom: 6px;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
-.field input,
-.field select {
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-primary-border);
-  border-radius: var(--radius-sm);
-  background: var(--card);
-  font-family: inherit;
-  font-size: var(--text-base);
+.heading {
+  margin: var(--space-5) 0 6px;
+  font-family: var(--font-body);
+  letter-spacing: normal;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.heading + .note {
+  margin-top: 0;
 }
 
 .serves {
@@ -131,17 +142,16 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--space-3);
-  margin: var(--space-2) 0;
 }
 
-.ingredients {
-  margin: var(--space-3) 0;
-  padding: 0;
-  list-style: none;
+.ingredients li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
 }
 
 .method {
-  margin: var(--space-3) 0;
+  margin: 0;
+  line-height: 1.55;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
@@ -151,5 +161,5 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  margin-top: var(--space-3);
+  margin-top: var(--space-5);
 }

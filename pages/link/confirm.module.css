@@ -24,10 +24,3 @@
     align-items: center;
   }
 }
-
-/* Cancel is a link and not a Button, deliberately. Two buttons of similar
-   weight make the reader compare them; a link makes the safe way out obvious
-   without competing with the thing they came here to do. */
-.cancel {
-  color: var(--ink-soft);
-}

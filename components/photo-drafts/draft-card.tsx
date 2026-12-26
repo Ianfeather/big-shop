@@ -4,11 +4,10 @@ import Button from '@components/button';
 import Message from '@components/message';
 import PeopleStepper from '@components/people-stepper';
 import Spinner from '@components/recipe-form/spinner';
-import TagPill from '@components/tag-pill';
+import TagChoices from '@components/tag-choices';
 import useAuth from '@hooks/use-auth';
 import useRecipe from '@hooks/use-recipe';
 import useRecipes from '@hooks/use-recipes';
-import useTags from '@hooks/use-tags';
 import { recipeImported } from '../../lib/analytics/events';
 import { apiGet, apiPost, apiPut } from '../../lib/api-client';
 import { queryKeys } from '../../lib/query-keys';
@@ -30,7 +29,6 @@ interface DraftCardProps {
 const DraftCard = ({ draft, previous, asksToJoin, dispatch, onEdit, onSaved }: DraftCardProps) => {
   const { name, ingredients, method, serves, tags, doubts } = draft;
   const id = useId();
-  const allTags = useTags();
   const [recipes] = useRecipes();
   const { getAccessTokenSilently } = useAuth();
   const queryClient = useQueryClient();
@@ -82,7 +80,7 @@ const DraftCard = ({ draft, previous, asksToJoin, dispatch, onEdit, onSaved }: D
       {asksToJoin && previous && (
         <div className={styles.question}>
           <p>Is this the rest of {previous.name || 'the recipe above'}?</p>
-          <Button type="button" style="primary" disabled={saving} onClick={() => dispatch({ type: 'joined', draftId: draft.id })}>Yes, join them</Button>
+          <Button type="button" style="primary" outline={false} disabled={saving} onClick={() => dispatch({ type: 'joined', draftId: draft.id })}>Yes, join them</Button>
           <Button type="button" disabled={saving} onClick={() => change({ separate: true })}>No</Button>
         </div>
       )}
@@ -109,7 +107,7 @@ const DraftCard = ({ draft, previous, asksToJoin, dispatch, onEdit, onSaved }: D
       {fillsMethod && (
         <div className={styles.question}>
           <p>You already have {existing.name}, without a method.</p>
-          <Button type="button" style="primary" disabled={saving} onClick={() => addMethod.mutate(existingId!)}>
+          <Button type="button" style="primary" outline={false} disabled={saving} onClick={() => addMethod.mutate(existingId!)}>
             Add this method to it
             {addMethod.isPending && <Spinner />}
           </Button>
@@ -144,11 +142,13 @@ const DraftCard = ({ draft, previous, asksToJoin, dispatch, onEdit, onSaved }: D
         );
       })}
 
+      <h3 className={styles.heading}>Serves</h3>
       <div className={styles.serves}>
-        <PeopleStepper recipeName={title} people={serves} onChange={(people) => change({ serves: people, servesGuessed: false })} />
+        <PeopleStepper label={`People for ${title}`} field people={serves} onChange={(people) => change({ serves: people, servesGuessed: false })} />
         {draft.servesGuessed && <span className={styles.note}>The page doesn’t say how many it serves.</span>}
       </div>
 
+      <h3 className={styles.heading}>Ingredients</h3>
       {ingredients.length ? (
         <ul className={styles.ingredients}>
           {ingredients.map((ingredient, index) => (
@@ -157,23 +157,16 @@ const DraftCard = ({ draft, previous, asksToJoin, dispatch, onEdit, onSaved }: D
         </ul>
       ) : <p className={styles.note}>No ingredients in this photo.</p>}
 
+      <h3 className={styles.heading}>Method</h3>
       {method ? <p className={styles.method}>{method}</p> : <p className={styles.note}>No method in this photo.</p>}
 
-      <div>
-        {allTags.map((tag) => (
-          <TagPill
-            key={tag}
-            tag={tag}
-            selected={tags.includes(tag)}
-            onClick={() => change({ tags: tags.includes(tag) ? tags.filter((other) => other !== tag) : [...tags, tag] })}
-          />
-        ))}
-      </div>
+      <h3 className={styles.heading}>Tags</h3>
+      <TagChoices selected={tags} onChange={(selected) => change({ tags: selected })} />
 
       {error && <Message status="error" message="That didn’t save" details={error.message} />}
 
       <div className={styles.actions}>
-        <Button type="button" style={fillsMethod ? undefined : 'primary'} disabled={saving || !name.trim()} onClick={() => create.mutate()}>
+        <Button type="button" style={fillsMethod ? undefined : 'primary'} outline={fillsMethod} disabled={saving || !name.trim()} onClick={() => create.mutate()}>
           {existingLoaded ? 'Save as a new recipe' : 'Save recipe'}
           {create.isPending && <Spinner />}
         </Button>

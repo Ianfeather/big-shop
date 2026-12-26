@@ -28,7 +28,7 @@ const Recipes = () => {
       <Grid>
         <MainContent>
           <PageHeading
-            action={<Button href={`/recipes/${id}`} icon="back" style="primary">Cancel edits</Button>}
+            action={<Button href={`/recipes/${id}`} icon="back" text>Cancel edits</Button>}
           >
             {recipe.name}
           </PageHeading>

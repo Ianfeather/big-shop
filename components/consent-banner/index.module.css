@@ -124,6 +124,11 @@
     align-items: stretch;
   }
 
+  /* In a column its basis would be a height. */
+  .copy {
+    flex-basis: auto;
+  }
+
   .actions {
     width: 100%;
   }

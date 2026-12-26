@@ -185,7 +185,7 @@ const InventoryPhotos = () => {
       {photos.length > 0 && reading === 0 && (
         <div className={styles.actions}>
           {found.length > 0 && (
-            <Button type="button" style="primary" disabled={add.isPending || !chosen.length || chosen.some(({ name }) => !name.trim())} onClick={save}>
+            <Button type="button" style="primary" outline={false} disabled={add.isPending || !chosen.length || chosen.some(({ name }) => !name.trim())} onClick={save}>
               Add {things(chosen.length)}
               {add.isPending && <Spinner />}
             </Button>

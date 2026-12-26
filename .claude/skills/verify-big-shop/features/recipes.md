@@ -22,7 +22,7 @@ Preconditions: the seeded recipes are present.
   `Recipe Name` and `Method` (`exact: true`), click `Save Recipe`. The URL becomes
   `/recipes/<id>` and "Recipe saved" appears.
 - **Edit.** Change a field, click `Update Recipe`. The Recipe shows the new value
-  after a reload.
+  after a reload. Servings is a stepper: `One more person` in the group `Serves`.
 - **Delete.** Click `Delete Recipe`. It returns to `/recipes` and the name is gone
   from the sidebar.
 - **Search.** Fill the placeholder `Search...`.

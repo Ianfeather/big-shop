@@ -16,8 +16,8 @@ const Invite = ({token, account_holder: accountHolder, onAccept, onReject, highl
   <div className={`${styles.invite} ${highlighted ? styles.highlighted : ''}`}>
     <span>{accountHolder}:</span>
     <span>
-      <Button style="primary" icon="tick" onClick={onAccept}>Accept</Button>
-      <Button style="danger" icon="cross" onClick={onReject}>Reject</Button>
+      <Button style="primary" outline={false} icon="tick" onClick={onAccept}>Accept</Button>
+      <Button text style="danger" icon="cross" onClick={onReject}>Reject</Button>
     </span>
   </div>
 );

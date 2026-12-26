@@ -23,7 +23,8 @@
   margin-bottom: var(--space-2);
 }
 
-.filterHeading {
+/* Scoped for specificity, for the reason given at .similarHeading. */
+.filterRow .filterHeading {
   margin-bottom: 0;
 }
 

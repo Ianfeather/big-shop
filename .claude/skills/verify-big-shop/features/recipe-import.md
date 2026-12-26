@@ -10,7 +10,8 @@ A user adds a Recipe without typing it out: from a link, a photo or pasted text.
 ## How to get to it (user POV)
 
 - `/recipes/new`: `Recipe Link` (the default) or `Import from Photos`.
-- `Enter Manually`, then the box for pasting ingredients.
+- `Enter Manually`, then the box for pasting ingredients. On a form that already
+  has ingredients, `Add ingredients` opens the box.
 - `/recipes/new?source=camera` from the welcome email.
 - The pencil beside `Method` on the form.
 

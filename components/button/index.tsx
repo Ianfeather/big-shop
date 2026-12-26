@@ -22,8 +22,8 @@ interface ButtonProps {
   // that much weight.
   outline?: boolean;
   iconOnly?: boolean;
-  // Looks like a link, for an action that sits in or beside text. Use `href`
-  // for something that really navigates.
+  // Looks like a link. Every way out (Cancel, Discard) is one, and so is every
+  // delete, in `danger`; the button that confirms a delete is solid.
   text?: boolean;
   [key: string]: unknown;
 }

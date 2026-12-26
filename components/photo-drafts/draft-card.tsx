@@ -142,11 +142,13 @@ const DraftCard = ({ draft, previous, asksToJoin, dispatch, onEdit, onSaved }: D
         );
       })}
 
+      <h3 className={styles.heading}>Serves</h3>
       <div className={styles.serves}>
-        <PeopleStepper recipeName={title} people={serves} onChange={(people) => change({ serves: people, servesGuessed: false })} />
+        <PeopleStepper label={`People for ${title}`} field people={serves} onChange={(people) => change({ serves: people, servesGuessed: false })} />
         {draft.servesGuessed && <span className={styles.note}>The page doesn’t say how many it serves.</span>}
       </div>
 
+      <h3 className={styles.heading}>Ingredients</h3>
       {ingredients.length ? (
         <ul className={styles.ingredients}>
           {ingredients.map((ingredient, index) => (
@@ -155,8 +157,10 @@ const DraftCard = ({ draft, previous, asksToJoin, dispatch, onEdit, onSaved }: D
         </ul>
       ) : <p className={styles.note}>No ingredients in this photo.</p>}
 
+      <h3 className={styles.heading}>Method</h3>
       {method ? <p className={styles.method}>{method}</p> : <p className={styles.note}>No method in this photo.</p>}
 
+      <h3 className={styles.heading}>Tags</h3>
       <TagChoices selected={tags} onChange={(selected) => change({ tags: selected })} />
 
       {error && <Message status="error" message="That didn’t save" details={error.message} />}

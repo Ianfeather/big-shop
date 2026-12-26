@@ -41,12 +41,18 @@
   color: var(--color-danger);
 }
 
-.serves input {
-  width: 90px;
+.wide {
+  grid-column: 1 / -1;
+}
+
+.serves {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .hint {
-  margin: 6px 0 0;
+  margin: 0;
   font-size: var(--text-sm);
   line-height: 1.45;
   color: var(--ink-soft);
@@ -78,7 +84,7 @@
 .ingredientsGroup {
   display: grid;
   gap: 8px;
-  margin-top: var(--space-4);
+  margin-bottom: var(--space-4);
 }
 
 /* The same columns in every row, so that they line up down the list. */

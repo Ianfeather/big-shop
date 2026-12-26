@@ -31,7 +31,7 @@
 /* Every hover rule here is `:not(:disabled)`, so a disabled button keeps its
    resting look under the pointer. */
 .button:disabled {
-  opacity: 0.6;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -79,15 +79,6 @@
 .button.iconOnly {
   width: var(--control-height);
   padding: 0;
-}
-
-/* A faded fill still looks like the thing to press, so a solid button loses its
-   colour instead. */
-.button:not(.outline):disabled {
-  border-color: var(--rule);
-  background: var(--paper-deep);
-  color: var(--ink-soft);
-  opacity: 1;
 }
 
 /* Text modifier: a button that reads as a link. Its size comes from the text

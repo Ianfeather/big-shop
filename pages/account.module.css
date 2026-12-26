@@ -65,7 +65,8 @@
 .confirmActions {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 @media (min-width: 500px) {

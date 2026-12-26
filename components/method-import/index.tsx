@@ -183,7 +183,7 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
             <Button style="primary" outline={false} onClick={(e) => { e.preventDefault(); onMethod(offered); setOffered(null); setApplied(true); setSource(null); }}>
               Replace the method
             </Button>
-            <Button onClick={(e) => { e.preventDefault(); setOffered(null); }}>Keep what I have</Button>
+            <Button text onClick={(e) => { e.preventDefault(); setOffered(null); }}>Keep what I have</Button>
           </div>
         </div>
       )}

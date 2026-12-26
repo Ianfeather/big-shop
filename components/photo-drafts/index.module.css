@@ -125,29 +125,23 @@
   font-weight: 600;
 }
 
+.heading {
+  margin: var(--space-5) 0 6px;
+  font-family: var(--font-body);
+  letter-spacing: normal;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.heading + .note {
+  margin-top: 0;
+}
+
 .serves {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--space-3);
-  margin: var(--space-4) 0;
-}
-
-/* A field here, where on the Shopping List the stepper is part of a row. */
-.serves [role='group'] {
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-md);
-  background: var(--card);
-}
-
-.serves [role='group'] button {
-  width: var(--control-height);
-  height: calc(var(--control-height) - 2px);
-  margin: 0;
-}
-
-.ingredients {
-  margin: var(--space-3) 0;
 }
 
 .ingredients li {
@@ -156,7 +150,7 @@
 }
 
 .method {
-  margin: var(--space-4) 0;
+  margin: 0;
   line-height: 1.55;
   white-space: pre-line;
   overflow-wrap: anywhere;
@@ -167,5 +161,5 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  margin-top: var(--space-4);
+  margin-top: var(--space-5);
 }

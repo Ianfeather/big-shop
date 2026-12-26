@@ -24,6 +24,19 @@
   margin-right: -12px;
 }
 
+.field {
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+}
+
+.field button,
+.field button:last-child {
+  width: var(--control-height);
+  height: calc(var(--control-height) - 2px);
+  margin: 0;
+}
+
 .stepper button:disabled {
   color: var(--gray-300);
   cursor: default;

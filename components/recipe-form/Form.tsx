@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/router'
 import Button from '@components/button';
 import Message from '@components/message';
-import { MIN_PEOPLE, MAX_PEOPLE } from '@components/people-stepper';
+import PeopleStepper from '@components/people-stepper';
 import Choice from '@components/choice';
 import TagChoices from '@components/tag-choices';
 import MethodImport from '@components/method-import';
@@ -33,9 +33,8 @@ interface FormRecipe {
   method: string;
   ingredients: Ingredient[];
   tags: string[];
-  // How many people the quantities feed. Undefined while the box is empty, which
-  // the API reads as "not given": 2 for a new Recipe, unchanged for an edit.
-  serves?: number;
+  // How many people the quantities feed.
+  serves: number;
   // Whether this Recipe is published for any Account to copy (CONTEXT.md's
   // Featured Recipe). Optional, and the undefined case is load-bearing: the API
   // reads a missing `featured` as "no opinion, leave it as it is", so a form
@@ -103,6 +102,9 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
   const isAdmin = useUser()?.isAdmin ?? false;
   let [deleted, setDeleted] = useState(false);
   let [bulkText, setBulkText] = useState('');
+  // The paste box is out of the way once there are ingredients to read, unless
+  // the cook asked for it or is part way through using it.
+  const [adding, setAdding] = useState(false);
   let [bulkError, setBulkError] = useState<string | null>(null);
 
   const router = useRouter();
@@ -260,11 +262,6 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
     setRecipe(updatedRecipe)
   }
 
-  function updateServes(value: string) {
-    const serves = parseInt(value, 10);
-    updateRecipe('serves', serves >= MIN_PEOPLE ? Math.min(serves, MAX_PEOPLE) : undefined);
-  }
-
   // baseUnit/displayUnit/unitSizes are catalog metadata the extractor proposes
   // for ingredients this app has never seen (see CONTEXT.md's Unit Size). They
   // are carried straight through to the save payload rather than shown in the
@@ -333,69 +330,42 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
     return false;
   }
 
+  const showPasteBox = adding || recipe.ingredients.length === 0;
+
   return (
     <form className={styles.form}>
       <div className={styles.grid}>
-        <div className={styles.cell}>
-          <div className={styles.group}>
-            <label htmlFor="recipe-name" className={styles.label}>Recipe Name <span className={styles.required}>*</span></label>
-            <input placeholder="Shepherds Pie" value={recipe.name} autoComplete="off" type="text" id="recipe-name" onChange={(e) => updateRecipe('name', e.target.value)}/>
-          </div>
-          <div className={styles.group}>
-            <label htmlFor="recipe-remote-url" className={styles.label}>Link to the original recipe</label>
-            <input placeholder="https://" value={recipe.remoteUrl} autoComplete="off" type="text" id="recipe-remote-url" onChange={(e) => updateRecipe('remoteUrl', e.target.value)}/>
-          </div>
-          {isAdmin && (
-            <div className={styles.group} role="group" aria-labelledby="recipe-featured">
-              <span id="recipe-featured" className={styles.label}>Featured</span>
-              <Choice checked={recipe.featured ?? false} onChange={(checked) => updateRecipe('featured', checked)}>
-                Anyone can add this recipe to their own collection
-              </Choice>
-            </div>
-          )}
+        <div className={styles.group}>
+          <label htmlFor="recipe-name" className={styles.label}>Recipe Name <span className={styles.required}>*</span></label>
+          <input placeholder="Shepherds Pie" value={recipe.name} autoComplete="off" type="text" id="recipe-name" onChange={(e) => updateRecipe('name', e.target.value)}/>
         </div>
-
-        <div className={styles.cell}>
-          <div className={`${styles.group} ${styles.serves}`}>
-            <label htmlFor="recipe-serves" className={styles.label}>Serves</label>
-            <input type="number" inputMode="numeric" min={MIN_PEOPLE} max={MAX_PEOPLE} value={recipe.serves ?? ''} autoComplete="off" id="recipe-serves" aria-describedby="recipe-serves-hint" onChange={(e) => updateServes(e.target.value)}/>
-            <p id="recipe-serves-hint" className={styles.hint}>How many people the ingredient quantities feed. The shopping list scales from this.</p>
-          </div>
-          <div className={styles.group} role="group" aria-labelledby="recipe-tags">
-            <span id="recipe-tags" className={styles.label}>Tags</span>
-            <TagChoices selected={recipe.tags} onChange={(selected) => updateRecipe('tags', selected)} />
+        <div className={styles.group}>
+          <span className={styles.label} aria-hidden="true">Serves</span>
+          <div className={styles.serves}>
+            <PeopleStepper label="Serves" field people={recipe.serves} onChange={(serves) => updateRecipe('serves', serves)} />
+            <p className={styles.hint}>How many it feeds. Your shopping list scales from this.</p>
           </div>
         </div>
+        <div className={styles.group}>
+          <label htmlFor="recipe-remote-url" className={styles.label}>Link to the original recipe</label>
+          <input placeholder="https://" value={recipe.remoteUrl} autoComplete="off" type="text" id="recipe-remote-url" onChange={(e) => updateRecipe('remoteUrl', e.target.value)}/>
+        </div>
+        <div className={styles.group} role="group" aria-labelledby="recipe-tags">
+          <span id="recipe-tags" className={styles.label}>Tags</span>
+          <TagChoices selected={recipe.tags} onChange={(selected) => updateRecipe('tags', selected)} />
+        </div>
+        {isAdmin && (
+          <div className={`${styles.group} ${styles.wide}`} role="group" aria-labelledby="recipe-featured">
+            <span id="recipe-featured" className={styles.label}>Featured</span>
+            <Choice checked={recipe.featured ?? false} onChange={(checked) => updateRecipe('featured', checked)}>
+              Anyone can add this recipe to their own collection
+            </Choice>
+          </div>
+        )}
 
         <div className={styles.cell}>
           <div className={styles.group}>
-            <label htmlFor="add-ingredients" className={styles.label}>Ingredients</label>
-            <div className={styles.addIngredientSection}>
-              <div className={styles.addIngredientHint}>Paste or type a full ingredient list, one per line - fractions, dual units (&quot;200g/7oz&quot;) and prep notes are all handled automatically.</div>
-              <textarea
-                id="add-ingredients"
-                className={styles.bulkTextarea}
-                rows={5}
-                placeholder={'2 tbsp olive oil\n½ tsp ground cinnamon\n1 red chilli, chopped'}
-                value={bulkText}
-                onChange={(e) => setBulkText(e.target.value)}
-              />
-              <Button
-                style="primary"
-                className={`${parseTextMutation.isPending ? styles.loading : ''}`}
-                disabled={parseTextMutation.isPending}
-                onClick={handleParseIngredients}
-              >
-                Parse ingredients
-                { parseTextMutation.isPending && <Spinner className={styles.loadingIngredients}>Parsing...</Spinner>}
-              </Button>
-              { bulkError && (
-                <div className={styles.bulkError}>
-                  <Message message={bulkError} status='error' />
-                </div>
-              )}
-            </div>
-
+            <label htmlFor={showPasteBox ? 'add-ingredients' : undefined} className={styles.label}>Ingredients</label>
             { recipe.ingredients.length > 0 && (
               <div className={styles.ingredientsGroup}>
                 {
@@ -403,7 +373,7 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
                     return (
                       <div className={styles.ingredientGroup} key={i}>
                         <div>
-                          <label id={ingredient.name.split(' ').join('=')} htmlFor={`ingredient-name-${i}`} className={i !== 0 ? styles.srOnly : styles.columnLabel}>Ingredient </label>
+                          <label id={ingredient.name.split(' ').join('=')} htmlFor={`ingredient-name-${i}`} className={styles.srOnly}>Ingredient </label>
                           <span className={styles.name}>{ingredient.name}</span>
                         </div>
 
@@ -432,6 +402,37 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
                   })
                 }
               </div>
+            )}
+
+            { showPasteBox ? (
+              <div className={styles.addIngredientSection}>
+                <div className={styles.addIngredientHint}>Paste or type a full ingredient list, one per line - fractions, dual units (&quot;200g/7oz&quot;) and prep notes are all handled automatically.</div>
+                <textarea
+                  id="add-ingredients"
+                  autoFocus={adding}
+                  className={styles.bulkTextarea}
+                  rows={5}
+                  placeholder={'2 tbsp olive oil\n½ tsp ground cinnamon\n1 red chilli, chopped'}
+                  value={bulkText}
+                  onChange={(e) => { setBulkText(e.target.value); setAdding(true); }}
+                />
+                <Button
+                  style="primary"
+                  className={`${parseTextMutation.isPending ? styles.loading : ''}`}
+                  disabled={parseTextMutation.isPending}
+                  onClick={handleParseIngredients}
+                >
+                  Parse ingredients
+                  { parseTextMutation.isPending && <Spinner className={styles.loadingIngredients}>Parsing...</Spinner>}
+                </Button>
+                { bulkError && (
+                  <div className={styles.bulkError}>
+                    <Message message={bulkError} status='error' />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Button type="button" style="primary" onClick={() => setAdding(true)}>Add ingredients</Button>
             )}
           </div>
         </div>

@@ -215,10 +215,10 @@ const DesignSystem = () => {
               <p className={styles.intro} style={{ marginBottom: '12px' }}>
                 Two roles only: <code>primary</code> is the one forward action on a
                 screen, <code>danger</code> is destructive. Add <code>outline</code>{' '}
-                for the lower-emphasis &quot;secondary&quot; pattern (Edit, Cancel, inline
+                for the lower-emphasis &quot;secondary&quot; pattern (Edit, inline
                 utilities) - same role colour, less visual weight. Use <code>text</code>{' '}
-                for an action that should read as a link: it takes its size and weight
-                from the text around it.
+                for every way out (Cancel, Discard) and every delete; the button that
+                confirms a delete is solid.
               </p>
               <div className={styles.componentRow}>
                 <Button style="primary" icon="tick">Primary</Button>

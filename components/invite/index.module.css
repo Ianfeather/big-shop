@@ -10,7 +10,7 @@
 }
 
 .invite button {
-  margin-right: var(--space-2);
+  margin-right: var(--space-3);
 }
 
 /* The invitation an emailed link pointed at.

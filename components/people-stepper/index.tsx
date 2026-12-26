@@ -2,17 +2,19 @@ import { UserIcon } from '@components/svg';
 import styles from './index.module.css';
 
 // The same bounds the API enforces (common.Recipe.Serves, ListPeopleInput).
-export const MIN_PEOPLE = 1;
-export const MAX_PEOPLE = 99;
+const MIN_PEOPLE = 1;
+const MAX_PEOPLE = 99;
 
 interface PeopleStepperProps {
-  recipeName: string;
+  label: string;
   people: number;
   onChange: (people: number) => void;
+  // Boxed, to stand in a form beside text boxes.
+  field?: boolean;
 }
 
-const PeopleStepper = ({ recipeName, people, onChange }: PeopleStepperProps) => (
-  <div className={styles.stepper} role="group" aria-label={`People for ${recipeName}`}>
+const PeopleStepper = ({ label, people, onChange, field = false }: PeopleStepperProps) => (
+  <div className={`${styles.stepper} ${field ? styles.field : ''}`} role="group" aria-label={label}>
     <button type="button" aria-label="One fewer person" disabled={people <= MIN_PEOPLE} onClick={() => onChange(people - 1)}>−</button>
     <span className={styles.count} aria-live="polite">
       <UserIcon className={styles.icon} aria-hidden="true" />

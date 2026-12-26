@@ -122,7 +122,7 @@ test.describe('recipe import', () => {
 
     // The form is populated from the parsed result before anything is saved.
     await expect(page.getByLabel('Recipe Name')).toHaveValue(recipeName);
-    await expect(page.getByLabel('Serves')).toHaveValue('5');
+    await expect(page.getByRole('group', { name: 'Serves' })).toContainText('5 people');
     await expect(page.getByText(ingredientName)).toBeVisible();
 
     await page.getByRole('button', { name: 'Save Recipe' }).click();

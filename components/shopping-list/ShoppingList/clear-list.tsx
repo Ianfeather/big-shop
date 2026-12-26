@@ -29,7 +29,7 @@ const ClearList = ({ onClick }: ClearListProps) => {
             <Button text type="button" onClick={() => handleCancel()}>Cancel</Button>
           </>
         ) :
-        <Button text icon="trash" type="button" onClick={() => handleClear()}>
+        <Button text style="danger" icon="trash" type="button" onClick={() => handleClear()}>
           Clear list and start over
         </Button>
       }

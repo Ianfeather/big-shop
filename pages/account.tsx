@@ -371,6 +371,8 @@ const List = () => {
                   email, and every invite you have sent or received.
                 </p>
                 <Button
+                  text
+                  icon="trash"
                   style="danger"
                   onClick={() => { setDeleteError(false); setConfirmingDelete(true); }}
                   disabled={otherMembers === undefined}
@@ -411,7 +413,7 @@ const List = () => {
                   >
                     {deleteAccountMutation.isPending ? 'Deleting\u2026' : 'Yes, delete my account'}
                   </Button>
-                  <Button onClick={() => setConfirmingDelete(false)} disabled={deleteAccountMutation.isPending}>
+                  <Button text onClick={() => setConfirmingDelete(false)} disabled={deleteAccountMutation.isPending}>
                     Cancel
                   </Button>
                 </div>

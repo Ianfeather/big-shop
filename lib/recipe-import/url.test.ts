@@ -67,6 +67,20 @@ describe('htmlToInput', () => {
     );
   });
 
+  it('decodes the entities sites leave in their JSON-LD', () => {
+    const html = `<script type="application/ld+json">${JSON.stringify({
+      '@type': 'Recipe',
+      name: 'Mac &amp; cheese',
+      recipeYield: '4 &ndash; 6',
+      recipeIngredient: ['&frac12; tsp salt', '<b>2</b> eggs'],
+      recipeInstructions: 'Bake until &quot;just set&quot;.'
+    })}</script>`;
+
+    expect(htmlToInput(html).text).toBe(
+      ['Name: Mac & cheese', 'Serves: 4 – 6', 'Ingredients:', '- ½ tsp salt', '- 2 eggs', 'Method:', '1. Bake until "just set".'].join('\n')
+    );
+  });
+
   it('finds a recipe nested in a @graph, with an array @type', () => {
     const html = `<script type="application/ld+json">${JSON.stringify({
       '@graph': [

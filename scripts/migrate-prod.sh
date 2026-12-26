@@ -93,9 +93,9 @@ export TIDB_TLS=true
 #
 # It also fixes what a host toolchain cannot promise: that the Go applying the
 # migration is the Go the code was written for. GO_IMAGE tracks the Dockerfile's
-# build stage; go.mod's `go 1.25.0` and ci.yml's setup-go are the other two
+# build stage; go.mod's `go 1.26.0` and ci.yml's setup-go are the other two
 # places this version is stated, and all four move together.
-GO_IMAGE="golang:1.25-bookworm"
+GO_IMAGE="golang:1.26-bookworm"
 
 # The repo goes in read-only. Nothing in `go run . migrate` writes to the tree -
 # builds land in GOCACHE and downloads in GOMODCACHE, both named volumes below -

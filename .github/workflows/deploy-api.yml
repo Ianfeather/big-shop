@@ -191,9 +191,9 @@ jobs:
       # job - flyctl builds the image on Fly's remote builder, not here.
       - uses: actions/setup-go@v7
         with:
-          # Matches go.mod's `go 1.25.0`, the Dockerfile's build stage and
+          # Matches go.mod's `go 1.26.0`, the Dockerfile's build stage and
           # ci.yml's `go` job.
-          go-version: '1.25'
+          go-version: '1.26'
           cache-dependency-path: api/go.sum
 
       # **The step this workflow was missing.** It had three guards - CI green,

@@ -1,11 +1,15 @@
 /* One control with a choice of segments, sharing its width between them on a phone. */
 .tabs {
   display: flex;
-  width: fit-content;
-  max-width: 100%;
   padding: 4px;
   border-radius: var(--radius-md);
   background: var(--paper-deep);
+}
+
+@media (min-width: 500px) {
+  .tabs {
+    width: fit-content;
+  }
 }
 
 .tab {

@@ -322,7 +322,7 @@ const DesignSystem = () => {
               </div>
               <div className={`${styles.card} ${styles.chatDemo}`}>
                 <div className={styles.cardTitle}>Dave chat</div>
-                <DaveChat messages={daveMessages} onSendMessage={() => {}} onSwapMeal={() => {}} onAddPlan={() => {}} onUndo={() => {}} isLoading={false} />
+                <DaveChat messages={daveMessages} onSendMessage={() => {}} onSwapMeal={() => {}} onAddPlan={() => {}} onUndo={() => {}} onLeave={() => {}} isLoading={false} />
               </div>
             </div>
           </section>

@@ -257,6 +257,11 @@ export default function Privacy() {
             but it means your recipes leave our systems when you chat to him, not just their names.
           </p>
           <p>
+            If you ask Dave for something new, he searches the web through OpenAI. What you asked
+            for and the names of your recipes go to OpenAI, so that it can judge what you would
+            like. He is told to search for food only, and never for anything about you.
+          </p>
+          <p>
             OpenAI processes it on our behalf and, on the API terms Big Shop uses, does not train
             on it.
           </p>

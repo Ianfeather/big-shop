@@ -78,6 +78,37 @@ test.describe('chat with Dave', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
+  test('a recipe Dave found on the web is imported from its button', async ({ page }) => {
+    const suggestion = (name: string) =>
+      ({ name, url: `https://food.example/${name.toLowerCase()}?a=1&b=2`, site: 'food.example', why: 'Like your chilli.' });
+    await page.route('**/api/dave/chat', (route) => route.fulfill({ json: { message: {
+      role: 'assistant', content: 'Something new.', suggestions: [suggestion('Laksa'), suggestion('Pho')]
+    } } }));
+    const fetched: string[] = [];
+    await page.route('**/api/parse-recipe-url', (route) => {
+      const { url } = route.request().postDataJSON();
+      fetched.push(url);
+      return route.fulfill({ json: { name: `Imported ${url}`, method: '', tags: [], ingredients: [{ name: 'noodle', quantity: '1', unit: '' }] } });
+    });
+
+    await openDave(page);
+    await page.getByPlaceholder(PLACEHOLDER).fill('Something new?');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('link', { name: 'Laksa', exact: true })).toHaveAttribute('href', suggestion('Laksa').url);
+
+    // The second time, the import page is already open under the panel.
+    for (const name of ['Laksa', 'Pho']) {
+      const { url } = suggestion(name);
+      await page.getByRole('link', { name: `Import ${name}` }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(page).toHaveURL(/\/recipes\/new$/);
+      await expect(page.getByLabel('Recipe URL')).toHaveValue(url);
+      await expect(page.locator(`input[value="Imported ${url}"]`)).toBeVisible();
+      await page.getByRole('button', { name: 'Chat with Dave' }).click();
+    }
+    expect(fetched).toEqual([suggestion('Laksa').url, suggestion('Pho').url]);
+  });
+
   test('an old link to /dave opens the panel over the shopping list', async ({ page }) => {
     await page.goto('/dave');
     await expect(page.getByRole('dialog', { name: 'Chat with Dave' })).toBeVisible();

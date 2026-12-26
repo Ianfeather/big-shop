@@ -1,0 +1,37 @@
+.card {
+  width: 100%;
+  margin: var(--space-2) 0 0;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  list-style: none;
+}
+
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+.suggestion + .suggestion {
+  border-top: 1px solid var(--rule);
+}
+
+.recipe {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.site {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.why {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+}

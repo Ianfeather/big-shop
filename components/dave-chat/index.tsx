@@ -1,7 +1,8 @@
 import { KeyboardEvent, useState, useRef, useEffect } from 'react';
 import Button from '@components/button';
 import MealPlanCard from '@components/meal-plan';
-import type { ListStep, MealPlan } from '../../lib/dave/types';
+import RecipeSuggestions from '@components/recipe-suggestions';
+import type { ListStep, MealPlan, RecipeSuggestion } from '../../lib/dave/types';
 import styles from './index.module.css';
 
 export interface DaveMessage {
@@ -10,6 +11,7 @@ export interface DaveMessage {
   content: string;
   timestamp: string | Date;
   plan?: MealPlan;
+  suggestions?: RecipeSuggestion[];
   // The changes that would put the Shopping List back as it was before this.
   undo?: ListStep[];
   // The message whose plan this one put on the Shopping List.
@@ -22,10 +24,12 @@ interface DaveChatProps {
   onSwapMeal: (message: DaveMessage, meal: number) => void;
   onAddPlan: (message: DaveMessage) => void;
   onUndo: (message: DaveMessage) => void;
+  // The user is on the way to another page.
+  onLeave: () => void;
   isLoading: boolean;
 }
 
-const DaveChat = ({ messages, onSendMessage, onSwapMeal, onAddPlan, onUndo, isLoading }: DaveChatProps) => {
+const DaveChat = ({ messages, onSendMessage, onSwapMeal, onAddPlan, onUndo, onLeave, isLoading }: DaveChatProps) => {
   const [input, setInput] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -100,6 +104,7 @@ const DaveChat = ({ messages, onSendMessage, onSwapMeal, onAddPlan, onUndo, isLo
                 })}
               />
             )}
+            {message.suggestions && <RecipeSuggestions suggestions={message.suggestions} onImport={onLeave} />}
             {message.id === latestChange && (
               <Button className={styles.undo} type="button" disabled={isLoading} onClick={() => onUndo(message)}>Undo</Button>
             )}

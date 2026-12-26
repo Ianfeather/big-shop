@@ -141,7 +141,7 @@ The async unit of work behind a photo specifically — Photo Import and Method I
 The terms below exist to support Dave and are newer / less battle-tested than the rest of this glossary — treat them as more likely to change shape than e.g. Account or Recipe.
 
 **Dave**:
-The conversational meal-planning assistant (`gpt-5.6-terra`, tool-calling). Only ever searches and acts within the calling User's own Account — never the Global Catalog or other Accounts' Recipes.
+The conversational meal-planning assistant (`gpt-5.6-terra`, tool-calling). Only ever searches and acts within the calling User's own Account — never the Global Catalog or other Accounts' Recipes. Asked for something new, he searches the web instead.
 
 **Shopping List Event**:
 An append-only log entry recording something that happened to the Shopping List (a Recipe added, the list cleared) — the raw material for a Recipe's Uses. Not a snapshot of list contents at a point in time. A Recipe is logged when it joins the list, not each time the list is regenerated with it still there; before 25 December 2026 it was both.
@@ -153,4 +153,8 @@ Putting a Recipe on the Shopping List. The closest thing Big Shop knows to cooki
 **Meal Plan**:
 Several Recipes Dave proposes together, each with a few alternatives to swap in, and a day or a number of people where the User gave one. It lives in the conversation only: nothing reaches the Shopping List until the User adds it, and the days are forgotten then.
 _Avoid_: Menu, Schedule
+
+**Recipe Suggestion**:
+A recipe on someone else's site that Dave found on the web and offers with an Import button. Not a Recipe: it is only a name, a link and a reason, and lives in the conversation. It becomes a Recipe if the User imports it (URL Import) and saves it. Dave only suggests pages that URL Import can read.
+_Avoid_: Recommendation, Featured Recipe (which is Big Shop's own)
 

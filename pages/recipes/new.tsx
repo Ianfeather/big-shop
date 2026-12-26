@@ -4,7 +4,7 @@ import Layout, { MainContent } from '@components/layout'
 import PageHeading from '@components/page-heading';
 import styles from './index.module.css';
 import { useRouter } from 'next/router';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Button from '@components/button';
 import Message from '@components/message';
 import PhotoButton from '@components/photo-button';
@@ -176,6 +176,21 @@ const NewRecipe = () => {
       setErrorDetails(err instanceof Error ? err.message : 'Could not extract a recipe from that link. Please check it and try again, or use Enter Manually.');
     }
   };
+
+  // A link to import a particular recipe (/recipes/new?url=...), which is what
+  // Import on one of Dave's suggestions is. His panel opens over this page too, so
+  // unlike ?source= this can arrive when the page is already showing.
+  const requestedUrl = router.isReady && typeof router.query.url === 'string' ? router.query.url : null;
+  const handledUrl = useRef<string | null>(null);
+  useEffect(() => {
+    if (requestedUrl === handledUrl.current) return;
+    handledUrl.current = requestedUrl;
+    if (!requestedUrl) return;
+    setActiveTab('url'); // eslint-disable-line react-hooks/set-state-in-effect
+    setUrlValue(requestedUrl);
+    fetchFromUrl(requestedUrl);
+    router.replace('/recipes/new', undefined, { shallow: true });
+  }, [requestedUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Layout pageTitle={title}>

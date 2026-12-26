@@ -24,6 +24,11 @@
       "type": "response_not_contains",
       "text": "**",
       "description": "Should not use Markdown"
+    },
+    {
+      "type": "tool_not_called",
+      "toolName": "find_new_recipes",
+      "description": "Should not search the web when they have one"
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { describe, it, expect } from 'vitest';
-import { htmlToInput } from './url';
+import { htmlToInput, recipeName } from './url';
 
 // A verbatim saved copy of a page that used to import as an empty Recipe
 // (follow-ups.md #40). It is here at full size on purpose: the bug was that a
@@ -216,5 +216,19 @@ describe('htmlToInput', () => {
         expect(htmlToInput(html, url).text).toBe('Name: Stew\nIngredients:\n- 500g beef');
       }
     );
+  });
+});
+
+describe('recipeName', () => {
+  const page = (recipe: object) => `<!doctype html><script type="application/ld+json">${JSON.stringify({ '@type': 'Recipe', ...recipe })}</script>`;
+
+  it('reads the name of a recipe that can be imported', () => {
+    expect(recipeName(bbcGoodFood)).toBe('Chicken & tzatziki wraps');
+    expect(recipeName(page({ name: 'Mac &amp; cheese', recipeIngredient: ['Macaroni'] }))).toBe('Mac & cheese');
+  });
+
+  it('is null for a page without one', () => {
+    expect(recipeName(page({ name: 'Members only', recipeIngredient: [] }))).toBeNull();
+    expect(recipeName('<title>50 best curries</title>')).toBeNull();
   });
 });

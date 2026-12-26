@@ -44,7 +44,7 @@ const Button = ({ className = '', onClick, children, href, icon, style, outline 
 
   if (href) {
     return (
-      <Link href={href} className={classes} {...rest}>
+      <Link href={href} className={classes} onClick={onClick} {...rest}>
         { IconElement &&  <IconElement className={styles.svg} /> }
         {children}
       </Link>

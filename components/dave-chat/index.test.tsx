@@ -5,7 +5,7 @@ import { renderToString } from 'react-dom/server';
 import userEvent from '@testing-library/user-event';
 import DaveChat, { type DaveMessage } from './index';
 
-const handlers = { onSendMessage: () => {}, onSwapMeal: () => {}, onAddPlan: () => {}, onUndo: () => {} };
+const handlers = { onSendMessage: () => {}, onSwapMeal: () => {}, onAddPlan: () => {}, onUndo: () => {}, onLeave: () => {} };
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
@@ -94,7 +94,7 @@ describe('DaveChat', () => {
       ({ id, role: 'assistant', content: `message ${id}`, timestamp: '2026-01-01T10:00:00Z', ...rest });
     const onSwapMeal = vi.fn(), onAddPlan = vi.fn(), onUndo = vi.fn();
     const chat = (messages: DaveMessage[]) =>
-      <DaveChat {...{ messages, onSwapMeal, onAddPlan, onUndo }} onSendMessage={() => {}} isLoading={false} />;
+      <DaveChat {...{ messages, onSwapMeal, onAddPlan, onUndo }} onSendMessage={() => {}} onLeave={() => {}} isLoading={false} />;
     const messages = [
       message(1, { plan: plan('Old Pie') }), message(2, { undo }),
       message(3, { undo }), message(4, { plan: plan('Lamb Hotpot') })

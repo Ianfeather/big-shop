@@ -28,6 +28,14 @@ export interface MealPlan {
   added?: boolean;
 }
 
+/** A Recipe on someone else's site, which the User can import. */
+export interface RecipeSuggestion {
+  name: string;
+  url: string;
+  site: string;
+  why: string;
+}
+
 export const chosenOption = (meal: PlannedMeal): PlanOption => meal.options[meal.chosen];
 
 export const mealPeople = (meal: PlannedMeal): number => meal.people ?? chosenOption(meal).serves;

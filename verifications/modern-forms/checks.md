@@ -1,25 +1,25 @@
 # Automated checks: passed
 
-- Commit: `84e0300601c4c34017aa99b9d7e10a92c18404d4`
-- Finished: 2026-12-26 09:14 UTC
+- Commit: `bd9d57ba1bbb8231fcea121f5ee1e2e5e2486bec`
+- Finished: 2026-12-26 12:30 UTC
 - Where: cloud session
 
 | Check | Result | Time |
 | --- | --- | --- |
-| api-types-drift | pass | 1s |
-| e2e | pass | 41s |
+| api-types-drift | pass | 0s |
+| e2e | pass | 63s |
 | go-format | pass | 0s |
-| go-tests | pass | 31s |
-| go-vet | pass | 1s |
-| lint | pass | 15s |
-| migrations | pass | 1s |
+| go-tests | pass | 61s |
+| go-vet | pass | 8s |
+| lint | pass | 11s |
+| migrations | pass | 2s |
 | openapi-drift | pass | 1s |
-| scripts-mode | pass | 1s |
-| types-and-build | pass | 14s |
+| scripts-mode | pass | 0s |
+| types-and-build | pass | 20s |
 | unit-tests | pass | 15s |
 
 ```
- Test Files  68 passed (68)
-      Tests  607 passed (607)
-  88 passed (26.0s)
+ Test Files  71 passed (71)
+      Tests  631 passed (631)
+  90 passed (47.2s)
 ```

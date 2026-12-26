@@ -37,7 +37,7 @@
 
 /* Primary: a forward action - Save, Next, Invite, Accept, Log in. */
 .button.primary {
-  border-color: var(--color-primary-border);
+  border-color: transparent;
   background: var(--color-primary-soft);
   color: var(--spot);
 }
@@ -90,9 +90,9 @@
   opacity: 1;
 }
 
-/* Text modifier: a button that reads as a link. Its size, weight and underline
-   offset come from the text around it, so a page sets those on the parent and
-   needs no override class here. */
+/* Text modifier: a button that reads as a link. Its size comes from the text
+   around it, so a page sets that on the parent and needs no override class
+   here. */
 .button.text {
   position: relative;
   min-height: 0;
@@ -100,9 +100,6 @@
   border: 0;
   background: none;
   font-size: inherit;
-  font-weight: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 /* Room for a finger without moving the text around it. */
 .button.text::after {
@@ -115,11 +112,8 @@
 }
 .button.text:hover:not(:disabled) {
   background: none;
-  color: var(--ink);
-}
-.button.text.danger:hover:not(:disabled) {
-  color: var(--color-danger);
-  text-decoration-thickness: 2px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .svg {

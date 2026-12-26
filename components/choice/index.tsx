@@ -7,7 +7,7 @@ interface ChoiceProps {
   children: ReactNode;
 }
 
-// A checkbox whose whole box can be clicked.
+// A checkbox and its label, with room for a finger.
 const Choice = ({ checked, onChange, children }: ChoiceProps) => (
   <label className={styles.choice}>
     <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />

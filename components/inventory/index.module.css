@@ -33,7 +33,7 @@
 /* The name takes a row of its own until there is room beside it. */
 .fields {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) repeat(2, minmax(0, 4fr));
+  grid-template-columns: minmax(0, 4fr) repeat(2, minmax(0, 5fr));
   gap: var(--space-2);
   flex: 1 1 100%;
 }

@@ -43,13 +43,20 @@
   color: var(--spot);
 }
 
-/* With nothing chosen yet, each segment is raised, so that both look like
-   something to press. */
+/* With nothing chosen yet there is no selection to show, so these are two
+   ordinary buttons. */
 .tabs:not(:has(.active)) {
-  gap: 4px;
+  gap: var(--space-2);
+  padding: 0;
+  background: none;
 }
 
 .tabs:not(:has(.active)) .tab {
-  background: var(--card);
-  color: var(--ink);
+  min-height: var(--control-height);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-md);
+}
+
+.tabs:not(:has(.active)) .tab:hover {
+  border-color: var(--ink);
 }

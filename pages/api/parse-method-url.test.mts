@@ -134,7 +134,7 @@ describe('parse-method-url handler', () => {
 
     expect(res.status).toHaveBeenCalledWith(422);
     expect(res.json).toHaveBeenCalledWith({
-      error: 'No method could be read from that page. Try another link, a photo, or type it in below.'
+      error: 'No method could be read from that page. Try another link, a photo, or type it in.'
     });
   });
 

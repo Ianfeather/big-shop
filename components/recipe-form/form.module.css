@@ -108,28 +108,15 @@
   background-position-x: right 9px;
 }
 
-.trash {
-  width: var(--control-height);
+.ingredientGroup .trash {
   margin-left: -5px;
-  height: var(--control-height);
-  /* The font draws the cross low. */
-  padding: 0 0 var(--space-1);
-  border: none;
-  border-radius: var(--radius-md);
-  background: none;
+  border-color: transparent;
   color: var(--ink-soft);
-  font-size: var(--text-lg);
-  line-height: 1;
-  cursor: pointer;
 }
 
-.trash:hover {
+.ingredientGroup .trash:hover {
   background: var(--color-danger-soft);
   color: var(--color-danger);
-}
-
-.trash:focus-visible {
-  outline: 2px solid var(--spot);
 }
 
 .method {

@@ -424,7 +424,7 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
                         </div>
 
                         <div>
-                          <button className={styles.trash} aria-label="trash" id={String(i)} onClick={(e) => deleteIngredient(e, i)}>×</button>
+                          <Button iconOnly icon="trash" className={styles.trash} aria-label="trash" id={String(i)} onClick={(e) => deleteIngredient(e, i)} />
                         </div>
 
                       </div>
@@ -439,6 +439,7 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
         <div className={styles.cell}>
           <div className={styles.group} ref={methodSection}>
             <label htmlFor="recipe-method" className={styles.label}>Method</label>
+            <textarea placeholder="1. Cook until done" value={recipe.method} autoComplete="off" id="recipe-method" className={styles.method} rows={5} onChange={(e) => updateRecipe('method', e.target.value)}/>
             {/* Edit only. On a new Recipe the page above this form already
                 offers the same two sources for the whole recipe, method
                 included, so a second method-only importer would be a choice
@@ -450,7 +451,6 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
                 defaultOpen={focusSection === 'method'}
               />
             )}
-            <textarea placeholder="1. Cook until done" value={recipe.method} autoComplete="off" id="recipe-method" className={styles.method} rows={5} onChange={(e) => updateRecipe('method', e.target.value)}/>
           </div>
           <div className={styles.group}>
             <label htmlFor="recipe-notes" className={styles.label}>Notes</label>

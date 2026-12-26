@@ -1,7 +1,7 @@
 /* The same panel as the "add ingredients" box: a way to fill the field in, not
    another field. */
 .panel {
-  margin-bottom: var(--space-3);
+  margin-top: var(--space-3);
   padding: var(--space-4);
   border: 1px solid var(--rule);
   border-radius: var(--radius-lg);

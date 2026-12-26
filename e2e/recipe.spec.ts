@@ -38,6 +38,25 @@ test.describe('recipe management', () => {
     await expect(findRecipeIdByName(request, recipeName)).resolves.toBeTruthy();
   });
 
+  test('see a recipe\'s macros per person', async ({ page, request }) => {
+    recipeName = uniqueName('Macros');
+    // Seeded: spaghetti is 371 calories per 100 g, and nobody has figures for celery.
+    const id = await createRecipe(request, {
+      name: recipeName,
+      serves: 4,
+      ingredients: [
+        { name: 'Spaghetti', quantity: '400', unit: 'gram' },
+        { name: 'Celery', quantity: '100', unit: 'gram' },
+      ],
+    });
+
+    await page.goto(`/recipes/${id}`);
+
+    const macros = page.getByRole('region', { name: 'Macros per person' });
+    await expect(macros).toContainText('Calories371');
+    await expect(macros).toContainText('Doesn’t count celery.');
+  });
+
   test('edit a recipe', async ({ page, request }) => {
     recipeName = uniqueName('Edit');
     // Ingredients come from the API, not the UI's bulk-parse box - that box

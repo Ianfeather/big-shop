@@ -148,6 +148,21 @@ func TestGetRecipe(t *testing.T) {
 	}
 }
 
+// The seeded Recipe serves two. Its onion is counted in a unit nobody has given a
+// size for that Ingredient.
+func TestGetRecipeAddsUpItsMacros(t *testing.T) {
+	api := newTestAPI(t)
+
+	got := mustRequest[common.Recipe](t, api, http.MethodGet, "/recipe/spaghetti-bolognese", nil).Macros
+
+	if got == nil {
+		t.Fatal("the recipe has no macros")
+	}
+	if got.Calories != 1509 || !slices.Equal(got.Missing, []string{"Onion"}) {
+		t.Errorf("got %+v, want 1509 calories and only Onion missing", got)
+	}
+}
+
 // Another Account's Recipe is, to this caller, not there.
 func TestRecipesAreOutOfReachOfOtherAccounts(t *testing.T) {
 	api := newTestAPI(t)

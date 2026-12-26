@@ -123,6 +123,7 @@ Two consequences worth knowing before writing a migration:
 | `recipe` | Recipe records (id, name, slug, remote_url, account_id), plus `serves`, how many people its quantities feed (2 unless somebody says) |
 | `ingredient` | Canonical ingredient names, plus `base_unit_id` (what its Amounts are added up in), `display_unit_id` (what a Shopping List shows them as) and `pantry_staple` (grouped away on the Shopping List by default — see CONTEXT.md's Pantry Staple) |
 | `ingredient_unit_size` | How much one `<unit>` of an `<ingredient>` is, in that ingredient's base unit — average weight, pack size and density are all this one relation (see [ADR-0004](./docs/adr/0004-unit-size-as-one-relation.md)) |
+| `ingredient_macros` | Calories, protein, carbohydrate and fat per 100 of an ingredient's base unit. No row means not known (see [ADR-0012](./docs/adr/0012-macros-are-calculated-from-the-catalog.md)) |
 | `unit` | Measurement units (gram, litre, teaspoon, packet, etc.), each with a `kind` (weight/volume/relative), a `factor` for Absolute Units, and an optional `default_size` |
 | `part` | Recipe ↔ ingredient join (recipe_id, ingredient_id, unit_id, quantity) |
 | `tag` | Recipe tags (Vegetarian, Batch Cook, etc.) |

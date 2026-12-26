@@ -124,6 +124,9 @@ func randomProposals(random *rand.Rand, n int) common.Recipe {
 					[]float64{5, 0.53, 1.0 / 3, 150, 0, -1, 1e12}[random.IntN(7)]
 			}
 		}
+		if random.IntN(3) > 0 {
+			line.Macros = &common.Macros{Calories: []float64{120, 0, 884, 4000, -5}[random.IntN(5)], Protein: float64(random.IntN(30))}
+		}
 		recipe.Ingredients = append(recipe.Ingredients, line)
 	}
 	return recipe
@@ -158,16 +161,32 @@ func classifyOneValueAtATime(ctx context.Context, recipe common.Recipe, db exece
 			}
 		}
 	}
+	// Last, because an Ingredient's Base Unit can come from a later line.
+	for _, i := range recipe.Ingredients {
+		if i.Macros == nil || i.Macros.Calories < 0 || i.Macros.Calories > 950 {
+			continue
+		}
+		base := i.BaseUnit
+		if base == "" {
+			base = "gram"
+		}
+		db.ExecContext(ctx, `
+			INSERT INTO ingredient_macros (ingredient_id, calories, protein, carbs, fat)
+			SELECT i.id, ?, ?, 0, 0 FROM ingredient i LEFT JOIN unit u ON u.id = i.base_unit_id
+			WHERE i.name = ? AND COALESCE(u.name, 'gram') = ?
+			ON DUPLICATE KEY UPDATE ingredient_macros.ingredient_id = ingredient_macros.ingredient_id`,
+			i.Macros.Calories, i.Macros.Protein, i.Name, base)
+	}
 }
 
-// catalogRows is every Ingredient and every Unit Size, with all their columns but
+// catalogRows is every Ingredient, Unit Size and set of Macros, with all their columns but
 // the times.
 func catalogRows(t *testing.T, db interface {
 	Query(string, ...any) (*sql.Rows, error)
 }) []string {
 	t.Helper()
 	var all []string
-	for _, table := range []string{"ingredient", "ingredient_unit_size"} {
+	for _, table := range []string{"ingredient", "ingredient_unit_size", "ingredient_macros"} {
 		rows, err := db.Query("SELECT * FROM " + table)
 		if err != nil {
 			t.Fatal(err)

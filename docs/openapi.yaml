@@ -238,6 +238,8 @@ components:
           type: string
         displayUnit:
           type: string
+        macros:
+          $ref: "#/components/schemas/Macros"
         name:
           type: string
         pantryStaple:
@@ -429,6 +431,27 @@ components:
         - recipeId
         - people
       type: object
+    Macros:
+      additionalProperties: false
+      properties:
+        calories:
+          format: double
+          type: number
+        carbs:
+          format: double
+          type: number
+        fat:
+          format: double
+          type: number
+        protein:
+          format: double
+          type: number
+      required:
+        - calories
+        - protein
+        - carbs
+        - fat
+      type: object
     PreferencesInputBody:
       additionalProperties: false
       properties:
@@ -465,6 +488,8 @@ components:
           type:
             - array
             - "null"
+        macros:
+          $ref: "#/components/schemas/RecipeMacros"
         method:
           type: string
         name:
@@ -491,6 +516,34 @@ components:
         - method
         - ingredients
         - tags
+      type: object
+    RecipeMacros:
+      additionalProperties: false
+      properties:
+        calories:
+          format: int64
+          type: integer
+        carbs:
+          format: int64
+          type: integer
+        fat:
+          format: int64
+          type: integer
+        missing:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        protein:
+          format: int64
+          type: integer
+      required:
+        - calories
+        - protein
+        - carbs
+        - fat
+        - missing
       type: object
     RecipeOverview:
       additionalProperties: false

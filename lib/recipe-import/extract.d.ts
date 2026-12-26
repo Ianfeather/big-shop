@@ -1,3 +1,5 @@
+import type { Macros } from '../../types/models';
+
 export interface ExtractedIngredient {
   name: string;
   quantity: string;
@@ -10,6 +12,7 @@ export interface ExtractedIngredient {
   displayUnit?: string;
   unitSizes?: Record<string, number>;
   pantryStaple?: boolean;
+  macros?: Macros;
 }
 
 export interface ExtractInput {

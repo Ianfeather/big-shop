@@ -5,7 +5,7 @@ import icons from '@components/svg';
 import styles from './index.module.css';
 
 const PencilIcon = icons.pencil;
-import type { Recipe as RecipeModel } from '../../types/models';
+import type { Recipe as RecipeModel, RecipeMacros } from '../../types/models';
 
 // The only place in the app where stored data becomes an href, and therefore
 // the only place a scheme test is load-bearing. `remoteUrl` is a free-text
@@ -87,6 +87,25 @@ const SectionHeading = ({ children, addLabel, editHref }: { children: ReactNode;
   </div>
 );
 
+// An estimate, and it says so: the figures are typical ones for each ingredient, and
+// whatever could not be counted is named rather than left out in silence.
+const Macros = ({ macros }: { macros: RecipeMacros }) => {
+  const missing = macros.missing || [];
+  return (
+    <section className={styles.macros} aria-label="Macros per person">
+      <dl className={styles.macroList}>
+        <div><dt>Calories</dt><dd>{macros.calories}</dd></div>
+        <div><dt>Protein</dt><dd>{macros.protein} g</dd></div>
+        <div><dt>Carbs</dt><dd>{macros.carbs} g</dd></div>
+        <div><dt>Fat</dt><dd>{macros.fat} g</dd></div>
+      </dl>
+      <p className={styles.macroNote}>
+        Estimated per person.{ missing.length > 0 && ` Doesn’t count ${missing.join(', ').toLowerCase()}.` }
+      </p>
+    </section>
+  );
+};
+
 const Recipe = ({ recipe }: { recipe: Partial<RecipeModel> }) => {
   const ingredients = recipe.ingredients || [];
   // Whitespace-only method text counts as missing: it renders as an empty
@@ -118,6 +137,7 @@ const Recipe = ({ recipe }: { recipe: Partial<RecipeModel> }) => {
           Featured &mdash; anyone can add this recipe to their own collection.
         </p>
       )}
+      { recipe.macros && <Macros macros={recipe.macros} /> }
       <div className={styles.section}>
         <SectionHeading addLabel="Add ingredients" editHref={ingredients.length ? undefined : editHref}>
           Ingredients

@@ -67,6 +67,30 @@ type Ingredient struct {
 	// "not proposed" genuinely are the same thing here and there is no sentinel
 	// to collide with.
 	PantryStaple bool `json:"pantryStaple,omitempty"`
+	// Macros is Recipe Import's proposal for what 100 of this Ingredient's Base
+	// Unit is worth. Only fills a gap, like the rest of this metadata.
+	Macros *Macros `json:"macros,omitempty"`
+}
+
+// Macros is the energy in some amount of food, in kcal, and its protein,
+// carbohydrate and fat, in grams. Carbohydrate leaves out fibre, as a UK label
+// does.
+type Macros struct {
+	Calories float64 `json:"calories"`
+	Protein  float64 `json:"protein"`
+	Carbs    float64 `json:"carbs"`
+	Fat      float64 `json:"fat"`
+}
+
+// RecipeMacros is a Recipe's Macros for one person, to the nearest whole number.
+type RecipeMacros struct {
+	Calories int `json:"calories"`
+	Protein  int `json:"protein"`
+	Carbs    int `json:"carbs"`
+	Fat      int `json:"fat"`
+	// Missing names the Ingredients the figures leave out, because their amount
+	// could not be weighed or nothing is known about them.
+	Missing []string `json:"missing"`
 }
 
 // Tag contains tag fields
@@ -92,6 +116,10 @@ type Recipe struct {
 	// edit leaves the stored value alone, so a client that has never heard of
 	// this field cannot reset it.
 	Serves int `json:"serves,omitempty" minimum:"1" maximum:"99"`
+	// Macros is worked out when one Recipe is read. Ignored on a write, and allowed
+	// there because the edit form sends back the Recipe it was given. Absent when
+	// too few of the ingredients can be counted.
+	Macros *RecipeMacros `json:"macros,omitempty"`
 	// People is how many the Recipe is being shopped for. Set only while a
 	// Shopping List is generated, and never part of the API.
 	People int `json:"-"`

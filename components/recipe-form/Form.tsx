@@ -287,7 +287,7 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
   // while writing a recipe, and the server ignores them for any ingredient that
   // already has values.
   function appendIngredients(parsedIngredients: Partial<Ingredient>[]) {
-    const newIngredients = parsedIngredients.map(({ name, quantity, unit, baseUnit, displayUnit, unitSizes, pantryStaple }) => ({
+    const newIngredients = parsedIngredients.map(({ name, quantity, unit, baseUnit, displayUnit, unitSizes, pantryStaple, macros }) => ({
       name: (name || '').trim(),
       quantity: quantity || '',
       unit: unit || '',
@@ -295,6 +295,7 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
       ...(displayUnit !== undefined && displayUnit !== null ? { displayUnit } : {}),
       ...(unitSizes ? { unitSizes } : {}),
       ...(pantryStaple ? { pantryStaple } : {}),
+      ...(macros ? { macros } : {}),
     }));
     setRecipe(prevRecipe => ({
       ...prevRecipe,

@@ -96,3 +96,29 @@ describe('the Featured note', () => {
     expect(screen.queryByText(/anyone can add this recipe/i)).toBeNull();
   });
 });
+
+describe('Macros', () => {
+  const macros = { calories: 616, protein: 32, carbs: 71, fat: 18, missing: [] as string[] };
+
+  it('shows them per person, as an estimate', () => {
+    render(<Recipe recipe={{ macros }} />);
+
+    const section = screen.getByRole('region', { name: 'Macros per person' });
+    expect(section).toHaveTextContent('Calories616');
+    expect(section).toHaveTextContent('Protein32 g');
+    expect(section).toHaveTextContent('Estimated per person.');
+    expect(section).not.toHaveTextContent('Doesn’t count');
+  });
+
+  it('names the ingredients it could not count', () => {
+    render(<Recipe recipe={{ macros: { ...macros, missing: ['Celery', 'Saffron'] } }} />);
+
+    expect(screen.getByText('Estimated per person. Doesn’t count celery, saffron.')).toBeInTheDocument();
+  });
+
+  it('shows nothing when there are none', () => {
+    render(<Recipe recipe={{ ingredients: [] }} />);
+
+    expect(screen.queryByRole('region', { name: 'Macros per person' })).not.toBeInTheDocument();
+  });
+});

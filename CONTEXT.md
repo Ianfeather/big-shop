@@ -96,6 +96,10 @@ Every Unit Size, Base Unit and Display Unit is either **curated** (chosen by a p
 **Display Unit**:
 The Unit an Ingredient's combined total is *shown* in on the Shopping List, as distinct from the Base Unit it was added up in — "2 tins" rather than "800 g", because tins are what you buy. Usually a Relative Unit, and optional: an Ingredient without one is shown in its Base Unit. Never affects the arithmetic, only the reading of it, and the base total stays visible alongside so an approximate Unit Size can't quietly mislead.
 
+**Macros**:
+The calories, protein, carbohydrate and fat in food. Recorded for an Ingredient per 100 of its Base Unit, and shown for a Recipe per person: every Ingredient Line weighed through its Unit Size, added up, and divided by Serves. Always an estimate, from typical figures and raw weights. An Ingredient Line that cannot be weighed, or whose Ingredient has no figures, is named beside the total rather than guessed at, and a Recipe that is mostly such lines shows no Macros. Carbohydrate leaves out fibre, as a UK label does. See [ADR-0012](./docs/adr/0012-macros-are-calculated-from-the-catalog.md).
+_Avoid_: Nutrition (it covers no vitamins, salt, sugar or fibre)
+
 **Amount**:
 A quantity paired with a Unit ("400 gram", "2 tablespoon"). An Ingredient Line carries exactly one; an Ingredient Item carries one or more.
 

@@ -1,156 +1,193 @@
+/* The form is laid out by its own width, because the edit page shares the screen
+   with a sidebar and the new recipe page does not. */
 .form {
-  margin: var(--space-5) 0 200px;
+  container-type: inline-size;
+  margin: var(--space-5) 0 var(--space-6);
 }
 
-.form label {
-  display: block;
-  margin-bottom: var(--space-2);
-  font-size: var(--text-base);
-  font-weight: bold;
-}
-
-@media (min-width: 500px) {
-  .form label {
-    font-size: var(--text-md);
-  }
-}
-
+/* In the markup, and on a phone: details, ingredients, method. Side by side, the
+   ingredients take a column to themselves and the method follows the details. */
 .grid {
   display: grid;
-  grid-template-columns: 1fr;
   gap: 0 var(--space-6);
 }
 
-@media (min-width: 1000px) {
-  .grid {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.gridCell {
+.details,
+.ingredients,
+.method {
   min-width: 0;
 }
 
+@container (min-width: 700px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .ingredients {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+.group {
+  margin-bottom: 26px;
+}
+
+.label,
+.columnLabel {
+  display: block;
+  margin-bottom: 6px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.columnLabel {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.required {
+  color: var(--color-danger);
+}
+
+.serves input {
+  width: 90px;
+}
+
+.hint {
+  margin: 6px 0 0;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: 8px 14px 8px 12px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  line-height: 1.35;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.choice:hover {
+  border-color: var(--ink-soft);
+}
+
+.choice:has(:checked) {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
+}
+
+.addIngredientSection {
+  padding: var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+.addIngredientHint {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.bulkTextarea {
+  min-height: 130px;
+  margin-bottom: var(--space-3);
+}
+
+.bulkError {
+  margin-top: var(--space-3);
+}
+
 .ingredientsGroup {
-  margin-bottom: var(--space-5);
+  display: grid;
+  gap: 8px;
+  margin-top: var(--space-4);
+}
+
+/* The same columns in every row, so that they line up down the list. */
+.ingredientGroup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 68px 124px 32px;
+  gap: 8px;
+  align-items: end;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-transform: capitalize;
+}
+
+.ingredientGroup input {
+  padding-inline: var(--space-2);
+}
+
+.ingredientGroup select {
+  padding-left: var(--space-2);
+  padding-right: 28px;
+}
+
+.trash {
+  width: 32px;
+  height: var(--control-height);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--ink-soft);
+  font-size: var(--text-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.trash:hover {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.trash:focus-visible {
+  outline: 2px solid var(--spot);
+}
+
+.method textarea {
+  min-height: 96px;
+}
+
+.method .group:first-child textarea {
+  min-height: 150px;
 }
 
 .buttonContainer {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-4);
-  margin-top: var(--space-2);
-  padding-top: var(--space-5);
+  padding-top: var(--space-4);
   border-top: 1px solid var(--rule);
 }
 
 .deletedNotice {
   color: var(--ink-soft);
   font-size: var(--text-sm);
-}
-
-.form input:not([type='checkbox']), .form textarea {
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-primary-border);
-  border-radius: var(--radius-sm);
-  outline: none;
-  background: var(--card);
-  font-size: var(--text-base);
-  font-family: inherit;
-  transition: border-color 0.12s ease, box-shadow 0.12s ease;
-}
-
-.form input:focus, .form textarea:focus {
-  border-color: var(--color-primary);
-  box-shadow: var(--shadow-focus);
-}
-
-.form input::placeholder, .form textarea::placeholder {
-  color: var(--gray-300);
-  -webkit-font-smoothing: antialiased;
-}
-
-.ingredientGroup {
-  display: flex;
-  margin-bottom: 8px;
-}
-
-.ingredientGroup div {
-  margin-right: var(--space-2);
-}
-
-.ingredientGroup div:last-child {
-  margin-right: 0;
-}
-
-.ingredientUnit {
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-primary-border);
-  border-radius: var(--radius-sm);
-  background: var(--card);
-  font-size: var(--text-base);
-  font-family: inherit;
-  -webkit-appearance: none;
-  text-align: left;
-}
-
-.ingredientUnit:focus {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: var(--shadow-focus);
-}
-
-.group {
-  margin-bottom: var(--space-5);
-}
-
-.form .serves input {
-  width: 90px;
-}
-
-.hint {
-  margin: var(--space-1) 0 0;
-  font-size: var(--text-sm);
-  color: var(--ink-soft);
-}
-
-.ingredientName {
-  flex: 2;
-  text-transform: capitalize;
-}
-
-.ingredientQuantity {
-  flex: 1;
-}
-
-.unit {
-  flex: 1;
-  min-width: 70px;
-}
-
-@media (min-width: 500px) {
-  .ingredientName {
-    flex: 1;
-  }
-  .ingredientQuantity {
-    flex: none;
-  }
-  .unit {
-    flex: none;
-    min-width: 80px;
-  }
-}
-
-.trash {
-  color: var(--color-danger);
-  font-size: var(--text-lg);
-  border: none;
-  background-color: transparent;
-  padding: var(--space-1);
-  line-height: 1;
 }
 
 .loading {
@@ -168,63 +205,4 @@
   width: 1px;
   height: 1px;
   overflow: hidden;
-}
-
-.deleteColumn {
-  min-width: 18px;
-  display: flex;
-  align-items: end;
-  justify-content: center;
-}
-
-.required {
-  color: var(--color-danger);
-  font-size: 80%;
-}
-
-.tagContainer {
-  display: flex;
-  align-items: center;
-  margin-bottom: var(--space-1);
-}
-
-.tagLabel {
-  margin-left: var(--space-2);
-  font-weight: normal;
-  font-size: var(--text-base);
-}
-
-.addIngredientSection {
-  background-color: var(--color-primary-soft);
-  padding: var(--space-4);
-  border-radius: var(--radius-md);
-  margin-bottom: var(--space-4);
-}
-
-.addIngredientHint {
-  font-size: var(--text-sm);
-  color: var(--ink-soft);
-  margin-bottom: var(--space-3);
-}
-
-.bulkTextarea {
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-primary-border);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-base);
-  font-family: inherit;
-  background-color: var(--card);
-  margin-bottom: var(--space-3);
-  resize: vertical;
-}
-
-.bulkTextarea:focus {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: var(--shadow-focus);
-}
-
-.bulkError {
-  margin-top: var(--space-3);
 }

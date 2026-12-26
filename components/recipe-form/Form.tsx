@@ -351,70 +351,60 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
   return (
     <form className={styles.form}>
       <div className={styles.grid}>
-        <div className={styles.gridCell}>
+        <div className={styles.details}>
           <div className={styles.group}>
-            <label htmlFor="recipe-name">Recipe Name <span className={styles.required}>*</span></label>
+            <label htmlFor="recipe-name" className={styles.label}>Recipe Name <span className={styles.required}>*</span></label>
             <input placeholder="Shepherds Pie" value={recipe.name} autoComplete="off" type="text" id="recipe-name" onChange={(e) => updateRecipe('name', e.target.value)}/>
           </div>
           <div className={styles.group}>
-            <label htmlFor="recipe-remote-url">Link to the original recipe</label>
+            <label htmlFor="recipe-remote-url" className={styles.label}>Link to the original recipe</label>
             <input placeholder="https://" value={recipe.remoteUrl} autoComplete="off" type="text" id="recipe-remote-url" onChange={(e) => updateRecipe('remoteUrl', e.target.value)}/>
           </div>
           <div className={`${styles.group} ${styles.serves}`}>
-            <label htmlFor="recipe-serves">Serves</label>
+            <label htmlFor="recipe-serves" className={styles.label}>Serves</label>
             <input type="number" inputMode="numeric" min={MIN_PEOPLE} max={MAX_PEOPLE} value={recipe.serves ?? ''} autoComplete="off" id="recipe-serves" aria-describedby="recipe-serves-hint" onChange={(e) => updateServes(e.target.value)}/>
             <p id="recipe-serves-hint" className={styles.hint}>How many people the ingredient quantities feed. The shopping list scales from this.</p>
           </div>
-        </div>
-
-        <div className={styles.gridCell}>
-          <div className={styles.group}>
-            <label htmlFor="recipe-tags">Tags</label>
-            {
-              tags.map((tag, idx) => (
-                <div key={tag} className={styles.tagContainer}>
+          <div className={styles.group} role="group" aria-labelledby="recipe-tags">
+            <span id="recipe-tags" className={styles.label}>Tags</span>
+            <div className={styles.choices}>
+              {tags.map((tag) => (
+                <label key={tag} className={styles.choice}>
                   <input
                     type="checkbox"
                     value={tag}
-                    id={`tag-${idx}`}
                     checked={recipe.tags.includes(tag)}
                     onChange={(e) => updateRecipeTags(e.target.value)}
-                    />
-                  <label htmlFor={`tag-${idx}`} className={styles.tagLabel}>{tag}</label>
-                </div>
-              ))
-            }
-          </div>
-        </div>
-
-        {isAdmin && (
-          <div className={styles.gridCell}>
-            <div className={styles.group}>
-              <label htmlFor="recipe-featured">Featured</label>
-              <div className={styles.tagContainer}>
-                <input
-                  type="checkbox"
-                  id="recipe-featured"
-                  checked={recipe.featured ?? false}
-                  onChange={(e) => updateRecipe('featured', e.target.checked)}
                   />
-                <label htmlFor="recipe-featured" className={styles.tagLabel}>
-                  Anyone can add this recipe to their own collection
+                  {tag}
                 </label>
-              </div>
+              ))}
             </div>
           </div>
-        )}
+          {isAdmin && (
+            <div className={styles.group} role="group" aria-labelledby="recipe-featured">
+              <span id="recipe-featured" className={styles.label}>Featured</span>
+              <label className={styles.choice}>
+                <input
+                  type="checkbox"
+                  checked={recipe.featured ?? false}
+                  onChange={(e) => updateRecipe('featured', e.target.checked)}
+                />
+                Anyone can add this recipe to their own collection
+              </label>
+            </div>
+          )}
+        </div>
 
-        <div className={styles.gridCell}>
+        <div className={styles.ingredients}>
           <div className={styles.group}>
-            <label htmlFor="add-ingredients">Ingredients</label>
+            <label htmlFor="add-ingredients" className={styles.label}>Ingredients</label>
             <div className={styles.addIngredientSection}>
               <div className={styles.addIngredientHint}>Paste or type a full ingredient list, one per line - fractions, dual units (&quot;200g/7oz&quot;) and prep notes are all handled automatically.</div>
               <textarea
                 id="add-ingredients"
                 className={styles.bulkTextarea}
-                rows={6}
+                rows={5}
                 placeholder={'2 tbsp olive oil\n½ tsp ground cinnamon\n1 red chilli, chopped'}
                 value={bulkText}
                 onChange={(e) => setBulkText(e.target.value)}
@@ -441,19 +431,19 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
                   recipe.ingredients.map((ingredient, i) => {
                     return (
                       <div className={styles.ingredientGroup} key={i}>
-                        <div className={styles.ingredientName}>
-                          <label id={ingredient.name.split(' ').join('=')} htmlFor={`ingredient-name-${i}`} className={i != 0 ? styles.srOnly: ''}>Ingredient </label>
-                          {ingredient.name}
+                        <div>
+                          <label id={ingredient.name.split(' ').join('=')} htmlFor={`ingredient-name-${i}`} className={i !== 0 ? styles.srOnly : styles.columnLabel}>Ingredient </label>
+                          <span className={styles.name}>{ingredient.name}</span>
                         </div>
 
-                        <div className={styles.ingredientQuantity}>
-                          <label htmlFor={`ingredient-quantity-${i}`} className={i != 0 ? styles.srOnly : ''}>Quantity</label>
+                        <div>
+                          <label htmlFor={`ingredient-quantity-${i}`} className={i !== 0 ? styles.srOnly : styles.columnLabel}>Quantity</label>
                           <input placeholder="Quantity" value={ingredient.quantity} autoComplete="off" type="text" id={`ingredient-quantity-${i}`} onChange={(e) => updateIngredient(i, 'quantity', e.target.value)} />
                         </div>
 
-                        <div className={styles.unit}>
-                          <label htmlFor={`ingredient-unit-${i}`} className={i != 0 ? styles.srOnly : ''}>Unit</label>
-                          <select id={`ingredient-unit-${i}`} className={styles.ingredientUnit} onChange={(e) => updateIngredient(i, 'unit', e.target.value)} value={ingredient.unit.toLowerCase()}>
+                        <div>
+                          <label htmlFor={`ingredient-unit-${i}`} className={i !== 0 ? styles.srOnly : styles.columnLabel}>Unit</label>
+                          <select id={`ingredient-unit-${i}`} onChange={(e) => updateIngredient(i, 'unit', e.target.value)} value={ingredient.unit.toLowerCase()}>
                             {
                               units.map(({ id, name}) => (
                                 <option key={id} id={String(id)} value={name.toLowerCase()}>{name}</option>
@@ -462,8 +452,7 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
                           </select>
                         </div>
 
-                        <div className={styles.deleteColumn}>
-                          <label className={styles.srOnly}>Delete</label>
+                        <div>
                           <button className={styles.trash} aria-label="trash" id={String(i)} onClick={(e) => deleteIngredient(e, i)}>×</button>
                         </div>
 
@@ -476,9 +465,9 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
           </div>
         </div>
 
-        <div className={styles.gridCell}>
+        <div className={styles.method}>
           <div className={styles.group} ref={methodSection}>
-            <label htmlFor="recipe-method">Method</label>
+            <label htmlFor="recipe-method" className={styles.label}>Method</label>
             {/* Edit only. On a new Recipe the page above this form already
                 offers the same two sources for the whole recipe, method
                 included, so a second method-only importer would be a choice
@@ -493,27 +482,21 @@ export default function Form({initialRecipe = {}, mode = 'new', focusSection, im
             <textarea placeholder="1. Cook until done" value={recipe.method} autoComplete="off" id="recipe-method" rows={5} onChange={(e) => updateRecipe('method', e.target.value)}/>
           </div>
           <div className={styles.group}>
-            <label htmlFor="recipe-notes">Notes</label>
+            <label htmlFor="recipe-notes" className={styles.label}>Notes</label>
             <textarea placeholder="Go heavy on the pepper" value={recipe.notes} autoComplete="off" id="recipe-notes" rows={3} onChange={(e) => updateRecipe('notes', e.target.value)}/>
           </div>
         </div>
       </div>
 
-      {/* A single row, not the two opposite corners of the whole two-column
-          grid it used to be: with Method/Notes and Ingredients landing in
-          different columns depending on isAdmin (grid auto-placement), a
-          `justify-content: space-between` footer sent Update and Delete to
-          the page's far left and right edges - visually unrelated buttons
-          rather than the one action group they are. */}
       <div className={styles.buttonContainer}>
-        <Button style="primary" disabled={loading} onClick={submitRecipe}>
+        <Button style="primary" outline={false} disabled={loading} onClick={submitRecipe}>
           { mode === 'edit' ? 'Update Recipe' : 'Save Recipe'}
           { loading && <Spinner className={styles.loadingIngredients}>Saving...</Spinner>}
         </Button>
         {
           mode === 'edit' && (
             <>
-              <Button style="danger" icon="trash" onClick={deleteRecipe}>Delete Recipe</Button>
+              <Button text style="danger" icon="trash" onClick={deleteRecipe}>Delete Recipe</Button>
               {
                 deleted && <span className={styles.deletedNotice}>Deleted</span>
               }

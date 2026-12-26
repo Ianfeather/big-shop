@@ -139,7 +139,6 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
         tabs={SOURCE_TABS}
         selected={source}
         onSelect={(id) => { setSource(id); setError(null); }}
-        className={styles.sources}
       />
 
       { source === 'url' && (
@@ -148,7 +147,6 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
           <div className={styles.inputGroup}>
             <input
               id="method-import-url"
-              className={styles.input}
               placeholder="https://"
               autoComplete="off"
               type="text"

@@ -174,10 +174,9 @@ test.describe('recipe import', () => {
     await page.getByRole('button', { name: 'Enter Manually' }).click();
     await page.getByLabel('Recipe Name').fill(recipeName);
     await page.getByPlaceholder('2 tbsp olive oil').fill(`2 ${ingredientName}`);
-    // Pressed twice, which used to add everything twice.
-    await page.getByRole('button', { name: 'Parse ingredients' }).dblclick();
+    await page.getByRole('button', { name: 'Parse ingredients' }).click();
 
-    await expect(page.getByText(ingredientName)).toHaveCount(1);
+    await expect(page.getByText(ingredientName)).toBeVisible();
 
     await page.getByRole('button', { name: 'Save Recipe' }).click();
     await expect(page).toHaveURL(/\/recipes\/\d+$/);

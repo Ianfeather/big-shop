@@ -80,7 +80,7 @@ const DraftCard = ({ draft, previous, asksToJoin, dispatch, onEdit, onSaved }: D
       {asksToJoin && previous && (
         <div className={styles.question}>
           <p>Is this the rest of {previous.name || 'the recipe above'}?</p>
-          <Button type="button" style="primary" disabled={saving} onClick={() => dispatch({ type: 'joined', draftId: draft.id })}>Yes, join them</Button>
+          <Button type="button" style="primary" outline={false} disabled={saving} onClick={() => dispatch({ type: 'joined', draftId: draft.id })}>Yes, join them</Button>
           <Button type="button" disabled={saving} onClick={() => change({ separate: true })}>No</Button>
         </div>
       )}
@@ -107,7 +107,7 @@ const DraftCard = ({ draft, previous, asksToJoin, dispatch, onEdit, onSaved }: D
       {fillsMethod && (
         <div className={styles.question}>
           <p>You already have {existing.name}, without a method.</p>
-          <Button type="button" style="primary" disabled={saving} onClick={() => addMethod.mutate(existingId!)}>
+          <Button type="button" style="primary" outline={false} disabled={saving} onClick={() => addMethod.mutate(existingId!)}>
             Add this method to it
             {addMethod.isPending && <Spinner />}
           </Button>

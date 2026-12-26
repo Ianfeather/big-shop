@@ -180,7 +180,7 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
           <p className={styles.offerHint}>There is already a method here. This is what came back:</p>
           <pre className={styles.offerPreview}>{offered}</pre>
           <div className={styles.offerActions}>
-            <Button style="primary" onClick={(e) => { e.preventDefault(); onMethod(offered); setOffered(null); setApplied(true); setSource(null); }}>
+            <Button style="primary" outline={false} onClick={(e) => { e.preventDefault(); onMethod(offered); setOffered(null); setApplied(true); setSource(null); }}>
               Replace the method
             </Button>
             <Button onClick={(e) => { e.preventDefault(); setOffered(null); }}>Keep what I have</Button>

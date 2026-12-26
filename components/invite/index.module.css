@@ -1,13 +1,16 @@
 .invite {
   display: flex;
-  width: 80%;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-2);
+  max-width: 480px;
+  overflow-wrap: anywhere;
   margin-bottom: var(--space-4);
 }
 
 .invite button {
-  margin-left: var(--space-2);
+  margin-right: var(--space-2);
 }
 
 /* The invitation an emailed link pointed at.
@@ -19,5 +22,4 @@
   background: var(--color-primary-soft);
   padding: var(--space-2);
   border-radius: var(--radius-sm);
-  width: calc(80% - var(--space-2));
 }

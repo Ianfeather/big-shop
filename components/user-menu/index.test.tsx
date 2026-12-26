@@ -9,7 +9,7 @@ vi.mock('@hooks/use-auth', () => ({
 import UserMenu from './index';
 
 describe('UserMenu', () => {
-  it('opens the menu (Account link + sign out) on trigger click, and closes again on a second click', async () => {
+  it('opens the menu (Your Kitchen, Account, sign out) on trigger click, and closes again on a second click', async () => {
     render(<UserMenu />);
 
     expect(screen.queryByText('Account')).not.toBeInTheDocument();
@@ -17,6 +17,7 @@ describe('UserMenu', () => {
     const trigger = screen.getAllByRole('button')[0];
     await userEvent.click(trigger);
     expect(screen.getByText('Account')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Your Kitchen' })).toHaveAttribute('href', '/kitchen');
     expect(screen.getByText('Sign out')).toBeInTheDocument();
 
     await userEvent.click(trigger);

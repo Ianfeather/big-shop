@@ -12,7 +12,7 @@ A chat that suggests meals from the user's Recipes and fills the Shopping List.
 
 ## How to get to it (user POV)
 
-- "Chat with Dave" in the navigation, on any signed-in page. It opens a panel
+- The speech bubble in the header ("Chat with Dave"), on any signed-in page. It opens a panel
   (`role="dialog"`), and closing it keeps the conversation until a reload.
 - `/dave`, the old page, redirects to `/list` with the panel open.
 

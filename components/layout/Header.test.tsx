@@ -24,7 +24,6 @@ describe('Header', () => {
     const listLink = screen.getByText('Shopping List');
     expect(recipesLink.className).toMatch(/activeLink/);
     expect(listLink.className).not.toMatch(/activeLink/);
-    expect(screen.getByRole('link', { name: 'Your Kitchen' })).toHaveAttribute('href', '/kitchen');
     // A panel over the page, not a page of its own.
     expect(screen.getByRole('button', { name: 'Chat with Dave' })).toBeInTheDocument();
   });

@@ -8,6 +8,10 @@ a `Netlify-Cache-Tag`, and a Recipe create or edit purges that tag through Netli
 API. Every other route — the twenty-two account-scoped ones, plus `/ingredients` — is
 explicitly `no-store`.
 
+**Amended since:** `/ingredients` is now cached exactly as `/units` is, under its own tag. The
+condition described under "What was rejected" was met when Recipe Import started reading it
+through the edge (follow-up #51).
+
 The alternative to all of this is the status quo: no cache headers anywhere. That is not a
 neutral default, which is the reason this is written down.
 

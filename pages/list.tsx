@@ -7,7 +7,7 @@ import RecipeSidebar from '@components/shopping-list/Recipes';
 import Regulars from '@components/shopping-list/Recipes/Regulars';
 import ShoppingList from '@components/shopping-list/ShoppingList';
 import Welcome from '@components/onboarding-welcome';
-import useAuth0 from '@hooks/use-auth';
+import useApi from '@hooks/use-api';
 import useRecipes from '@hooks/use-recipes';
 import useRegulars from '@hooks/use-regulars';
 import AccountLinkButton from '@components/account-link';
@@ -15,7 +15,6 @@ import Button from '@components/button';
 import { useDave } from '@components/dave-panel';
 import { accountLinkOffer, ownRecipeCount, sampleRecipes, readPendingLink } from '../lib/account-link';
 import { findExtra, hasListItems } from '../lib/shopping-list';
-import { apiGet, apiPost, apiPatch, apiDelete } from '../lib/api-client';
 import type { ListIngredient } from '../types/models';
 import { shoppingListGenerated } from '../lib/analytics/events';
 
@@ -68,7 +67,7 @@ const List = () => {
     setRecipeList(newList);
   };
 
-  const { getAccessTokenSilently } = useAuth0();
+  const api = useApi();
   // Dave opens over this page and can add Recipes to the list. Without re-reading
   // it, the next tick here would send a set of Recipes that lacks his.
   const { turns: daveTurns } = useDave();
@@ -95,10 +94,7 @@ const List = () => {
   // either: the list is stored server-side by recipe id and re-read on mount,
   // so it corrects itself on the next visit.
   const buyMutation = useMutation({
-    mutationFn: async (vars: { name: string; isBought: boolean }) => {
-      const token = await getAccessTokenSilently();
-      return apiPatch('/shopping-list/buy', token, vars);
-    }
+    mutationFn: (vars: { name: string; isBought: boolean }) => api.patch('/shopping-list/buy', vars)
   });
 
   // Both of these rewrite the whole list, so they share a scope: TanStack Query
@@ -109,10 +105,7 @@ const List = () => {
 
   const regenerateMutation = useMutation({
     scope: recomputeScope,
-    mutationFn: async (selectedRecipes: string[]) => {
-      const token = await getAccessTokenSilently();
-      return apiPost<ShoppingListResult>('/shopping-list', token, selectedRecipes);
-    },
+    mutationFn: (selectedRecipes: string[]) => api.post<ShoppingListResult>('/shopping-list', selectedRecipes),
     // Counted on success, not on the click: a generation that failed produced no
     // list to shop from. No parameter - not the Recipe count, not their names -
     // because the question is whether the core loop is used at all, and how that
@@ -122,17 +115,11 @@ const List = () => {
 
   const peopleMutation = useMutation({
     scope: recomputeScope,
-    mutationFn: async (vars: { recipeId: number; people: number }) => {
-      const token = await getAccessTokenSilently();
-      return apiPatch<ShoppingListResult>('/shopping-list/people', token, vars);
-    }
+    mutationFn: (vars: { recipeId: number; people: number }) => api.patch<ShoppingListResult>('/shopping-list/people', vars)
   });
 
   const clearMutation = useMutation({
-    mutationFn: async () => {
-      const token = await getAccessTokenSilently();
-      return apiDelete('/shopping-list/clear', token);
-    }
+    mutationFn: () => api.delete('/shopping-list/clear')
   });
 
   // In order, so that a quick tick and untick of a Regular Item can't reach the
@@ -141,27 +128,18 @@ const List = () => {
 
   const addExtraMutation = useMutation({
     scope: extrasScope,
-    mutationFn: async (vars: { name: string; isBought: boolean }) => {
-      const token = await getAccessTokenSilently();
-      return apiPost('/shopping-list/extra', token, vars);
-    }
+    mutationFn: (vars: { name: string; isBought: boolean }) => api.post('/shopping-list/extra', vars)
   });
 
   const removeExtraMutation = useMutation({
     scope: extrasScope,
-    mutationFn: async (name: string) => {
-      const token = await getAccessTokenSilently();
-      return apiPost('/shopping-list/extra/remove', token, { name });
-    },
+    mutationFn: (name: string) => api.post('/shopping-list/extra/remove', { name }),
     onError: () => getListState()
   });
 
   const addRegularsMutation = useMutation({
     scope: extrasScope,
-    mutationFn: async () => {
-      const token = await getAccessTokenSilently();
-      return apiPost('/shopping-list/regulars', token);
-    },
+    mutationFn: () => api.post('/shopping-list/regulars'),
     onError: () => getListState()
   });
 
@@ -224,10 +202,7 @@ const List = () => {
     });
   }
 
-  const fetchList = async () => {
-    const token = await getAccessTokenSilently();
-    return apiGet<ShoppingListResult>('/shopping-list', token);
-  }
+  const fetchList = () => api.get<ShoppingListResult>('/shopping-list');
 
   const getListState = async (): Promise<ListState> => {
     const id = latestRequestRef.current;

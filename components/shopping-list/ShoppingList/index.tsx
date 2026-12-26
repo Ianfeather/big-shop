@@ -8,8 +8,7 @@ import { ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import useSyncedFlag from '@hooks/use-synced-flag';
 import useUser from '@hooks/use-user';
-import useAuth from '@hooks/use-auth';
-import { apiPatch } from '../../../lib/api-client';
+import useApi from '@hooks/use-api';
 import { queryKeys } from '../../../lib/query-keys';
 import { hasListItems } from '../../../lib/shopping-list';
 import type { ListIngredient, User } from '../../../types/models';
@@ -63,7 +62,7 @@ interface ShoppingListProps {
 
 const ShoppingList = ({ shoppingList, extras, buyIngredient, clearList, notice, emptyState }: ShoppingListProps) => {
   const user = useUser();
-  const { getAccessTokenSilently } = useAuth();
+  const api = useApi();
   const queryClient = useQueryClient();
 
   // Writes the preference through and seeds the cache with what came back, so
@@ -71,10 +70,7 @@ const ShoppingList = ({ shoppingList, extras, buyIngredient, clearList, notice, 
   // invalidation: the response *is* the new state, and re-reading it would only
   // reintroduce the round trip this whole arrangement exists to paint through.
   const preferenceMutation = useMutation({
-    mutationFn: async (showPantryStaples: boolean) => {
-      const token = await getAccessTokenSilently();
-      return apiPatch<User>('/user/preferences', token, { showPantryStaples });
-    },
+    mutationFn: (showPantryStaples: boolean) => api.patch<User>('/user/preferences', { showPantryStaples }),
     onSuccess: (saved) => queryClient.setQueryData(queryKeys.user, saved),
     // A view preference is not worth surfacing an error for: the toggle has
     // already moved, and the next load reconciles against the server.

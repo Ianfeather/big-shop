@@ -10,8 +10,7 @@ import Message from '@components/message';
 import PhotoDrafts from '@components/photo-drafts';
 import SourceTabs from '@components/source-tabs';
 import { useMutation } from '@tanstack/react-query';
-import { nextApiPost } from '../../lib/api-client';
-import useAuth from '@hooks/use-auth';
+import useApi from '@hooks/use-api';
 import usePhotoDrafts from '@hooks/use-photo-drafts';
 import type { Recipe as RecipeModel } from '../../types/models';
 
@@ -97,7 +96,7 @@ const NewRecipe = () => {
   const [parsedRecipe, setParsedRecipe] = useState<Partial<RecipeModel> | null>(null);
   const [urlValue, setUrlValue] = useState('');
   const [urlFetched, setUrlFetched] = useState('');
-  const { getAccessTokenSilently } = useAuth();
+  const api = useApi();
 
   // Held here rather than in the photo tab, so switching tabs does not stop a read.
   const photoDrafts = usePhotoDrafts();
@@ -108,10 +107,7 @@ const NewRecipe = () => {
   // import introduces are created when the Recipe is saved, and it is
   // Form.tsx's save that invalidates for them.
   const parseUrlMutation = useMutation({
-    mutationFn: async (payload: { url: string }) => {
-      const token = await getAccessTokenSilently();
-      return nextApiPost<ParseUrlResult>('/api/parse-recipe-url', payload, token);
-    }
+    mutationFn: (payload: { url: string }) => api.nextPost<ParseUrlResult>('/api/parse-recipe-url', payload)
   });
 
   const fetchFromUrl = async (rawUrl: string) => {

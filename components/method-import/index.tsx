@@ -5,9 +5,8 @@ import Message from '@components/message';
 import PhotoButton from '@components/photo-button';
 import Spinner from '@components/recipe-form/spinner';
 import SourceTabs from '@components/source-tabs';
-import useAuth from '@hooks/use-auth';
+import useApi from '@hooks/use-api';
 import usePhotoImport from '@hooks/use-photo-import';
-import { nextApiPost } from '../../lib/api-client';
 import styles from './index.module.css';
 
 interface MethodImportProps {
@@ -48,7 +47,7 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
   // here for the cook to accept or throw away rather than applied.
   const [offered, setOffered] = useState<string | null>(null);
   const [applied, setApplied] = useState(false);
-  const { getAccessTokenSilently } = useAuth();
+  const api = useApi();
 
   // Read at the moment an extraction lands rather than closed over when it was
   // started. An import takes seconds, and the cook may have typed a method
@@ -60,10 +59,7 @@ const MethodImport = ({ currentMethod, onMethod, defaultOpen = false }: MethodIm
   }, [currentMethod]);
 
   const parseUrlMutation = useMutation({
-    mutationFn: async (payload: { url: string }) => {
-      const token = await getAccessTokenSilently();
-      return nextApiPost<{ method: string }>('/api/parse-method-url', payload, token);
-    }
+    mutationFn: (payload: { url: string }) => api.nextPost<{ method: string }>('/api/parse-method-url', payload)
   });
 
   // A method the cook has not asked to lose is never overwritten: it is offered

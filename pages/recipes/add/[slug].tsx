@@ -5,8 +5,8 @@ import Layout, { Grid, MainContent } from '@components/layout';
 import PageHeading from '@components/page-heading';
 import EmptyState from '@components/empty-state';
 import OpenBookIllustration from '@components/svg/open-book';
-import useAuth from '@hooks/use-auth';
-import { apiPost, ApiError } from '../../../lib/api-client';
+import useApi from '@hooks/use-api';
+import { ApiError } from '../../../lib/api-client';
 import { recipeImported } from '../../../lib/analytics/events';
 
 // Where the Day 8 onboarding email's Featured Recipe links land.
@@ -34,7 +34,7 @@ type State = 'adding' | 'missing' | 'failed';
 
 const AddFeaturedRecipe = () => {
   const router = useRouter();
-  const { getAccessTokenSilently } = useAuth();
+  const api = useApi();
   const [state, setState] = useState<State>('adding');
   // The add is a write triggered by arriving, so it must happen exactly once.
   // reactStrictMode double-invokes effects in development, and `slug` also
@@ -60,10 +60,7 @@ const AddFeaturedRecipe = () => {
       }
 
       try {
-        const token = await getAccessTokenSilently();
-        const result = await apiPost<{ id: number; alreadyHad: boolean }>(
-          `/recipe/featured/${encodeURIComponent(slug)}`, token
-        );
+        const result = await api.post<{ id: number; alreadyHad: boolean }>(`/recipe/featured/${encodeURIComponent(slug)}`);
 
         // Counted on the copy succeeding, matching how every other Source is
         // counted - an import that failed never became a Recipe, and counting

@@ -4,8 +4,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import Invite from '@components/invite';
+import useApi from '@hooks/use-api';
 import useAuth0 from '@hooks/use-auth';
-import { apiDelete, apiGet, apiPost } from '../lib/api-client';
 import { queryKeys } from '../lib/query-keys';
 import Layout, { MainContent } from '@components/layout'
 import Toast from '@components/toast';
@@ -50,7 +50,8 @@ const List = () => {
   // longer exist by the time the response arrives.
   let [deletedOutcome, setDeletedOutcome] = useState<{ accountDeleted: boolean } | null>(null);
   const deleted = deletedOutcome !== null;
-  const { user, getAccessTokenSilently, logout } = useAuth0();
+  const { user, logout } = useAuth0();
+  const api = useApi();
   const router = useRouter();
   const queryClient = useQueryClient();
   const openCookieSettings = useCookieSettings();
@@ -58,10 +59,7 @@ const List = () => {
   const { data: fetchedInvites, isSuccess: invitesLoaded } = useQuery<InviteModel[]>({
     queryKey: queryKeys.invites,
     enabled: !deleted,
-    queryFn: async () => {
-      const token = await getAccessTokenSilently();
-      return apiGet<InviteModel[]>('/invites', token);
-    }
+    queryFn: () => api.get<InviteModel[]>('/invites')
   });
 
   // Derived rather than copied into state by an effect. That effect only ran
@@ -118,10 +116,7 @@ const List = () => {
   const { data: account } = useQuery<Account>({
     queryKey: queryKeys.account,
     enabled: !deleted,
-    queryFn: async () => {
-      const token = await getAccessTokenSilently();
-      return apiGet<Account>('/account', token);
-    }
+    queryFn: () => api.get<Account>('/account')
   });
 
   // Deliberately not defaulted. `account?.users?.length ?? 1` would read as
@@ -133,10 +128,7 @@ const List = () => {
   const sharedAccount = otherMembers !== undefined && otherMembers > 0;
 
   const deleteAccountMutation = useMutation({
-    mutationFn: async () => {
-      const token = await getAccessTokenSilently();
-      return apiDelete<{ accountDeleted: boolean }>('/account', token);
-    },
+    mutationFn: () => api.delete<{ accountDeleted: boolean }>('/account'),
     onSuccess: (result) => {
       // Both of these are needed, and neither is sufficient. Setting the
       // outcome switches the queries above off (`enabled: !deleted`) so nothing
@@ -158,10 +150,7 @@ const List = () => {
   });
 
   const acceptMutation = useMutation({
-    mutationFn: async (token: string) => {
-      const accessToken = await getAccessTokenSilently();
-      return apiPost('/invite/accept', accessToken, { token });
-    },
+    mutationFn: (token: string) => api.post('/invite/accept', { token }),
     onSuccess: () => {
       setSuccessMessage('Great! You are now part of the same account and have a shared set of recipes.');
       // Accepting moves this user into a different Account entirely
@@ -178,10 +167,7 @@ const List = () => {
   });
 
   const rejectMutation = useMutation({
-    mutationFn: async (token: string) => {
-      const accessToken = await getAccessTokenSilently();
-      return apiPost('/invite/reject', accessToken, { token });
-    },
+    mutationFn: (token: string) => api.post('/invite/reject', { token }),
     // The rejected invite is deleted server-side. handleReject already drops it
     // from the local list below; this keeps the cache from re-seeding it on the
     // next mount.
@@ -198,10 +184,7 @@ const List = () => {
   // user's email, and sending one creates a row for somebody else's. The
   // sender's own list is unchanged.
   const inviteMutation = useMutation({
-    mutationFn: async (email: string) => {
-      const accessToken = await getAccessTokenSilently();
-      return apiPost('/invite', accessToken, { email });
-    },
+    mutationFn: (email: string) => api.post('/invite', { email }),
     // Counted on success only, so a click that sent nothing is not an invite.
     // The email address is of course not a parameter.
     onSuccess: (_result, email) => {

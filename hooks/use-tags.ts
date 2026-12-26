@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import useAuth from './use-auth';
-import { apiGet } from '../lib/api-client';
+import useApi from './use-api';
 import { queryKeys } from '../lib/query-keys';
 
 
@@ -13,13 +12,10 @@ import { queryKeys } from '../lib/query-keys';
 // join rows (insertTags in the Go API), so the set of available tags cannot
 // go stale.
 const useTags = () => {
-  const { getAccessTokenSilently } = useAuth();
+  const api = useApi();
   const { data } = useQuery<string[]>({
     queryKey: queryKeys.tags,
-    queryFn: async () => {
-      const token = await getAccessTokenSilently();
-      return apiGet<string[]>('/tags', token);
-    }
+    queryFn: () => api.get<string[]>('/tags')
   });
 
   return data ?? [];

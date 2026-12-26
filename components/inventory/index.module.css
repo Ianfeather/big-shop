@@ -26,10 +26,14 @@
   border-bottom: 1px solid var(--rule);
 }
 
+.add button {
+  height: 42px;
+}
+
 /* The name takes a row of its own until there is room beside it. */
 .fields {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 3fr) repeat(2, minmax(0, 4fr));
   gap: var(--space-2);
   flex: 1 1 100%;
 }
@@ -54,6 +58,11 @@
   border-radius: var(--radius-sm);
   background: var(--card);
   color: var(--ink);
+}
+
+/* A select centres its own text, and padding clips it. */
+.fields select {
+  padding: 0 var(--space-1);
 }
 
 .fields input:focus,
@@ -95,6 +104,7 @@
 }
 
 .found {
+  font-family: var(--font-heading);
   margin: var(--space-4) 0 0;
   font-size: var(--text-lg);
   font-weight: 600;
@@ -114,6 +124,7 @@
 }
 
 .place {
+  font-family: var(--font-heading);
   margin: 0 0 var(--space-2);
   padding-bottom: var(--space-1);
   border-bottom: 1px solid var(--rule);

@@ -8,6 +8,7 @@ the file for the feature a change touches before driving it.
 | [Recipes](./recipes.md) | create, edit, delete, search, filter by tag | `recipe`, `recipe-search`, `tag-filter`, `featured-recipe`, `sample-seeded-accounts` |
 | [Recipe import](./recipe-import.md) | from a link, a photo or pasted text | `recipe-import`, `onboarding-welcome` |
 | [Shopping list](./shopping-list.md) | choosing recipes, combining amounts, extras, ticking off | `shopping-list` |
+| [Kitchen](./kitchen.md) | what is at home, typed in or read from photos | `kitchen` |
 | [Dave](./dave.md) | the meal-planning chat | `dave` |
 | [Account and consent](./account.md) | sharing, cookies, deletion | `account-deletion`, `consent` |
 

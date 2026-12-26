@@ -76,7 +76,7 @@ test('checking what two photos show before saving it', async ({ page, request })
   const found = page.getByRole('region', { name: 'Found in your photos' });
   await expect(found.getByRole('listitem')).toHaveCount(4);
   await expect(found.getByRole('checkbox', { name: 'e2e pesto' })).not.toBeChecked();
-  await expect(found.getByText('Already on your list as 3. This replaces it.')).toBeVisible();
+  await expect(found.getByText('Already in your kitchen as 3. This replaces it.')).toBeVisible();
 
   // Nothing is saved until it is asked for.
   expect(await summary(request)).toEqual(['Celery|3||fridge']);

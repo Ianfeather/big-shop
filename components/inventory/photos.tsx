@@ -52,8 +52,8 @@ const Found = ({ item, existing, onChange }: {
       {existing && (
         <p className={styles.note}>
           {existing.quantity && item.quantity
-            ? `Already on your list as ${formatAmount(existing)}. This replaces it.`
-            : 'Already on your list.'}
+            ? `Already in your kitchen as ${formatAmount(existing)}. This replaces it.`
+            : 'Already in your kitchen.'}
         </p>
       )}
       {editing && (

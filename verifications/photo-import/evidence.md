@@ -14,6 +14,20 @@ were stubbed, because there is no OpenAI key here; everything else is real.
 Before the change, on the live site: four uploads to `/api/recipe-image` all
 answered 500, and so did asking for a job that did not exist.
 
-## Not verified here
+## The real model
 
-How well the real model reads a page, or how long it takes on Netlify.
+One run of each, sent to the route directly. The pages were made up and drawn to look
+like photos.
+
+| Photo, on PR 251's preview with the real model | Result | Time |
+| --- | --- | --- |
+| Black Daal, skewed and shadowed, one amount smudged | Every line right, and it asked about the smudged one: 2 or 3 (it was 1, which "Something else" covers) | 11s |
+| Its second page, with no title | The method only, with the name left empty | 4s |
+| Two recipes on one page | Both, each with its own ingredients and "Serves 4" | 9s |
+| Lamb Hotpot, method only | The name, serves and method, with no invented ingredients | 3s |
+| An introduction page with no recipe | Nothing found | 2s |
+| Lamb Hotpot through Method Import | The method | 2s |
+
+## Not verified
+
+Photos of a real cookbook, and choosing photos on a real phone.

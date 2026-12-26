@@ -18,6 +18,11 @@ import (
 // start.
 const tickInterval = time.Hour
 
+// sendTimeout bounds one send. They go out one at a time, so a call to SendGrid
+// that never answers would otherwise hold up everybody after it, on this tick
+// and every later one.
+const sendTimeout = 20 * time.Second
+
 // Sender is the slice of the email package the scheduler uses.
 //
 // An interface only so tests can observe what would be sent without a SendGrid
@@ -152,12 +157,14 @@ func run(ctx context.Context, st store, sender Sender, now time.Time) {
 			continue
 		}
 
-		sent, err := sender.SendLifecycle(ctx,
+		sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
+		sent, err := sender.SendLifecycle(sendCtx,
 			email.Recipient{Name: candidate.Name, Address: candidate.Email},
 			next.Subject,
 			next.Template,
 			TemplateData{Name: candidate.Name, Campaign: string(next.Kind)},
 		)
+		cancel()
 		if err != nil {
 			log.Printf("lifecycle: sending %s to %s failed: %v", next.Kind, candidate.UserID, err)
 			continue

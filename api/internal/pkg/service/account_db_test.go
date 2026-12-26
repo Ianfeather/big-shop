@@ -132,7 +132,7 @@ func TestLeavingASharedAccountKeepsItsRecipes(t *testing.T) {
 	if err := DisableUserAccount(ctx, db, stayer.UserID, stayer.AccountID); err != nil {
 		t.Fatal(err)
 	}
-	if err := AddUserToAccount(ctx, db, leaver.AccountID, common.User{ID: stayer.UserID}); err != nil {
+	if err := AddUserToAccount(ctx, db, leaver.AccountID, stayer.UserID); err != nil {
 		t.Fatal(err)
 	}
 	if err := CreateInvite(ctx, db, "from-stayer", leaver.AccountID, "another@example.com", stayer.UserID); err != nil {

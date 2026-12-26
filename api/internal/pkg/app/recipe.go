@@ -115,6 +115,11 @@ func (a *App) editRecipe(ctx context.Context, input *RecipeInput) (*StatusOutput
 		if errors.Is(err, service.ErrNotAdmin) {
 			return nil, huma.Error403Forbidden("Not permitted to publish a Recipe")
 		}
+		// Missing or another Account's, answered alike so that the status does
+		// not confirm that somebody else's Recipe exists.
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fail(ctx, huma.Error404NotFound("Recipe not found"), err)
+		}
 		return nil, fail(ctx, huma.Error500InternalServerError("could not update recipe"), err)
 	}
 

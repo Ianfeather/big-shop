@@ -141,6 +141,9 @@ func GetUser(ctx context.Context, db *sql.DB, userID string) (u *common.User, e 
 	// including when it is false. See the field's comment in common/types.go.
 	var showPantryStaples bool
 	var accountID sql.NullInt64
+	// Nullable, and an address nobody recorded must not stop them signing in.
+	// Everything that mails a User skips an empty one.
+	var email sql.NullString
 	// timezone is deliberately NOT selected here, though the column exists and
 	// this is the obvious place to read it from.
 	//
@@ -152,9 +155,10 @@ func GetUser(ctx context.Context, db *sql.DB, userID string) (u *common.User, e 
 	// "it goes no further than our database", so shipping it to the client by
 	// default would quietly weaken the claim that made storing it acceptable.
 	// Add it here when something actually needs it.
-	if err := db.QueryRowContext(ctx, userQuery, userID).Scan(&user.ID, &user.Name, &user.Email, &user.Onboarded, &showPantryStaples, &user.IsAdmin, &accountID); err != nil {
+	if err := db.QueryRowContext(ctx, userQuery, userID).Scan(&user.ID, &user.Name, &email, &user.Onboarded, &showPantryStaples, &user.IsAdmin, &accountID); err != nil {
 		return nil, err
 	}
+	user.Email = email.String
 	user.ShowPantryStaples = &showPantryStaples
 	if accountID.Valid {
 		id := int(accountID.Int64)

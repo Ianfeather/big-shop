@@ -161,12 +161,27 @@ func TestRecipesAreOutOfReachOfOtherAccounts(t *testing.T) {
 
 	edit := soup()
 	edit.ID = id
-	if rec := api.request(t, http.MethodPut, "/recipe", edit); rec.Code < 400 {
-		t.Errorf("editing another account's recipe answered %d", rec.Code)
-	}
+	wantStatus(t, api.request(t, http.MethodPut, "/recipe", edit), http.StatusNotFound)
+	wantStatus(t, api.request(t, http.MethodPost, "/shopping-list", []string{fmt.Sprint(id)}), http.StatusNotFound)
 
 	if got := dbtest.Value[string](t, api.db, "SELECT name FROM recipe WHERE id = ?", id); got != "Veggie Chilli" {
 		t.Errorf("the recipe is now called %q", got)
+	}
+}
+
+func TestAMissingRecipeIsNotAServerError(t *testing.T) {
+	api := newTestAPI(t)
+	chilli := fmt.Sprint(seededRecipeID(t, api, "veggie-chilli"))
+	mustRequest[common.ShoppingList](t, api, http.MethodPost, "/shopping-list", []string{chilli})
+	edit := soup()
+	edit.ID = 999999
+
+	wantStatus(t, api.request(t, http.MethodPut, "/recipe", edit), http.StatusNotFound)
+	wantStatus(t, api.request(t, http.MethodPost, "/shopping-list", []string{chilli, "999999"}), http.StatusNotFound)
+
+	list := mustRequest[common.ShoppingList](t, api, http.MethodGet, "/shopping-list", nil)
+	if !slices.Equal(list.Recipes, []string{chilli}) {
+		t.Errorf("the refused request left %v on the list, want %v", list.Recipes, []string{chilli})
 	}
 }
 

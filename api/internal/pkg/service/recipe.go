@@ -68,6 +68,9 @@ func getIngredientsByRecipeID(ctx context.Context, id int, db *sql.DB) ([]common
 
 		ingredients = append(ingredients, ingredient)
 	}
+	if err := results.Err(); err != nil {
+		return nil, fmt.Errorf("reading ingredients for recipe %d: %w", id, err)
+	}
 	return ingredients, nil
 }
 

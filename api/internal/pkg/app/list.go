@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/http"
 	"recipes/internal/pkg/common"
@@ -68,6 +69,10 @@ func (a *App) createList(ctx context.Context, input *CreateListInput) (*Shopping
 	if err != nil {
 		if err == service.ErrInvalidRecipeID {
 			return nil, huma.Error400BadRequest("Cannot parse recipe id")
+		}
+		// A Recipe deleted since the page loaded, or another Account's.
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, fail(ctx, huma.Error404NotFound("Recipe not found"), err)
 		}
 		return nil, fail(ctx, huma.Error500InternalServerError("Cannot generate shopping list"), err)
 	}

@@ -36,6 +36,25 @@ func TestInviteLifecycle(t *testing.T) {
 	wantCount(t, db, 0, "invite", "TRUE")
 }
 
+// A membership that is turned off when the new one cannot be written leaves the
+// person with no Account at all.
+func TestAnInviteThatCannotBeAcceptedLeavesThePersonWhereTheyWere(t *testing.T) {
+	db, ctx := dbtest.New(t), context.Background()
+	person := dbtest.AddPerson(t, db, "invitee")
+	user, err := GetUser(ctx, db, person.UserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := AcceptInvite(ctx, db, *user, 999999, person.Email); err == nil {
+		t.Fatal("joined an account that does not exist")
+	}
+
+	if id, err := GetAccountID(ctx, db, person.UserID); err != nil || id != person.AccountID {
+		t.Errorf("GetAccountID() = %d, %v; want %d", id, err, person.AccountID)
+	}
+}
+
 func TestExpiredInvitesAreDeletedNotHidden(t *testing.T) {
 	db, ctx := dbtest.New(t), context.Background()
 	for _, email := range []string{"old@example.com", "current@example.com"} {

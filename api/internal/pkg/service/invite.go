@@ -158,11 +158,44 @@ func GetInvite(ctx context.Context, db *sql.DB, token string, email string) (*In
 	return &invitation, nil
 }
 
-func DeleteInvite(ctx context.Context, db *sql.DB, accountID int, email string) error {
+func DeleteInvite(ctx context.Context, db execer, accountID int, email string) error {
 	inviteQuery := `DELETE from invite WHERE account = ? and email = ?;`
 	_, err := db.ExecContext(ctx, inviteQuery, accountID, HashEmail(email))
 	if err != nil {
 		return fmt.Errorf("deleting invite: %w", err)
+	}
+	return nil
+}
+
+// AcceptInvite moves a User from the Account they are in to the one they were
+// invited to, and removes the invite.
+//
+// All of it or none of it: a person whose old membership is off and whose new
+// one was never written has no Account, and signing in again does not repair
+// that.
+//
+// Only the membership they are currently resolved to is turned off, and there may
+// be none. An invite to the Account they are already in changes no membership.
+func AcceptInvite(ctx context.Context, db *sql.DB, user common.User, accountID int, email string) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("starting transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	if user.AccountID != nil {
+		if err := DisableUserAccount(ctx, tx, user.ID, *user.AccountID); err != nil {
+			return err
+		}
+	}
+	if err := AddUserToAccount(ctx, tx, accountID, user.ID); err != nil {
+		return err
+	}
+	if err := DeleteInvite(ctx, tx, accountID, email); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("committing the accepted invite: %w", err)
 	}
 	return nil
 }

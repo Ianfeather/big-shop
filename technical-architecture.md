@@ -545,7 +545,7 @@ it is board item #44:
 |---|---|---|
 | `GET /tags` | `public, max-age=0, s-maxage=86400` | `tag` is seeded by migration and never written to, so nothing purges it |
 | `GET /units` | `public, max-age=0, s-maxage=300` | Also `Netlify-Cache-Tag: units`. Purged on Recipe create/edit, since both can coin a Unit |
-| `GET /ingredients` | `no-store` | Read server-side via `API_HOST_INTERNAL`, so it never crosses the edge and caching buys nothing |
+| `GET /ingredients` | `public, max-age=0, s-maxage=300` | Also `Netlify-Cache-Tag: ingredients`. Purged with `/units`, since a save can coin an Ingredient too |
 
 Netlify does not cache proxied responses without a cache header, so before this the edge
 cached nothing and every catalog read crossed to Frankfurt.

@@ -6,14 +6,18 @@ import (
 	"database/sql/driver"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"recipes/internal/pkg/app"
 	"recipes/internal/pkg/common"
 	"recipes/internal/pkg/dbconfig"
 	"recipes/internal/pkg/dbwarm"
+	"recipes/internal/pkg/graceful"
 	"recipes/internal/pkg/lifecycle"
 	"recipes/internal/pkg/service"
 	"recipes/internal/pkg/telemetry"
@@ -369,6 +373,14 @@ func configurePool(db *sql.DB) {
 	db.SetConnMaxLifetime(connMaxLifetime)
 }
 
+// Fly sends SIGINT and kills the process five seconds later unless fly.toml says
+// otherwise, and it does not. Finishing requests and flushing telemetry have to
+// fit inside that together.
+const (
+	drainTimeout     = 3 * time.Second
+	stopFlushTimeout = time.Second
+)
+
 func main() {
 	if isPreviewMode() {
 		runPreview()
@@ -468,16 +480,28 @@ func main() {
 		}
 		// Fatal rather than ignored: a bind failure used to exit 0 silently,
 		// which on Fly would be a restart loop with no reason recorded.
-		//
-		// ListenAndServe only returns on failure, so this is the end of the
-		// process either way and the buffered telemetry is about to be lost.
-		// Flushing first costs a bounded five seconds and means the trace of
-		// whatever went wrong immediately beforehand actually arrives.
-		err := server.ListenAndServe()
-		flushCtx, cancel := context.WithTimeout(context.Background(), telemetry.ShutdownTimeout)
-		_ = shutdownTelemetry(flushCtx)
-		cancel()
-		log.Fatal(err)
+		listener, err := net.Listen("tcp", server.Addr)
+		if err != nil {
+			flushTelemetry(telemetry.ShutdownTimeout)
+			log.Fatal(err)
+		}
+
+		// SIGTERM as well as Fly's SIGINT, because that is what Docker sends. A
+		// repeat of either is ignored, so it cannot cut the shutdown short.
+		stopping, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+
+		err = graceful.Serve(stopping, &server, listener, drainTimeout)
+		if stopping.Err() == nil {
+			flushTelemetry(telemetry.ShutdownTimeout)
+			log.Fatal(err)
+		}
+		if err != nil {
+			log.Printf("stopping: requests still running after %s were cut off: %v", drainTimeout, err)
+		} else {
+			log.Println("stopping: every request in progress finished")
+		}
+		flushTelemetry(stopFlushTimeout)
 	} else {
 		// Every mode above is an explicit subcommand, and there is no default.
 		//
@@ -494,4 +518,12 @@ func main() {
 		}
 		log.Fatal("no mode given: expected one of serve, openapi, migrate, preview, send-test, hash-invite-emails")
 	}
+}
+
+// flushTelemetry sends what is still buffered, because the process is about to
+// exit and take it along.
+func flushTelemetry(limit time.Duration) {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	_ = shutdownTelemetry(ctx)
 }

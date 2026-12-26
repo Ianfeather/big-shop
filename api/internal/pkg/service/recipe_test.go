@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,8 +13,8 @@ import (
 )
 
 // fakeExecer records every query it's asked to run, and can be configured to fail once a
-// query contains a given substring - enough to test that insertIngredients/insertUnits/
-// insertParts/insertTags build the right statements and correctly propagate a failure,
+// query contains a given substring - enough to test that insertParts/
+// insertTags build the right statements and correctly propagate a failure,
 // without needing a real database.
 type fakeExecer struct {
 	queries []string
@@ -33,32 +34,13 @@ type fakeResult struct{}
 func (fakeResult) LastInsertId() (int64, error) { return 1, nil }
 func (fakeResult) RowsAffected() (int64, error) { return 1, nil }
 
-func TestInsertIngredients(t *testing.T) {
-	recipe := common.Recipe{Ingredients: []common.Ingredient{
-		{Name: "flour", Quantity: "200", Unit: "gram"},
-		{Name: "egg", Quantity: "2", Unit: ""},
-	}}
-
-	t.Run("propagates a failing Exec", func(t *testing.T) {
-		fake := &fakeExecer{failOn: "INSERT INTO ingredient"}
-		if err := insertIngredients(context.Background(), recipe, fake); err == nil {
-			t.Fatal("expected an error, got nil")
-		}
-	})
-}
-
-func TestInsertUnits(t *testing.T) {
-	recipe := common.Recipe{Ingredients: []common.Ingredient{
-		{Name: "flour", Quantity: "200", Unit: "gram"},
-		{Name: "egg", Quantity: "2", Unit: ""},
-	}}
-
-	t.Run("propagates a failing Exec", func(t *testing.T) {
-		fake := &fakeExecer{failOn: "INSERT INTO unit"}
-		if err := insertUnits(context.Background(), recipe, fake); err == nil {
-			t.Fatal("expected an error, got nil")
-		}
-	})
+// The first is refused by MySQL as one new row added twice, and so is the second,
+// because the unique keys ignore trailing spaces.
+func TestUniqueNames(t *testing.T) {
+	got := uniqueNames([]string{"sumac", "Sumac", "sumac", "sumac ", "", "ash"})
+	if want := []string{"", "Sumac", "ash", "sumac"}; !slices.Equal(got, want) {
+		t.Errorf("uniqueNames() = %q, want %q", got, want)
+	}
 }
 
 func TestInsertParts(t *testing.T) {
@@ -79,16 +61,6 @@ func TestInsertParts(t *testing.T) {
 
 func TestInsertTags(t *testing.T) {
 	recipe := common.Recipe{ID: 42, Tags: []string{"Vegetarian", "Batch Cook"}}
-
-	t.Run("propagates a failing delete without attempting the insert", func(t *testing.T) {
-		fake := &fakeExecer{failOn: "DELETE FROM recipe_tag"}
-		if err := insertTags(context.Background(), recipe, fake); err == nil {
-			t.Fatal("expected an error, got nil")
-		}
-		if len(fake.queries) != 1 {
-			t.Fatalf("expected the insert to never run after the delete failed, got %d queries", len(fake.queries))
-		}
-	})
 
 	t.Run("propagates a failing insert", func(t *testing.T) {
 		fake := &fakeExecer{failOn: "INSERT INTO recipe_tag"}

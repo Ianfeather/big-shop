@@ -77,16 +77,7 @@ func AddInventoryItems(ctx context.Context, caller *common.Caller, items []commo
 		return err
 	}
 
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	if err := addToCatalog(ctx, items, tx); err != nil {
-		return err
-	}
-
+	lines := make([]common.Ingredient, 0, len(items))
 	rows := make([]string, 0, len(items))
 	args := make([]any, 0, 5*len(items))
 	for _, item := range items {
@@ -94,17 +85,29 @@ func AddInventoryItems(ctx context.Context, caller *common.Caller, items []commo
 		quantity, unit, _ := inventoryAmount(item.Ingredient)
 		rows = append(rows, "(?, (SELECT id FROM ingredient WHERE name = ?), ?, ?, (SELECT id FROM unit WHERE name = ?))")
 		args = append(args, accountID, item.Name, item.Location, quantity, unit)
+
+		line := item.Ingredient
+		line.Unit = ""
+		if unit != nil {
+			line.Unit = *unit
+		}
+		lines = append(lines, line)
 	}
-	// unit_id first: MySQL assigns in order, and it has to see the old quantity.
-	if _, err := tx.ExecContext(ctx, fmt.Sprintf(`
-		INSERT INTO inventory_item (account_id, ingredient_id, location, quantity, unit_id) VALUES %s
-		ON DUPLICATE KEY UPDATE
-			unit_id = IF(VALUES(quantity) IS NULL, inventory_item.unit_id, VALUES(unit_id)),
-			quantity = COALESCE(VALUES(quantity), inventory_item.quantity),
-			updated_at = CURRENT_TIMESTAMP;`, strings.Join(rows, ",")), args...); err != nil {
-		return fmt.Errorf("adding to the inventory: %w", err)
-	}
-	return tx.Commit()
+	return inTx(ctx, db, func(tx *sql.Tx) error {
+		if err := addToCatalog(ctx, lines, tx); err != nil {
+			return err
+		}
+		// unit_id first: MySQL assigns in order, and it has to see the old quantity.
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf(`
+			INSERT INTO inventory_item (account_id, ingredient_id, location, quantity, unit_id) VALUES %s
+			ON DUPLICATE KEY UPDATE
+				unit_id = IF(VALUES(quantity) IS NULL, inventory_item.unit_id, VALUES(unit_id)),
+				quantity = COALESCE(VALUES(quantity), inventory_item.quantity),
+				updated_at = CURRENT_TIMESTAMP;`, strings.Join(rows, ",")), args...); err != nil {
+			return fmt.Errorf("adding to the inventory: %w", err)
+		}
+		return nil
+	})
 }
 
 // UpdateInventoryItem changes how much of an item there is and where it is kept.
@@ -241,33 +244,4 @@ func resolveInventoryItems(ctx context.Context, items []common.InventoryItem, db
 		}
 	}
 	return resolved, nil
-}
-
-// addToCatalog creates the Ingredients and Units these items use, with a Recipe's
-// own steps.
-//
-// Each name goes in once, because two new rows with the same name in one
-// statement are refused as duplicates.
-func addToCatalog(ctx context.Context, items []common.InventoryItem, tx execer) error {
-	var ingredients, units common.Recipe
-	seenIngredients, seenUnits := map[string]bool{}, map[string]bool{}
-	for _, item := range items {
-		if !seenIngredients[item.Name] {
-			seenIngredients[item.Name] = true
-			ingredients.Ingredients = append(ingredients.Ingredients, item.Ingredient)
-		}
-		if _, unit, _ := inventoryAmount(item.Ingredient); unit != nil && !seenUnits[*unit] {
-			seenUnits[*unit] = true
-			units.Ingredients = append(units.Ingredients, common.Ingredient{Unit: *unit})
-		}
-	}
-
-	if err := insertIngredients(ctx, ingredients, tx); err != nil {
-		return err
-	}
-	if err := insertUnits(ctx, units, tx); err != nil {
-		return err
-	}
-	classifyNewIngredients(ctx, ingredients, tx)
-	return nil
 }

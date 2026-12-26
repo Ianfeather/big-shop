@@ -127,12 +127,11 @@ func (a *App) editRecipe(ctx context.Context, input *RecipeInput) (*StatusOutput
 // /units and /ingredients responses held at Netlify's edge, and the API's own
 // in-process copy.
 //
-// Called after a Recipe create or edit because both run insertUnits and
-// insertIngredients, which upsert every Unit and Ingredient the Recipe's lines
-// reference - so either can coin a Unit ("bunch", arriving via an import) or an
-// Ingredient ("nduja") that the cached catalogs do not have - and then
-// classifyNewIngredients, which writes Base Units, Display Units, pantry flags
-// and Unit Sizes. Delete is deliberately not wired: it removes a Recipe's
+// Called after a Recipe create or edit because both run addToCatalog, which adds
+// every Unit and Ingredient the Recipe's lines reference and the catalog lacks -
+// so either can coin a Unit ("bunch", arriving via an import) or an Ingredient
+// ("nduja") that the cached catalogs do not have - and then records Base Units,
+// Display Units, pantry flags and Unit Sizes. Delete is deliberately not wired: it removes a Recipe's
 // parts, never a Unit or an Ingredient, so there is nothing to invalidate and a
 // purge there would only spend the rate limit.
 //
